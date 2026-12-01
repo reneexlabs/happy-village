@@ -1471,7 +1471,7 @@ function setupSoundBtn() { // (화면 요소가 준비된 뒤 시작 부분에�
     updateSoundBtn();
     showToast(soundPref ? "소리를 켰어요." : "소리를 껐어요.");
     if (soundPref) playTone("gather");
-    else updatePartyBgm(); // 파티 음악도 바로 끈다
+    else { updatePartyBgm(); gbgmStop(true); } // 파티 음악·미술관 음악도 바로 끈다
   });
   updateSoundBtn();
 }
@@ -7427,7 +7427,8 @@ function enterGallery(f) {
   friends.length = 0;
   bubbles.length = 0;
   gatherSpot = null;
-  ["gatherBtn", "facilityEnterBtn", "photoBtn"].forEach((id) => $(id).classList.add("hidden"));
+  // 미술관 안에서는 사진 찍기와 오른쪽 위 [나가기](첫 화면으로)를 숨긴다. 나갈 때는 문 앞 [마을로 가기]
+  ["gatherBtn", "facilityEnterBtn", "photoBtn", "leaveBtn"].forEach((id) => $(id).classList.add("hidden"));
   nearTarget = null; nearFacility = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height); // 마을 그림판은 비워 두고 아래 미술관 그림판이 보이게
   galCanvas.classList.remove("hidden");
@@ -7451,6 +7452,7 @@ function exitGallery() {
   nearTarget = null; nearFacility = null;
   $("facilityEnterBtn").classList.add("hidden");
   $("photoBtn").classList.remove("hidden");
+  $("leaveBtn").classList.remove("hidden");
   galCanvas.classList.add("hidden");
   sendMyPos(true);
 }
@@ -7752,7 +7754,7 @@ const GBGM_MELODY = [
   ["A4", 2], ["B4", 1], ["A4", 1], ["G4", 1], ["F#4", 1], ["G4", 6],
 ];
 const GBGM_BASS = ["G3", "B3", "C4", "B3", "A3", "G3", "D3", "F#3", "G3", "B3", "C4", "B3", "A3", "G3", "D3", "G2"]; // 마디마다 하나
-const gbgm = { master: null, timer: 0 };
+const gbgm = { master: null, timer: 0, notes: [] }; // notes: 미리 예약해 둔 음 (끌 때 모두 멈춘다)
 function gbgmFreq(n) {
   const m = n.match(/^([A-G])(#?)(\d)$/);
   const semi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
@@ -7766,6 +7768,8 @@ function gbgmNote(t, n, dur, type, vol) {
   g.gain.exponentialRampToValueAtTime(0.0005, t + dur * 0.95);
   o.connect(g); g.connect(gbgm.master);
   o.start(t); o.stop(t + dur);
+  gbgm.notes.push(o);
+  o.onended = () => { const i = gbgm.notes.indexOf(o); if (i >= 0) gbgm.notes.splice(i, 1); try { g.disconnect(); } catch (e) { /* 무시 */ } };
 }
 function gbgmLoop() {
   if (!gbgm.master) return;
@@ -7793,6 +7797,13 @@ function gbgmStop(fast) {
   const m = gbgm.master;
   gbgm.master = null;
   if (!m) return;
+  if (fast) { // 소리 끄기·다른 탭: 그 자리에서 바로. 예약해 둔 음도 모두 멈추고 연결을 끊는다
+    const notes = gbgm.notes.splice(0);
+    for (const o of notes) { try { o.onended = null; o.stop(); } catch (e) { /* 무시 */ } try { o.disconnect(); } catch (e) { /* 무시 */ } }
+    try { m.gain.cancelScheduledValues(0); m.gain.value = 0; } catch (e) { /* 무시 */ }
+    try { m.disconnect(); } catch (e) { /* 무시 */ }
+    return;
+  }
   try {
     const now = audioCtx.currentTime;
     m.gain.cancelScheduledValues(now);
