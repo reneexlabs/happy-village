@@ -1781,17 +1781,41 @@ function applyChristmas(on) {
 }
 
 // 전구 한 알: 2초에 한 번 부드럽게 밝아졌다 어두워진다 (전구마다 위상이 달라 물결처럼 지나간다)
+// 크리스마스 전등 켜기·끄기: 트리 앞에서 [전등 끄기]/[전등 켜기]. 내 화면에서만 바뀐다 (이 컴퓨터가 기억)
+const XMAS_LIGHT_KEY = "happybread_lights_" + CLASS;
+let xmasLightsOn = true;
+try { xmasLightsOn = localStorage.getItem(XMAS_LIGHT_KEY) !== "X"; } catch (e) { /* 무시 */ }
+let xmasLightK = xmasLightsOn ? 1 : 0; // 0 꺼짐 ~ 1 켜짐 (천천히 바뀐다. 깜빡이지 않는다)
+let xmasLightT = performance.now();
+function xmasLightLevel(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - xmasLightT) / 1000)); xmasLightT = now;
+  const want = xmasLightsOn ? 1 : 0;
+  if (REDUCED) xmasLightK = want;
+  else xmasLightK += Math.sign(want - xmasLightK) * Math.min(Math.abs(want - xmasLightK), dt * 2.2);
+  return xmasLightK;
+}
+function toggleXmasLights() {
+  xmasLightsOn = !xmasLightsOn;
+  try { localStorage.setItem(XMAS_LIGHT_KEY, xmasLightsOn ? "O" : "X"); } catch (e) { /* 무시 */ }
+  showToast(xmasLightsOn ? "크리스마스 전등을 켰어요." : "크리스마스 전등을 껐어요.");
+  if (xmasLightsOn) playTone("gather");
+}
 function bulbAlpha(i, now) {
   if (REDUCED) return 0.85;
   return 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (now / 2000 - i / 10)));
 }
-function drawBulb(px, py, i, now) {
-  const a = bulbAlpha(i, now);
+function drawBulb(px, py, i, now, big) {
+  const R = big ? 3.6 : 2.5, H = big ? 10 : 6; // big: 트리 전구 (조금 크게)
+  const k = xmasLightK;
+  // 꺼진 전구: 빛 없는 작은 회색 알 (장식은 그대로 보인다)
+  if (k < 1) { ctx.globalAlpha = 0.85 * (1 - k); ctx.fillStyle = "#8F887E"; ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+  if (k <= 0) return;
+  const a = bulbAlpha(i, now) * k;
   ctx.fillStyle = XMAS_BULBS[i % XMAS_BULBS.length];
   ctx.globalAlpha = a * 0.35;
-  ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill(); // 후광
+  ctx.beginPath(); ctx.arc(px, py, H, 0, Math.PI * 2); ctx.fill(); // 후광
   ctx.globalAlpha = a;
-  ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill(); // 알
+  ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2); ctx.fill(); // 알
   ctx.globalAlpha = 1;
 }
 
@@ -1962,10 +1986,21 @@ function caneSprite() {
 
 // 건물 겉 꾸미기: 지붕 슈가파우더 눈 + 전구 줄 + 문 리스 + 문 옆 과자 (간판은 안 가린다)
 function drawXmasOnBuilding(f, x, y, idx, now) {
-  // 지붕턱 위 슈가파우더 눈 (흰 띠 + 흘러내린 방울)
   ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.fillRect(x + 24, y + 6, 176, 8);
-  for (let i = 0; i < 6; i++) ctx.fillRect(x + 34 + i * 30 + (idx * 7) % 12, y + 14, 10, 5);
+  if (f.id === "photo") {
+    // 미술관: 삼각 지붕 비탈을 따라 계단처럼 쌓인 눈 (지붕 모양 그대로)
+    const kx = f.rect.w / 56, ky = f.rect.h / 52;
+    ctx.fillRect(x + 25 * kx, y - ky * 0.6, 6 * kx, ky * 1.1);             // 꼭대기
+    for (let i = 1; i < 9; i++) {
+      const half = 3 + i * 3, w = 3 * kx + 2, h = ky * 0.9;
+      ctx.fillRect(x + (28 - half - 1) * kx, y + (1 + i) * ky - h * 0.5, w, h);   // 왼쪽 비탈
+      ctx.fillRect(x + (28 + half - 2) * kx - 2, y + (1 + i) * ky - h * 0.5, w, h); // 오른쪽 비탈
+    }
+  } else {
+    // 지붕턱 위 슈가파우더 눈 (흰 띠 + 흘러내린 방울)
+    ctx.fillRect(x + 24, y + 6, 176, 8);
+    for (let i = 0; i < 6; i++) ctx.fillRect(x + 34 + i * 30 + (idx * 7) % 12, y + 14, 10, 5);
+  }
   // 차양 위 가장자리 전구 줄 (간판보다 위)
   for (let i = 0; i < 9; i++) drawBulb(x + 20 + i * 23, y + 36, i + idx * 3, now);
   // 문 리스 (문 위쪽, 간판 아래) — 건물마다 종류가 다르다
@@ -1983,15 +2018,22 @@ function drawXmasOnBuilding(f, x, y, idx, now) {
 
 // 광장 트리 (장식 전구 포함)와 눈사람 그리기
 function drawXmasTree(now) {
+  const k = xmasLightLevel(now); // 트리가 화면 밖이어도 전등 밝기는 계속 바뀐다 (가게 전구도 함께)
   const x = (XMAS_TREE.c + 0.5) * TILE - cam.x;
   const y = (XMAS_TREE.r + 1) * TILE - cam.y;
   if (x < -90 || x > canvas.width + 90) return;
   ctx.fillStyle = "rgba(60,40,20,0.18)";
   ctx.beginPath(); ctx.ellipse(x, y - 4, 42, 9, 0, 0, Math.PI * 2); ctx.fill();
+  if (k > 0) { // 전등이 켜져 있으면 트리 둘레가 따뜻하게 밝다 (움직이지 않는다)
+    ctx.save(); ctx.translate(x, y - 70); ctx.scale(1, 1.25);
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 95);
+    g.addColorStop(0, "rgba(255,232,150," + (0.6 * k) + ")"); g.addColorStop(1, "rgba(255,232,150,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 95, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
   ctx.drawImage(xmasTreeSprite(), x - 72, y - 138, 144, 144);
   // 트리 전구 몇 알
-  const spots = [[-30, -52], [26, -58], [-16, -86], [18, -92], [0, -116]];
-  spots.forEach(([dx, dy], i) => drawBulb(x + dx, y + dy, i * 2 + 1, now));
+  const spots = [[-36, -44], [-12, -48], [14, -46], [36, -42], [-28, -70], [-4, -74], [22, -70], [-18, -96], [6, -100], [-6, -120], [12, -122]];
+  spots.forEach(([dx, dy], i) => drawBulb(x + dx, y + dy, i * 2 + 1, now, true));
 }
 function drawSnowman(pos, v) {
   const x = (pos.c + 0.5) * TILE - cam.x;
@@ -2853,8 +2895,15 @@ function updateEnterButton() {
   // 반죽 촌장 (파티 중에는 식탁 옆으로 옮겨 가도 따라간다)
   const npc = NPCS[0], dN = Math.hypot(me.x - npc.x, me.y - npc.y);
   const nOk = dN <= ((nearTarget && nearTarget.type === "npc") ? TILE * 2.6 : TILE * 2.2);
+  // 크리스마스 트리 (전등 켜기·끄기)
+  const tX = (XMAS_TREE.c + 0.5) * TILE, tY = (XMAS_TREE.r + 1) * TILE;
+  const dT = XMAS ? Math.hypot(me.x - tX, me.y - tY) : Infinity;
+  const tOk = dT <= ((nearTarget && nearTarget.type === "xmas") ? TILE * 2.8 : TILE * 2.4);
   let next = null;
-  if (nOk && (!bOk || dN <= dB) && (!fOk || dN <= dF)) {
+  if (tOk && (!nOk || dT <= dN) && (!bOk || dT <= dB) && (!fOk || dT <= dF)) {
+    next = { type: "xmas", label: xmasLightsOn ? "전등 끄기" : "전등 켜기", x: tX, topY: tY - 150 };
+  }
+  else if (nOk && (!bOk || dN <= dB) && (!fOk || dN <= dF)) {
     // 버튼은 촌장 발밑에 (머리 위 말풍선·"!"를 가리지 않게)
     const label = hostTip && performance.now() < hostTip.until ? "미션 다시 듣기" : "이야기하기";
     next = { type: "npc", n: npc, label, x: npc.x, topY: npc.y + 78 };
@@ -2875,12 +2924,14 @@ function updateEnterButton() {
   nearTarget = next;
   nearFacility = next.type === "facility" ? next.f : null;
   if (changed) {
-    if (next.type === "npc") setBtnIcon(btn, "talk", next.label);
+    if (next.type === "xmas") setBtnIcon(btn, "spark", next.label);
+    else if (next.type === "npc") setBtnIcon(btn, "talk", next.label);
     else if (next.type === "bench") setBtnIcon(btn, "cup", "앉기");
     else if (!next.f.open) setBtnIcon(btn, "cone", "준비 중이에요");
     else if (next.f.board) setBtnIcon(btn, "pin", "게시판 보기");
     else setBtnIcon(btn, "door", "들어가기");
     btn.classList.toggle("closed", next.type === "facility" && !next.f.open);
+    btn.classList.remove("gal-exit");
     btn.classList.remove("hidden");
   }
   btn.style.left = (next.x - cam.x) + "px";
@@ -2889,6 +2940,7 @@ function updateEnterButton() {
 
 function activateTarget() { // 버튼 클릭과 스페이스/엔터가 함께 쓴다
   if (!nearTarget) return;
+  if (nearTarget.type === "xmas") { toggleXmasLights(); return; }        // 크리스마스 전등 켜기·끄기
   if (nearTarget.type === "galExit") { exitGallery(); return; }          // 미술관: 마을로 가기
   if (nearTarget.type === "art") { openArtView(nearTarget.s.work); return; } // 미술관: 작품 보기
   if (nearTarget.type === "bench") { sitDown(nearTarget.b); return; }
@@ -2932,6 +2984,27 @@ canvas.addEventListener("pointerup", (e) => {
     if (Math.abs(wx - dispX(fr)) < 30 && wy > fr.y - 76 && wy < fr.y + 12) {
       friendBubble(fr);
       return;
+    }
+  }
+
+  // 크리스마스 트리를 눌렀나? → 전등 켜기·끄기 (멀면 트리 앞까지 걸어가서)
+  if (XMAS) {
+    const tX = (XMAS_TREE.c + 0.5) * TILE, tY = (XMAS_TREE.r + 1) * TILE;
+    if (Math.abs(wx - tX) < 60 && wy > tY - 140 && wy < tY + 6) {
+      if (Math.hypot(me.x - tX, me.y - tY) <= TILE * 2.6) toggleXmasLights();
+      else { walkTo(XMAS_TREE.c, XMAS_TREE.r + 1, null); pendingGal = toggleXmasLights; }
+      return;
+    }
+  }
+
+  // 크리스마스 눈사람을 눌렀나? → 주변에 눈송이 반짝이가 잠깐 퍼진다 (걸어가지 않는다)
+  if (XMAS) {
+    for (const sm of XMAS_SNOWMEN) {
+      const sx = (sm.c + 0.5) * TILE, sy = (sm.r + 1) * TILE;
+      if (Math.abs(wx - sx) < 28 && wy > sy - 60 && wy < sy + 6) {
+        snowmanSparkle(sm, sx - cam.x, sy - 30 - cam.y);
+        return;
+      }
     }
   }
 
@@ -6968,11 +7041,38 @@ function spawnSparkle(sx, sy, n) {
     });
   }
 }
+// 눈사람 눈송이: 하얀·하늘색 작은 눈 결정이 둥글게 퍼졌다가 사라진다 (동작 줄이기면 제자리에서 잠깐 보였다 사라진다)
+function snowmanSparkle(sm, sx, sy) {
+  const now = performance.now();
+  if (sm.sparkAt && now - sm.sparkAt < 700) return; // 연달아 눌러도 한꺼번에 너무 많이 나오지 않게
+  sm.sparkAt = now;
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.3, sp = 75 + Math.random() * 60;
+    particles.push({
+      x: sx + (REDUCED ? Math.cos(a) * 34 : 0), y: sy + (REDUCED ? Math.sin(a) * 26 : 0),
+      vx: REDUCED ? 0 : Math.cos(a) * sp, vy: REDUCED ? 0 : Math.sin(a) * sp - 25,
+      life: 0.9 + Math.random() * 0.4, flake: true, still: REDUCED,
+      color: ["#FFFFFF", "#DFF3FF", "#BFE3F2"][i % 3],
+    });
+  }
+}
+
 function updateDrawParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
     if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.flake) { // 눈송이: 작은 열십자 결정 + 진한 테두리 (밝은 땅에서도 보이게). 천천히 내려앉는다
+      if (!p.still) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy = p.vy * 0.96 + 30 * dt; }
+      ctx.globalAlpha = Math.min(1, p.life * 2);
+      ctx.fillStyle = "#7FA9C4";
+      ctx.fillRect(p.x - 4, p.y - 2, 8, 4); ctx.fillRect(p.x - 2, p.y - 4, 4, 8);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 3, p.y - 1, 6, 2); ctx.fillRect(p.x - 1, p.y - 3, 2, 6);
+      ctx.globalAlpha = 1;
+      continue;
+    }
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt;
     ctx.fillStyle = p.color;
     ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
@@ -7492,6 +7592,7 @@ function updateGalleryButton() {
   if (changed) {
     if (next.type === "galExit") setBtnIcon(btn, "door", "마을로 가기");
     else setBtnIcon(btn, "frame", "작품 보기");
+    btn.classList.toggle("gal-exit", next.type === "galExit"); // 마을로 가기는 민트색 (작품 보기와 헷갈리지 않게)
     btn.classList.remove("closed");
     btn.classList.remove("hidden");
   }

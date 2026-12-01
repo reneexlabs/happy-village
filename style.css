@@ -1083,3 +1083,5 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .art-box { height: 38vh; }
   .art-desc { max-height: 18vh; }
 }
+/* 미술관 [마을로 가기]: 민트색 (노란 [작품 보기]와 다르게) */
+.enter-btn.gal-exit { background: #9FDCC2; }
