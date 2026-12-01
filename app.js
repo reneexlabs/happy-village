@@ -2225,6 +2225,9 @@ const VILLAGE_CFG = {
   restMin: 20,         // 한 사람이 같은 나무에서 다시 딸 수 있을 때까지(분)
   soundDefault: true,  // 효과음 기본값 (시트의 소리기본)
 };
+// 지난번에 받은 "소리기본"을 기억해 두었다가 처음부터 쓴다 (서버 소식이 오기 전에도 스피커 그림·소리가 시트와 같게)
+const SOUND_DEF_KEY = "happybread_sounddef_" + CLASS;
+try { const d = localStorage.getItem(SOUND_DEF_KEY); if (d === "O" || d === "X") VILLAGE_CFG.soundDefault = d === "O"; } catch (e) { /* 무시 */ }
 let birthdays = [];   // 오늘 생일인 친구 닉네임
 
 /* ---------- 사무소 캐릭터 (반죽 촌장) ---------- */
@@ -2539,6 +2542,7 @@ function showNotice() {
 }
 
 function showVillageScreen(msg) {
+  updateSoundBtn(); // 스피커 그림을 지금 소리 상태에 맞춘다
   entryEl.classList.add("hidden");
   villageEl.classList.remove("hidden");
   resize();
@@ -2644,6 +2648,7 @@ async function pollState() {
     const wasBreak = VILLAGE_CFG.gatherOpen;
     VILLAGE_CFG.gatherOpen = v.gatherOpen !== false;
     VILLAGE_CFG.soundDefault = v.soundDefault !== false;
+    try { localStorage.setItem(SOUND_DEF_KEY, VILLAGE_CFG.soundDefault ? "O" : "X"); } catch (e) { /* 무시 */ }
     if (Number(v.restMin) > 0) VILLAGE_CFG.restMin = Number(v.restMin);
     if (firstStateDone && !wasBreak && VILLAGE_CFG.gatherOpen) showToast("쉬는 시간이에요! ☕");
     updateSoundBtn();
