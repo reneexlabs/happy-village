@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>행복만빵 마을</title>
-  <link rel="stylesheet" href="style.css?v=202611281455" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <link rel="stylesheet" href="style.css?v=202612010950" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -45,6 +45,8 @@
 
   <!-- ========== 마을(게임) 화면 ========== -->
   <div id="village" class="screen hidden">
+    <!-- 마을 미술관 안 (미술관에 들어가면 보여요. 마을 그림판은 위에서 투명하게 누르기만 받아요) -->
+    <canvas id="galCanvas" class="hidden"></canvas>
     <canvas id="game"></canvas>
 
     <!-- 상단 공지 말풍선 -->
@@ -214,6 +216,21 @@
     </div>
   </div>
 
+  <!-- ========== 마을 미술관: 작품 크게 보기 ========== -->
+  <div id="artView" class="modal hidden">
+    <div class="card art-card">
+      <button class="close-x" id="closeArtView" aria-label="작품 닫기">✕</button>
+      <div class="art-box">
+        <img id="artViewImg" class="hidden" alt="작품" />
+        <p id="artViewFail" class="art-fail hidden">그림을 불러오지 못했어요</p>
+      </div>
+      <h2 id="artViewTitle">작품 이름</h2>
+      <p id="artViewNick" class="art-nick"></p>
+      <p id="artViewDesc" class="art-desc"></p>
+      <button id="artViewClose" class="big-btn">닫기</button>
+    </div>
+  </div>
+
   <!-- 물고기를 낚았을 때 크게 보여 주기 (누르면 닫혀요, 걷기·버튼은 막지 않아요) -->
   <div id="fishCard" class="fish-card hidden" role="status">
     <canvas id="fishCardCanvas" width="128" height="128"></canvas>
@@ -233,6 +250,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=202611281455"></script>
+  <script src="app.js?v=202612010950"></script>
 </body>
 </html>

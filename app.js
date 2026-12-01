@@ -25,6 +25,8 @@ const CLASS_ALIAS = { BERRY: "A", GRAPE: "B" };
 const CLASS = CLASS_ALIAS[RAW_CLASS.toUpperCase()] || (RAW_CLASS.toUpperCase() === "B" ? "B" : "A");
 const ONLINE = () => API_URL.length > 0;
 const SAVE_KEY = "happybread_me_" + CLASS; // 반마다 따로 기억한다
+// 마을 미술관 안에 있는지 + 미술관 방 정보 (자세한 것은 "마을 미술관" 부분)
+const GAL = { on: false, works: null, ver: "", loading: false, failed: false, K: 3, cols: 18, slots: null, back: null };
 
 /* ---------- 가짜 데이터: 시설 ----------
    roof: 가게마다 다른 차양(천막) 색 */
@@ -38,8 +40,8 @@ const FACILITIES = [
   { id: "dessert", name: "디저트 연구소", emoji: "🍮", open: false,
     task: "디저트 레시피를 연구해요.", link: "",
     roof: "#C9A7E6", wall: "#FBEFD7", c0: 5,  r0: 17 },
-  { id: "photo",   name: "광고 사진관", emoji: "📷", open: false,
-    task: "광고 사진을 만들어요.", link: "",
+  { id: "photo",   name: "마을 미술관", emoji: "🖼️", open: false,
+    task: "친구들의 작품을 감상해요.", link: "",
     roof: "#8FBFE8", wall: "#FBEFD7", c0: 36, r0: 6 },
   { id: "music",   name: "광고음악 제작소", emoji: "🎵", open: false,
     task: "우리 가게 CM송을 만들어요.", link: "",
@@ -583,7 +585,7 @@ for (const f of FACILITIES) {
   f.baseY = (f.r0 + f.h) * TILE;                     // 그리는 순서 정하기용
 }
 
-const isBlocked = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? true : blocked[r][c];
+const isBlocked = (c, r) => GAL.on ? galBlocked(c, r) : (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? true : blocked[r][c];
 
 /* ============================================================
    픽셀 그림 도구 (20x20 격자에 직접 점을 찍어 만든다)
@@ -1234,6 +1236,11 @@ function uiIcon(name) {
     box(10, 8, 1, 2, "#F6C244"); // 손잡이
     box(3, 3, 1, 11, O); box(12, 3, 1, 11, O); box(4, 2, 1, 1, O); box(11, 2, 1, 1, O);
     box(5, 1, 6, 1, O); box(4, 14, 8, 1, O);
+  } else if (name === "frame") { // 작품 보기: 나무 액자 안 그림
+    box(1, 2, 14, 12, "#B8864E");
+    box(3, 4, 10, 8, "#FFF8EC");
+    box(3, 8, 10, 4, "#9FDCC2"); box(5, 6, 3, 3, "#F6C244"); box(9, 7, 3, 5, "#7FB35B");
+    box(1, 1, 14, 1, O); box(1, 14, 14, 1, O); box(0, 2, 1, 12, O); box(15, 2, 1, 12, O);
   } else if (name === "talk") { // 이야기하기: 말풍선 + 점 세 개
     box(2, 3, 12, 8, "#FFFFFF");
     box(2, 2, 12, 1, O); box(2, 11, 12, 1, O); box(1, 3, 1, 8, O); box(14, 3, 1, 8, O);
@@ -2033,6 +2040,7 @@ function buildingSprite(f) {
   };
   const accent = f.open ? f.roof : blend(f.roof, "#B9AE9C", 0.45);
   const gray = (col) => (f.open ? col : "#CFC6B4");
+  if (f.id === "photo") { museumSprite(x, box, f.open); bldgCache[key] = cv; return cv; }
   const wall = gray("#FBEFD7");
   const wallD = shadeHex(wall, 0.87);
 
@@ -2085,12 +2093,61 @@ function buildingSprite(f) {
   return cv;
 }
 
+// 마을 미술관: 하얀 돌 벽, 삼각 지붕(박공), 기둥 4개, 지붕 가운데 작은 금색 액자, 문 옆 작은 그림 2점
+function museumSprite(x, box, open) {
+  const g = (col) => (open ? col : "#CFC6B4");
+  const stone = g("#F4EEE4"), stoneD = g("#DCD2C2"), stoneL = g("#FFFBF4"), gold = g("#E0B24A"), roofC = g("#B7A4D9");
+  // 벽
+  box(4, 18, 48, 30, stone);
+  box(46, 18, 6, 30, stoneD);
+  box(3, 18, 1, 30, OUTLINE); box(52, 18, 1, 30, OUTLINE); box(4, 47, 48, 1, OUTLINE);
+  // 삼각 지붕 (박공)
+  for (let i = 0; i < 9; i++) {
+    const half = 3 + i * 3;
+    box(28 - half, 1 + i, half * 2, 1, i === 0 ? roofC : stone);
+    box(28 - half - 1, 1 + i, 1, 1, OUTLINE); box(28 + half, 1 + i, 1, 1, OUTLINE);
+  }
+  box(25, 0, 6, 1, OUTLINE);
+  for (let i = 1; i < 9; i++) { const half = 3 + i * 3; box(28 - half, 1 + i, 2, 1, roofC); box(28 + half - 2, 1 + i, 2, 1, roofC); } // 지붕 테두리
+  box(24, 4, 8, 5, gold); box(25, 5, 6, 3, g("#9FDCC2")); box(26, 6, 2, 2, g("#F7A8C4")); // 지붕 가운데 금색 액자
+  box(23, 4, 1, 5, OUTLINE); box(32, 4, 1, 5, OUTLINE); box(24, 3, 8, 1, OUTLINE); box(24, 9, 8, 1, OUTLINE);
+  // 지붕 아래 띠 (작은 장식 이빨)
+  box(1, 10, 54, 6, stoneL); box(1, 15, 54, 2, stoneD);
+  for (let c = 3; c < 54; c += 4) box(c, 16, 2, 2, stoneD);
+  box(0, 10, 1, 7, OUTLINE); box(55, 10, 1, 7, OUTLINE); box(1, 10, 54, 1, OUTLINE); box(1, 18, 54, 1, OUTLINE);
+  // 간판 (글씨는 drawBuilding이 이 자리에 쓴다)
+  box(8, 20, 40, 8, g("#FFF9EC"));
+  box(7, 20, 1, 8, OUTLINE); box(48, 20, 1, 8, OUTLINE); box(8, 19, 40, 1, OUTLINE); box(8, 28, 40, 1, OUTLINE);
+  // 기둥 4개
+  for (const cx of [5, 16, 36, 47]) {
+    box(cx, 31, 4, 1, stoneD); box(cx - 1, 30, 6, 1, stoneL);          // 기둥머리
+    box(cx, 32, 4, 13, stoneL); box(cx + 3, 32, 1, 13, stoneD);         // 기둥
+    box(cx - 1, 45, 6, 2, stoneD);                                       // 받침
+    box(cx - 1, 29, 6, 1, OUTLINE); box(cx - 2, 30, 1, 17, OUTLINE); box(cx + 5, 30, 1, 17, OUTLINE);
+  }
+  // 문 옆 작은 그림 2점 (금색 틀)
+  for (const [wc, a, b] of [[10, "#7EC8F2", "#F6C244"], [40, "#F7A8C4", "#9FDCC2"]]) {
+    box(wc, 33, 6, 7, gold); box(wc + 1, 34, 4, 5, g(a)); box(wc + 2, 36, 2, 3, g(b));
+    box(wc - 1, 33, 1, 7, OUTLINE); box(wc + 6, 33, 1, 7, OUTLINE); box(wc, 32, 6, 1, OUTLINE); box(wc, 40, 6, 1, OUTLINE);
+  }
+  // 문 (아치) + 돌계단
+  box(24, 36, 8, 11, "#8A5A33");
+  box(25, 34, 6, 2, "#8A5A33");
+  box(23, 36, 1, 11, OUTLINE); box(32, 36, 1, 11, OUTLINE);
+  box(24, 34, 1, 2, OUTLINE); box(31, 34, 1, 2, OUTLINE); box(25, 33, 6, 1, OUTLINE);
+  box(26, 36, 1, 10, shadeHex("#8A5A33", 1.25));
+  box(30, 41, 1, 1, "#F6C244");
+  box(21, 47, 14, 2, stoneD); box(20, 49, 16, 2, stone);
+  box(20, 49, 16, 1, OUTLINE); box(19, 49, 1, 3, OUTLINE); box(36, 49, 1, 3, OUTLINE); box(19, 51, 18, 1, OUTLINE);
+}
+
 /* ============================================================
    화면 요소
    ============================================================ */
 const $ = (id) => document.getElementById(id);
 const entryEl = $("entry"), villageEl = $("village");
-const canvas = $("game"), ctx = canvas.getContext("2d");
+const canvas = $("game");
+let ctx = canvas.getContext("2d"); // 미술관 안에서는 잠깐 미술관 그림판으로 바꿔 그린다
 
 /* ---------- 내 정보 ---------- */
 const me = {
@@ -2127,7 +2184,7 @@ let birthdays = [];   // 오늘 생일인 친구 닉네임
 const NPCS = [
   { id: "mission", name: VILLAGE_CFG.missionName, bread: "loaf", colorIdx: 4, clothes: "#8C8CA0", prop: "chefhat", x: 21.5 * TILE, y: 13.6 * TILE, moving: false }, // 촌장은 회색 옷
 ];
-function activeNpcs() { return NPCS; }
+function activeNpcs() { return GAL.on ? [] : NPCS; }
 
 /* ============================================================
    입장 화면
@@ -2499,6 +2556,7 @@ async function pollState() {
   const seen = new Set();
   for (const p of st.players || []) {
     if (!p || p.id === me.id) continue;
+    if ((p.sc || "") !== (GAL.on ? "gal" : "")) continue; // 마을에 있는 친구와 미술관 안 친구는 서로 안 보인다
     seen.add(p.id);
     let fr = friends.find((f) => f.id === p.id);
     if (!fr) {
@@ -2567,6 +2625,9 @@ async function pollState() {
     if (firstStateDone) showNotice();
   }
 
+  // 5) 미술관 안인데 선생님이 작품 시트를 고쳤으면 작품 목록을 다시 받는다
+  if (GAL.on && GAL.works && st.artVer !== undefined && String(st.artVer) !== GAL.ver) galFetchWorks();
+
   firstStateDone = true;
 }
 
@@ -2584,6 +2645,7 @@ function sendMyPos(force) {
     bread: me.bread, color: me.colorIdx, prop: me.prop || "", bagp: me.bagProp || "", shoe: me.shoeProp || "",
     x: Math.round(me.x), y: Math.round(me.y),
     rod: me.fishing ? 1 : 0, caught: myCaught, // 친구 화면에 낚싯대·찌, 낚은 것 그림
+    sc: GAL.on ? "gal" : "", // 어느 공간: "" 마을, "gal" 미술관
   });
 }
 // 마지막으로 낚은 것 "f:물고기id:표시" 또는 "i:재료id:표시". 표시가 바뀌면 친구 화면에 그림이 한 번 뜬다
@@ -2628,7 +2690,8 @@ document.addEventListener("visibilitychange", () => {
 function findPath(c0, r0, c1, r1) {
   if (c0 === c1 && r0 === r1) return [];
   const prev = new Map();
-  const key = (c, r) => r * COLS + c;
+  const PW = GAL.on ? GAL.cols : COLS; // 미술관은 마을보다 가로가 길 수 있다
+  const key = (c, r) => r * PW + c;
   const q = [[c0, r0]];
   const seen = new Set([key(c0, r0)]);
   let best = null, bestDist = Infinity;
@@ -2651,7 +2714,7 @@ function findPath(c0, r0, c1, r1) {
   const path = [];
   let k = key(best[0], best[1]);
   while (k !== key(c0, r0)) {
-    path.push([k % COLS, Math.floor(k / COLS)]);
+    path.push([k % PW, Math.floor(k / PW)]);
     k = prev.get(k);
     if (k === undefined) return [];
   }
@@ -2674,7 +2737,7 @@ window.addEventListener("keydown", (e) => {
   const dir = KEYMAP[e.key];
   if (dir) {
     if (me.sitting) standUp(); // 방향키를 누르면 벤치에서 일어난다
-    keys[dir] = true; me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null;
+    keys[dir] = true; me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
     e.preventDefault();
   }
   if (e.key === "Escape") { closeModals(); }
@@ -2707,7 +2770,7 @@ window.addEventListener("keyup", (e) => {
 // 방향 버튼
 document.querySelectorAll(".dbtn").forEach((btn) => {
   const dir = btn.dataset.dir;
-  const on = (e) => { e.preventDefault(); if (me.sitting) standUp(); keys[dir] = true; me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null; };
+  const on = (e) => { e.preventDefault(); if (me.sitting) standUp(); keys[dir] = true; me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null; };
   const off = (e) => { e.preventDefault(); keys[dir] = false; };
   btn.addEventListener("pointerdown", on);
   btn.addEventListener("pointerup", off);
@@ -2763,6 +2826,7 @@ function standUp() {
 }
 
 function updateEnterButton() {
+  if (GAL.on) { updateGalleryButton(); return; }
   const btn = $("facilityEnterBtn");
   if (me.sitting) {
     nearTarget = null; nearFacility = null;
@@ -2825,6 +2889,8 @@ function updateEnterButton() {
 
 function activateTarget() { // 버튼 클릭과 스페이스/엔터가 함께 쓴다
   if (!nearTarget) return;
+  if (nearTarget.type === "galExit") { exitGallery(); return; }          // 미술관: 마을로 가기
+  if (nearTarget.type === "art") { openArtView(nearTarget.s.work); return; } // 미술관: 작품 보기
   if (nearTarget.type === "bench") { sitDown(nearTarget.b); return; }
   if (nearTarget.type === "npc") { openNpc(nearTarget.n); return; }
   const f = nearTarget.f;
@@ -2851,6 +2917,7 @@ canvas.addEventListener("pointerup", (e) => {
   if (!$("dialog").classList.contains("hidden")) return; // 대화 중에는 지도를 누르지 않는다
 
   const wx = e.clientX + cam.x, wy = e.clientY + cam.y;
+  if (GAL.on) { galPointer(wx, wy); return; } // 미술관 안
 
   // 사무소 캐릭터를 눌렀나?
   for (const npc of activeNpcs()) {
@@ -2959,6 +3026,7 @@ function walkTo(c, r, facility) {
   me.path = path;
   pendingFacility = facility;
   pendingNpc = null;
+  pendingGal = null;
   if (path.length) {
     const last = path[path.length - 1];
     walkMarker = { x: last[0] * TILE + TILE / 2, y: last[1] * TILE + TILE / 2, t: performance.now() };
@@ -2978,6 +3046,7 @@ function clickFacility(f) {
 function openFacility(f, asMission) {
   if (f.id === "plaza") { startMissionDialog(); return; }
   if (f.id === "cafe") { openBake(); return; } // 만빵 제빵소: 진저브레드 굽기
+  if (f.id === "photo") { enterGallery(f); return; } // 마을 미술관: 걸어 다니는 미술관 안으로
   if (f.board) openBoard(f);
   else openFacilityCard(f, asMission);
 }
@@ -5993,7 +6062,7 @@ function pbgmTeardown() {
 function updatePartyBgm() {
   if (!soundEnabled()) { if (pbgm.master) pbgmTeardown(); return; } // 소리를 끄면 파티 음악도 그 자리에서 바로 꺼진다
   let v = 0;
-  if (partyOn(Date.now()) && soundEnabled() && !document.hidden && !villageEl.classList.contains("hidden")) {
+  if (partyOn(Date.now()) && soundEnabled() && !document.hidden && !villageEl.classList.contains("hidden") && !GAL.on) {
     const d = tableDistPx(me.x, me.y);
     v = d <= PBGM_NEAR_PX ? 1 : d >= PBGM_FAR_PX ? 0 : (PBGM_FAR_PX - d) / (PBGM_FAR_PX - PBGM_NEAR_PX);
   }
@@ -6157,13 +6226,16 @@ $("savePhoto").addEventListener("click", () => {
 });
 
 function closeModals() {
-  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk"].forEach((id) => $(id).classList.add("hidden"));
+  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView"].forEach((id) => $(id).classList.add("hidden"));
   dialog = null;
 }
 // 바깥(어두운 부분) 누르면 닫기
-["facilityCard", "bag", "dex", "board", "photo", "bake"].forEach((id) => {
+["facilityCard", "bag", "dex", "board", "photo", "bake", "artView"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
 });
+
+$("closeArtView").addEventListener("click", () => $("artView").classList.add("hidden"));
+$("artViewClose").addEventListener("click", () => $("artView").classList.add("hidden"));
 
 let toastTimer = null;
 function showToast(msg) {
@@ -6226,6 +6298,10 @@ function moveActor(a, speed, dt) {
         const n = pendingNpc;
         pendingNpc = null;
         if (Math.hypot(me.x - n.x, me.y - n.y) < TILE * 2.8) openNpc(n);
+      } else if (!a.path.length && a === me && pendingGal) {
+        const go = pendingGal;
+        pendingGal = null;
+        go();
       } else if (!a.path.length && a === me && pendingBench) {
         const b = pendingBench;
         pendingBench = null;
@@ -6297,7 +6373,7 @@ function applySeparation(dt) {
     if (!canStand(dispX(c), dispY(c))) { c.sepX = 0; c.sepY = 0; }
   }
   // 낚시 방석을 같이 쓰는 사람들은 살짝 비켜 앉은 것처럼 보인다 (보이는 위치만)
-  for (const b of BENCHES) {
+  for (const b of (GAL.on ? [] : BENCHES)) {
     if (!b.fishing && !b.macaron) continue;
     const seat = b.seats[0];
     const group = chars.filter((c) => Math.abs(c.x - seat.x) < 7 && Math.abs(c.y - seat.y) < 7);
@@ -6351,6 +6427,8 @@ function resize() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
   ctx.imageSmoothingEnabled = false;
+  const gc = document.getElementById("galCanvas"); // 미술관 그림판도 같은 크기로
+  if (gc) { gc.width = canvas.width; gc.height = canvas.height; }
 }
 window.addEventListener("resize", resize);
 
@@ -6952,7 +7030,7 @@ function drawMissionArrow(now) {
 // 앉아 있으면 그 벤치를 돌려준다 (뒷모습으로 앉는 의자인지 알 수 있게)
 function seatedInfo(ch) {
   if (ch === me) return me.sitting ? me.sitting.bench : null;
-  if (!ch.remote) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다
+  if (!ch.remote || GAL.on) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다 (미술관에는 의자가 없다)
   for (const b of BENCHES) {
     for (const s of b.seats) {
       if (Math.hypot(ch.x - s.x, ch.y - s.y) < 7) return b;
@@ -6972,6 +7050,7 @@ const DANCE_NEAR_PX = 160;
 const DANCE_ALL_MS = 8000;
 let danceAllUntil = 0;
 function danceInfo(ch, sitting) {
+  if (GAL.on) return null; // 미술관 안에서는 춤추지 않는다
   if (ch !== me && !friends.includes(ch) && !(ch === NPCS[0] && NPCS[0].hosting && hostDancingNow(Date.now()))) return null; // 촌장은 파티 진행 중 잠깐씩만
   if (ch.moving && !sitting) return null;
   if (sitting && sitting.fishing) return null;
@@ -7086,7 +7165,7 @@ function layoutAndDrawLabels(dt) {
   if (hudR) placed.push(hudR);
   // 상어 "부캉이" 이름표: 등지느러미 위. 학생 이름표가 이 자리를 피해 간다
   let sharkLbl = null;
-  if (seaShark) {
+  if (seaShark && !GAL.on) {
     const sw = ctx.measureText(SHARK_NAME).width + 18;
     const sx = seaShark.x - cam.x, sy = seaShark.y - cam.y - Math.round(seaShark.lift || 0) - 40;
     if (sx > -sw && sx < canvas.width + sw && sy > -20 && sy < canvas.height + 20) {
@@ -7191,6 +7270,661 @@ function drawWalkMarker(now) {
 }
 
 /* ============================================================
+   마을 미술관 (시설 id "photo")
+   - 문 앞 [들어가기] → 걸어 다니는 미술관 안으로 화면이 바뀐다 (창이 아님)
+   - 긴 복도형: 위쪽 벽과 가운데 벽에 액자가 걸린다. 작품이 늘면 오른쪽으로 길어진다
+     (가운데 벽 앞 = 아래 복도, 위쪽 벽 앞 = 위 복도. 양 끝 빈 곳으로 오간다)
+   - 순서: 아래 복도 왼쪽→오른쪽(1번부터), 이어서 위 복도 오른쪽→왼쪽
+   - 액자 하나에 작품 하나, 액자 바로 아래 명패(작품 이름 · 닉네임)는 항상 보인다
+   - 그림은 비율 그대로 액자 안에 넣고, 남는 자리는 액자 바탕색
+   - 그림은 내 캐릭터와 가까운 액자부터 불러온다 (한 번에 2장, 화면 근처만)
+   - 작품 목록은 들어갈 때 한 번만 받는다. 선생님이 시트를 고치면(artVer가 바뀌면) 안에서도 다시 받는다
+   - 미술관 그림은 따로 둔 그림판(galCanvas)에 그린다.
+     드라이브 그림을 마을 그림판에 그리면 마을 사진 찍기(저장)가 막히기 때문
+   ============================================================ */
+const GAL_SLOT = 4;          // 액자 한 칸 너비(타일)
+const GAL_ROWS = 21;         // 0~4 위쪽 벽, 5~6 줄 울타리, 7~9 위 복도, 10~14 가운데 벽, 15~16 줄 울타리, 17~19 아래 복도, 20 아래쪽 벽(문)
+const GAL_PART = 10;         // 가운데 벽 시작 줄
+const GAL_FLOOR_UP = 7, GAL_FLOOR_DN = 17;
+const GAL_DOOR = { c: 5, w: 2 };   // 아래쪽 벽의 문 (5~6칸, 휴대폰에서 왼쪽 아래 방향 버튼에 가리지 않게)
+const GAL_MAT = "#FFF8EC";   // 액자 바탕색 (그림이 비율대로 들어가고 남는 자리)
+const galCanvas = document.getElementById("galCanvas");
+const galCtx = galCanvas ? galCanvas.getContext("2d") : null;
+let pendingGal = null;       // 걸어간 뒤 할 일 (작품 보기 / 마을로 가기)
+let galSavedFriends = [];    // 마을의 가짜 친구 (온라인이 아닐 때) — 나오면 돌려놓는다
+
+// 작품 수에 맞춘 방 크기: 한 벽에 K개, 가로 4K+6칸 (작품이 없어도 빈 액자가 보이게 최소 3개)
+function galLayout() {
+  const n = GAL.works ? GAL.works.length : 0;
+  const K = Math.max(6, Math.ceil(n / 2)); // 기본 12개 (한 벽에 6개), 더 많으면 오른쪽으로 길어진다
+  GAL.K = K;
+  GAL.cols = GAL_SLOT * K + 6;
+  GAL.slots = [];
+  for (let i = 0; i < 2 * K; i++) {
+    const lower = i < K;                      // 아래 복도(가운데 벽) 먼저
+    const j = lower ? i : 2 * K - 1 - i;      // 위 복도는 오른쪽에서 왼쪽으로
+    const x0 = (3 + GAL_SLOT * j) * TILE;
+    const wallTop = lower ? GAL_PART * TILE : 0;
+    GAL.slots.push({
+      i, lower, j, x0, cx: x0 + GAL_SLOT * TILE / 2,
+      frame: { x: x0 + 6, y: wallTop + 30, w: 148, h: 116 },
+      art: { x: x0 + 12, y: wallTop + 36, w: 136, h: 104 },
+      plate: { x: x0 + 5, y: wallTop + 152, w: 150, h: 46 },
+      standC: 3 + GAL_SLOT * j + 1, standR: lower ? GAL_FLOOR_DN : GAL_FLOOR_UP,
+      work: GAL.works ? GAL.works[i] || null : null,
+    });
+  }
+}
+
+function galBlocked(c, r) {
+  const W = GAL.cols, last = GAL_SLOT * GAL.K + 1;
+  if (c <= 0 || c >= W - 1 || r <= 4 || r >= GAL_ROWS - 1) return true;
+  if ((r === 5 || r === 6 || r === 15 || r === 16) && c >= 3 && c <= last) return true; // 줄 울타리
+  if (r >= GAL_PART && r <= GAL_PART + 4 && c >= 3 && c <= last) return true;          // 가운데 벽
+  for (const d of galDecor()) if (d[0] === c && d[1] === r) return true;               // 화분·조각상
+  return false;
+}
+
+// 드라이브 공유 링크 → 그림만 보여 주는 주소 (안 되면 다음 주소로)
+function artUrls(link) {
+  const s = String(link || "").trim();
+  if (!s) return [];
+  let id = null;
+  if (/google\.com|googleusercontent\.com/i.test(s)) {
+    const m = s.match(/\/file\/d\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/) || s.match(/\/d\/([\w-]{10,})/);
+    if (m) id = m[1];
+  }
+  if (id) return [
+    "https://drive.google.com/thumbnail?id=" + id + "&sz=w1200",
+    "https://lh3.googleusercontent.com/d/" + id + "=w1200",
+  ];
+  if (/^https?:\/\//i.test(s)) return [s];
+  return [];
+}
+
+// 작품 목록 받기 (들어갈 때 한 번, 또는 선생님이 시트를 고쳤을 때)
+async function galFetchWorks() {
+  if (GAL.loading) return;
+  if (!ONLINE()) { GAL.works = []; GAL.failed = false; galLayout(); return; }
+  GAL.loading = true;
+  const res = await apiGet({ action: "art", class: CLASS });
+  GAL.loading = false;
+  if (!res || !res.ok || !Array.isArray(res.works)) {
+    if (!GAL.works) { GAL.failed = true; galLayout(); }
+    return;
+  }
+  GAL.failed = false;
+  GAL.ver = String(res.ver || "");
+  const old = GAL.works || [];
+  GAL.works = res.works.slice(0, 80).map((w) => {
+    const link = String(w.link || "");
+    const keep = old.find((o) => o.link === link && o.state !== "fail"); // 같은 그림은 다시 받지 않는다
+    return {
+      title: String(w.title || "").trim(), nick: String(w.nick || "").trim(), desc: String(w.desc || "").trim(),
+      link, urls: artUrls(link),
+      img: keep ? keep.img : null, state: keep ? keep.state : "idle", url: keep ? keep.url : "", tries: keep ? keep.tries : 0,
+    };
+  });
+  galLayout();
+  // 방이 줄어들어 벽 안에 갇혔으면 문 앞으로
+  if (GAL.on && !canStand(me.x, me.y)) { me.x = galDoorX(); me.y = (GAL_FLOOR_DN + 2.5) * TILE; me.path = []; }
+}
+
+// 가까운 액자부터 그림 불러오기 (동시에 2장, 화면 가로 1.5배 안쪽만)
+const GAL_LOAD_MAX = 2, GAL_LOAD_TIMEOUT = 15000;
+function galLoadTick() {
+  if (!GAL.slots) return;
+  let busy = 0;
+  for (const s of GAL.slots) if (s.work && s.work.state === "loading") busy++;
+  if (busy >= GAL_LOAD_MAX) return;
+  const range = Math.max(900, canvas.width * 1.5);
+  const want = GAL.slots
+    .filter((s) => s.work && s.work.state === "idle" && Math.abs(s.cx - me.x) < range)
+    .sort((a, b) => Math.hypot(a.cx - me.x, a.art.y - me.y) - Math.hypot(b.cx - me.x, b.art.y - me.y));
+  for (const s of want) {
+    if (busy >= GAL_LOAD_MAX) break;
+    galLoadWork(s.work);
+    busy++;
+  }
+}
+function galLoadWork(w) {
+  if (w.tries >= w.urls.length) { w.state = "fail"; return; }
+  const url = w.urls[w.tries];
+  const img = new Image();
+  w.state = "loading";
+  let done = false;
+  const fail = () => {
+    if (done) return; done = true;
+    w.tries++;
+    w.state = w.tries < w.urls.length ? "idle" : "fail"; // 다음 주소로 다시 (가까운 순서 그대로)
+  };
+  const timer = setTimeout(fail, GAL_LOAD_TIMEOUT);
+  img.onload = () => {
+    if (done) return; done = true; clearTimeout(timer);
+    if (!img.naturalWidth || !img.naturalHeight) { done = false; fail(); return; }
+    w.img = img; w.url = url; w.state = "ok";
+  };
+  img.onerror = () => { clearTimeout(timer); fail(); };
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+}
+
+function galDoorX() { return (GAL_DOOR.c + GAL_DOOR.w / 2) * TILE; }
+
+/* ---------- 들어가기 / 마을로 가기 ---------- */
+function enterGallery(f) {
+  if (GAL.on) return;
+  closeModals();
+  if (me.sitting) standUp();
+  me.fishing = null; rippleGame = null; catchAnim = null;
+  me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
+  GAL.back = { x: f.doorX, y: f.doorY + 10 };
+  GAL.on = true;
+  if (!GAL.slots) galLayout();
+  me.x = galDoorX(); me.y = (GAL_FLOOR_DN + 0.5) * TILE; me.dir = "up"; // 문 바로 위, 1번 작품 옆
+  // 마을 친구는 안 보이게 (미술관 안 친구만 다음 소식부터 보인다)
+  galSavedFriends = friends.filter((fr) => !fr.remote);
+  friends.length = 0;
+  bubbles.length = 0;
+  gatherSpot = null;
+  ["gatherBtn", "facilityEnterBtn", "photoBtn"].forEach((id) => $(id).classList.add("hidden"));
+  nearTarget = null; nearFacility = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height); // 마을 그림판은 비워 두고 아래 미술관 그림판이 보이게
+  galCanvas.classList.remove("hidden");
+  resize();
+  galFetchWorks();
+  sendMyPos(true);
+  showToast((f.name || "마을 미술관") + "에 들어왔어요.");
+}
+
+function exitGallery() {
+  if (!GAL.on) return;
+  closeModals();
+  GAL.on = false;
+  gbgmStop(false); // 미술관 음악은 천천히 꺼진다
+  me.path = []; pendingGal = null;
+  me.x = GAL.back ? GAL.back.x : me.x; me.y = GAL.back ? GAL.back.y : me.y; me.dir = "down";
+  friends.length = 0;
+  for (const fr of galSavedFriends) friends.push(fr);
+  galSavedFriends = [];
+  bubbles.length = 0;
+  nearTarget = null; nearFacility = null;
+  $("facilityEnterBtn").classList.add("hidden");
+  $("photoBtn").classList.remove("hidden");
+  galCanvas.classList.add("hidden");
+  sendMyPos(true);
+}
+
+// 다른 탭·다른 앱으로 가면 미술관 음악을 바로 끈다 (돌아오면 다시)
+document.addEventListener("visibilitychange", () => { if (document.hidden) gbgmStop(true); });
+
+/* ---------- 문·액자 앞 버튼 ---------- */
+function galNearSlot() {
+  let best = null, bd = Infinity;
+  for (const s of GAL.slots) {
+    const zoneOk = s.lower ? (me.y >= GAL_FLOOR_DN * TILE && me.y <= (GAL_FLOOR_DN + 1.7) * TILE)
+                           : (me.y >= GAL_FLOOR_UP * TILE && me.y <= (GAL_FLOOR_UP + 1.7) * TILE);
+    if (!zoneOk) continue;
+    const d = Math.abs(me.x - s.cx);
+    if (d < bd) { bd = d; best = s; }
+  }
+  const lim = (nearTarget && nearTarget.s === best) ? 84 : 70;
+  return best && bd <= lim ? best : null;
+}
+function updateGalleryButton() {
+  const btn = $("facilityEnterBtn");
+  let next = null;
+  const dDoor = Math.hypot(me.x - galDoorX(), me.y - (GAL_ROWS - 1) * TILE);
+  if (dDoor <= TILE * ((nearTarget && nearTarget.type === "galExit") ? 2.1 : 1.8)) {
+    next = { type: "galExit", x: me.x + 115, topY: me.y + 26 };
+  } else {
+    const s = galNearSlot();
+    if (s && s.work) next = { type: "art", s, x: me.x + 115, topY: me.y + 26 }; // 캐릭터 오른쪽 옆 (액자·명패·방향 버튼을 가리지 않게)
+  }
+  if (!next) {
+    if (nearTarget) { nearTarget = null; btn.classList.add("hidden"); }
+    return;
+  }
+  const changed = !nearTarget || nearTarget.type !== next.type || nearTarget.s !== next.s || btn.classList.contains("hidden");
+  nearTarget = next;
+  if (changed) {
+    if (next.type === "galExit") setBtnIcon(btn, "door", "마을로 가기");
+    else setBtnIcon(btn, "frame", "작품 보기");
+    btn.classList.remove("closed");
+    btn.classList.remove("hidden");
+  }
+  btn.style.left = Math.max(250, Math.min(canvas.width - 100, next.x - cam.x)) + "px"; // 왼쪽 아래 방향 버튼과 겹치지 않게
+  btn.style.top = Math.min(canvas.height - 6, next.topY - cam.y) + "px";
+}
+
+/* ---------- 작품 크게 보기 (작품 이름 · 만든 사람 · 작품 소개) ---------- */
+function openArtView(w) {
+  if (!w) return;
+  closeModals();
+  const img = $("artViewImg"), msg = $("artViewFail");
+  img.onload = null; img.onerror = null;
+  img.classList.add("hidden"); msg.classList.add("hidden");
+  const urls = w.url ? [w.url] : w.urls.slice();
+  let k = 0;
+  const tryNext = () => {
+    if (k >= urls.length) { img.classList.add("hidden"); msg.classList.remove("hidden"); return; }
+    img.src = urls[k++];
+  };
+  img.onload = () => { img.classList.remove("hidden"); msg.classList.add("hidden"); };
+  img.onerror = tryNext;
+  img.referrerPolicy = "no-referrer";
+  img.alt = w.title || "작품";
+  tryNext();
+  $("artViewTitle").textContent = w.title || "이름 없는 작품";
+  $("artViewNick").textContent = w.nick ? "만든 사람: " + w.nick : "";
+  $("artViewDesc").textContent = w.desc || "작품 소개가 아직 없어요.";
+  $("artViewDesc").scrollTop = 0;
+  $("artView").classList.remove("hidden");
+}
+
+/* ---------- 미술관 안에서 누르기 ---------- */
+function galPointer(wx, wy) {
+  // 친구를 눌렀나? → 짧은 인사
+  for (const fr of friends) {
+    if (Math.abs(wx - dispX(fr)) < 30 && wy > fr.y - 76 && wy < fr.y + 12) { friendBubble(fr); return; }
+  }
+  // 액자나 명패를 눌렀나?
+  for (const s of GAL.slots) {
+    const F = s.frame, P = s.plate;
+    const hit = (wx >= F.x && wx <= F.x + F.w && wy >= F.y && wy <= P.y + P.h);
+    if (!hit) continue;
+    if (!s.work) return;
+    const standX = s.cx, standY = (s.standR + 0.5) * TILE;
+    if (Math.abs(me.x - standX) < 84 && Math.abs(me.y - standY) < TILE * 1.3) { openArtView(s.work); return; }
+    walkTo(Math.floor(standX / TILE), s.standR, null);
+    pendingGal = () => openArtView(s.work);
+    return;
+  }
+  // 문을 눌렀나?
+  const dx0 = GAL_DOOR.c * TILE, dx1 = (GAL_DOOR.c + GAL_DOOR.w) * TILE;
+  if (wx >= dx0 - 10 && wx <= dx1 + 10 && wy >= (GAL_ROWS - 1.6) * TILE) {
+    if (Math.hypot(me.x - galDoorX(), me.y - (GAL_ROWS - 1) * TILE) <= TILE * 2.1) { exitGallery(); return; }
+    walkTo(GAL_DOOR.c, GAL_ROWS - 2, null);
+    pendingGal = exitGallery;
+    return;
+  }
+  walkTo(Math.floor(wx / TILE), Math.floor(wy / TILE), null);
+}
+
+/* ---------- 그리기 ---------- */
+function galFitText(text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+  return t + "…";
+}
+
+// 미술관 벽 색 (차분한 세이지 초록 벽 + 아래쪽 판넬 + 금색 띠 + 나무 몰딩)
+const GW = { crown: "#6E4A2C", crownL: "#8E6544", gold: "#D9B45A", paint: "#BCD3C6", paintL: "#C7DBCF", wains: "#8FAF9F", wainsD: "#7A9A8A", base: "#5E3F25" };
+function drawGalleryWall(wallTop, x0, x1) { // 벽 한 줄 (몰딩 + 벽면 + 판넬 + 걸레받이)
+  const y = wallTop - cam.y, X = x0 - cam.x, w = x1 - x0;
+  ctx.fillStyle = GW.crown; ctx.fillRect(X, y, w, 18);                 // 위 몰딩 (나무)
+  ctx.fillStyle = GW.crownL; ctx.fillRect(X, y + 3, w, 3);
+  ctx.fillStyle = GW.gold; ctx.fillRect(X, y + 18, w, 4);              // 금색 띠
+  ctx.fillStyle = GW.paint; ctx.fillRect(X, y + 22, w, 128);           // 벽면
+  ctx.fillStyle = GW.paintL;
+  for (let xx = x0 + 10; xx < x1; xx += 20) ctx.fillRect(xx - cam.x, y + 22, 3, 128); // 아주 옅은 줄무늬 벽지
+  ctx.fillStyle = GW.gold; ctx.fillRect(X, y + 150, w, 3);             // 의자 높이 금색 띠
+  ctx.fillStyle = GW.wains; ctx.fillRect(X, y + 153, w, 37);           // 아래 판넬
+  ctx.strokeStyle = GW.wainsD; ctx.lineWidth = 2;
+  for (let xx = x0 + 6; xx + 68 <= x1; xx += 80) ctx.strokeRect(xx - cam.x + 0.5, y + 159.5, 68, 24);
+  ctx.fillStyle = GW.base; ctx.fillRect(X, y + 190, w, 10);            // 걸레받이
+  ctx.fillStyle = OUTLINE; ctx.fillRect(X, y + 199, w, 2);
+}
+
+// 나무 바닥 (엇갈린 마루 + 은은한 광택)
+const GAL_PLANKS = ["#D8B07A", "#D1A770", "#DDB884", "#D4AB74"];
+function drawGalleryFloor() {
+  const top = 5 * TILE, bot = (GAL_ROWS - 1) * TILE, left = TILE, right = (GAL.cols - 1) * TILE;
+  const ph = 20, pw = 80;
+  const r0 = Math.max(0, Math.floor((cam.y - top) / ph)), r1 = Math.ceil((cam.y + canvas.height - top) / ph);
+  for (let r = r0; r <= r1; r++) {
+    const y = top + r * ph;
+    if (y >= bot) break;
+    const off = (r % 4) * 20;
+    for (let x = left - off; x < right; x += pw) {
+      const sx = Math.max(left, x), ex = Math.min(right, x + pw);
+      if (ex - cam.x < 0 || sx - cam.x > canvas.width) continue;
+      ctx.fillStyle = GAL_PLANKS[((x / pw | 0) * 7 + r * 3) & 3];
+      ctx.fillRect(sx - cam.x, y - cam.y, ex - sx, ph);
+      ctx.fillStyle = "rgba(94,63,37,0.22)";
+      ctx.fillRect(sx - cam.x, y + ph - 1 - cam.y, ex - sx, 1);   // 줄 사이
+      if (x >= left) ctx.fillRect(x - cam.x, y - cam.y, 1, ph);   // 이음새
+    }
+  }
+}
+
+// 복도 가운데 긴 양탄자 (짙은 초록 + 금색 테두리)
+function drawGalleryRunner(row) {
+  const x = 3 * TILE - cam.x, w = (GAL.cols - 6) * TILE, y = (row + 0.2) * TILE - cam.y, h = TILE * 1.6;
+  ctx.fillStyle = "#4E7A6C"; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#D9B45A"; ctx.lineWidth = 2; ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
+  ctx.fillStyle = "#5C8A7B";
+  for (let xx = x + 40; xx < x + w - 20; xx += 80) { // 작은 마름모 무늬
+    ctx.beginPath(); ctx.moveTo(xx, y + h / 2 - 8); ctx.lineTo(xx + 8, y + h / 2); ctx.lineTo(xx, y + h / 2 + 8); ctx.lineTo(xx - 8, y + h / 2); ctx.closePath(); ctx.fill();
+  }
+}
+
+// 조명이 바닥에 비친 자리 (움직이지 않는다)
+function drawGalleryFloorLight(cx, row) {
+  const x = cx - cam.x, y = (row + 0.5) * TILE - cam.y;
+  if (x < -120 || x > canvas.width + 120) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(1, 0.42);
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 90);
+  g.addColorStop(0, "rgba(255,240,200,0.34)"); g.addColorStop(1, "rgba(255,240,200,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 90, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 위쪽 벽 왼쪽 끝의 세로 현수막 "마을 미술관"
+function drawGalleryBanner() {
+  const x = TILE + 8 - cam.x, y = 34 - cam.y, w = 2 * TILE - 16, h = 150;
+  if (x > canvas.width || x + w < 0) return;
+  ctx.fillStyle = "#946847"; ctx.fillRect(x - 4, y - 6, w + 8, 6);       // 걸이 막대
+  ctx.fillStyle = "#7E5BA6"; ctx.fillRect(x, y, w, h);                    // 보라 현수막
+  ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w / 2, y + h - 12); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h + 10); ctx.lineTo(x, y + h + 10); ctx.closePath();
+  ctx.fillStyle = GW.paint; ctx.fill();                                    // 아래 제비꼬리
+  ctx.strokeStyle = "#D9B45A"; ctx.lineWidth = 2; ctx.strokeRect(x + 4, y + 4, w - 8, h - 20);
+  ctx.fillStyle = "#FFF3D6"; ctx.font = "bold 22px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ["마", "을", "미", "술", "관"].forEach((ch, i) => ctx.fillText(ch, x + w / 2, y + 22 + i * 25));
+}
+
+// 화분 (모퉁이) / 받침대 위의 금빛 빵 조각상 (오른쪽 끝 통로)
+function drawGalleryPlant(c, r) {
+  const x = (c + 0.5) * TILE - cam.x, y = (r + 1) * TILE - cam.y;
+  if (x < -60 || x > canvas.width + 60) return;
+  ctx.fillStyle = "rgba(60,40,20,0.22)"; ctx.beginPath(); ctx.ellipse(x, y - 2, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3F7A4E";
+  for (const [dx, dy, rr] of [[-10, -40, 11], [9, -42, 12], [0, -54, 12], [-4, -30, 10], [8, -30, 9]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, rr, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = "#5C9A63";
+  for (const [dx, dy, rr] of [[-8, -44, 6], [7, -47, 6], [1, -57, 5]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, rr, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = "#F2EDE4"; ctx.fillRect(x - 12, y - 24, 24, 20);           // 하얀 화분
+  ctx.fillStyle = "#D9B45A"; ctx.fillRect(x - 12, y - 24, 24, 3);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 12, y - 24, 24, 20);
+}
+function drawGallerySculpture(c, r) {
+  const x = (c + 0.5) * TILE - cam.x, y = (r + 1) * TILE - cam.y;
+  if (x < -60 || x > canvas.width + 60) return;
+  ctx.fillStyle = "rgba(60,40,20,0.22)"; ctx.beginPath(); ctx.ellipse(x, y - 2, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#F4EEE4"; ctx.fillRect(x - 15, y - 40, 30, 38);           // 하얀 받침대
+  ctx.fillStyle = "#DCD2C2"; ctx.fillRect(x + 7, y - 40, 8, 38);
+  ctx.fillStyle = "#FFFBF4"; ctx.fillRect(x - 18, y - 44, 36, 5);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 15, y - 40, 30, 38); ctx.strokeRect(x - 18, y - 44, 36, 5);
+  ctx.drawImage(loafSprite(), x - 20, y - 78, 40, 36);                        // 금빛 식빵 조각상
+}
+function galDecor() { // 막힌 칸이 되는 장식 [c, r, 종류]
+  const W = GAL.cols;
+  return [[1, 5, "plant"], [W - 2, 5, "plant"], [1, GAL_ROWS - 2, "plant"], [W - 2, GAL_ROWS - 2, "plant"], [W - 2, GAL_PART + 2, "statue"]];
+}
+
+function drawGalleryRoom(now) {
+  const W = GAL.cols * TILE, H = GAL_ROWS * TILE;
+  ctx.fillStyle = "#3E2A1A"; ctx.fillRect(0, 0, canvas.width, canvas.height); // 방 바깥
+  drawGalleryFloor();
+  drawGalleryRunner(GAL_FLOOR_UP + 0.5);
+  drawGalleryRunner(GAL_FLOOR_DN + 0.5);
+  // 위쪽 벽
+  drawGalleryWall(0, TILE, W - TILE);
+  drawGalleryBanner();
+  // 양옆 벽과 아래쪽 벽 (짙은 나무 + 금색 선)
+  ctx.fillStyle = GW.crown;
+  ctx.fillRect(0 - cam.x, 0 - cam.y, TILE, H);
+  ctx.fillRect(W - TILE - cam.x, 0 - cam.y, TILE, H);
+  ctx.fillRect(0 - cam.x, H - TILE - cam.y, W, TILE);
+  ctx.fillStyle = GW.gold;
+  ctx.fillRect(TILE - 4 - cam.x, 0 - cam.y, 4, H - TILE);
+  ctx.fillRect(W - TILE - cam.x, 0 - cam.y, 4, H - TILE);
+  ctx.fillRect(TILE - cam.x, H - TILE - cam.y, W - 2 * TILE, 4);
+  // 문 (아래쪽 벽): 열린 문 + 초록 발판 + 아래 화살표
+  const dx = GAL_DOOR.c * TILE - cam.x, dy = H - TILE - cam.y, dw = GAL_DOOR.w * TILE;
+  ctx.fillStyle = "#BFE3F2"; ctx.fillRect(dx + 4, dy, dw - 8, TILE);        // 바깥 하늘빛
+  ctx.fillStyle = "#87B864"; ctx.fillRect(dx + 4, dy + TILE * 0.55, dw - 8, TILE * 0.45); // 바깥 풀밭
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3; ctx.strokeRect(dx + 4, dy, dw - 8, TILE);
+  ctx.fillStyle = "#9FDCC2"; ctx.fillRect(dx + 8, dy - 22, dw - 16, 18);      // 발판
+  ctx.fillStyle = "#5B3A1E";
+  const ax = dx + dw / 2, ay = dy - 13;
+  ctx.beginPath(); ctx.moveTo(ax - 8, ay - 4); ctx.lineTo(ax + 8, ay - 4); ctx.lineTo(ax, ay + 5); ctx.closePath(); ctx.fill();
+
+  // 위쪽 벽의 액자 + 바닥에 비친 조명 (가운데 벽 액자는 사람과 겹치는 순서에 맞춰 따로)
+  for (const s of GAL.slots) if (!s.lower) { drawGalleryFloorLight(s.cx, 5.6); drawGalleryFrame(s, now); }
+  // 위쪽 모퉁이 화분 (사람보다 뒤)
+  for (const [c, r, k] of galDecor()) if (r === 5 && k === "plant") drawGalleryPlant(c, r);
+  // 줄 울타리 (위 복도)
+  drawGalleryRope(6);
+}
+
+function drawGalleryRope(row) { // 액자 앞 줄 울타리: 금색 기둥 + 남색 줄
+  const y = (row + 0.55) * TILE - cam.y;
+  const x0 = 3 * TILE, x1 = (GAL_SLOT * GAL.K + 2) * TILE;
+  ctx.strokeStyle = "#3F5E8F"; ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = x0; x < x1; x += 2 * TILE) {
+    const a = x - cam.x, b = Math.min(x1, x + 2 * TILE) - cam.x;
+    ctx.moveTo(a, y - 14); ctx.quadraticCurveTo((a + b) / 2, y - 2, b, y - 14);
+  }
+  ctx.stroke();
+  for (let x = x0; x <= x1; x += 2 * TILE) {
+    const a = x - cam.x;
+    ctx.fillStyle = "rgba(60,40,20,0.2)"; ctx.beginPath(); ctx.ellipse(a, y + 8, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#E0B24A"; ctx.fillRect(a - 3, y - 18, 6, 26);
+    ctx.fillStyle = "#F6D57A"; ctx.fillRect(a - 3, y - 18, 2, 26);
+    ctx.fillStyle = "#E0B24A"; ctx.beginPath(); ctx.arc(a, y - 19, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(a, y - 19, 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#946847"; ctx.fillRect(a - 7, y + 6, 14, 4);
+  }
+}
+
+function drawGalleryPartition(now) { // 가운데 벽 + 액자 + 아래 복도 줄 울타리
+  const x0 = 3 * TILE - 8, x1 = (GAL_SLOT * GAL.K + 2) * TILE + 8;
+  drawGalleryWall(GAL_PART * TILE, x0, x1);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+  ctx.strokeRect(x0 - cam.x, GAL_PART * TILE - cam.y, x1 - x0, 200);
+  for (const s of GAL.slots) if (s.lower) drawGalleryFloorLight(s.cx, 15.6);
+  const empty = !GAL.works || !GAL.works.length;
+  if (empty) drawGalleryNotice();
+  else for (const s of GAL.slots) if (s.lower) drawGalleryFrame(s, now);
+  drawGalleryRope(16);
+}
+
+/* ---------- 미술관 음악: 「미뉴에트 G장조」 (바흐 시대 곡, 저작권 없음. 앱이 직접 소리를 만든다) ----------
+   - 미술관 안에서만, 소리가 켜져 있을 때만. 소리 끄기 → 바로 꺼진다
+   - 작고 부드럽게 (세모파 멜로디 + 사인파 낮은음), 24초쯤 한 바퀴 돌고 다시 */
+const GBGM_EIGHTH = 0.27; // 8분음표 길이(초)
+const GBGM_VOL = 0.05;
+// [음, 8분음표 개수]  (3/4박자 16마디)
+const GBGM_MELODY = [
+  ["D5", 2], ["G4", 1], ["A4", 1], ["B4", 1], ["C5", 1], ["D5", 2], ["G4", 2], ["G4", 2],
+  ["E5", 2], ["C5", 1], ["D5", 1], ["E5", 1], ["F#5", 1], ["G5", 2], ["G4", 2], ["G4", 2],
+  ["C5", 2], ["D5", 1], ["C5", 1], ["B4", 1], ["A4", 1], ["B4", 2], ["C5", 1], ["B4", 1], ["A4", 1], ["G4", 1],
+  ["F#4", 2], ["G4", 1], ["A4", 1], ["B4", 1], ["G4", 1], ["A4", 6],
+  ["D5", 2], ["G4", 1], ["A4", 1], ["B4", 1], ["C5", 1], ["D5", 2], ["G4", 2], ["G4", 2],
+  ["E5", 2], ["C5", 1], ["D5", 1], ["E5", 1], ["F#5", 1], ["G5", 2], ["G4", 2], ["G4", 2],
+  ["C5", 2], ["D5", 1], ["C5", 1], ["B4", 1], ["A4", 1], ["B4", 2], ["C5", 1], ["B4", 1], ["A4", 1], ["G4", 1],
+  ["A4", 2], ["B4", 1], ["A4", 1], ["G4", 1], ["F#4", 1], ["G4", 6],
+];
+const GBGM_BASS = ["G3", "B3", "C4", "B3", "A3", "G3", "D3", "F#3", "G3", "B3", "C4", "B3", "A3", "G3", "D3", "G2"]; // 마디마다 하나
+const gbgm = { master: null, timer: 0 };
+function gbgmFreq(n) {
+  const m = n.match(/^([A-G])(#?)(\d)$/);
+  const semi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+  return 440 * Math.pow(2, ((Number(m[3]) + 1) * 12 + semi - 69) / 12);
+}
+function gbgmNote(t, n, dur, type, vol) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = gbgmFreq(n);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + dur * 0.95);
+  o.connect(g); g.connect(gbgm.master);
+  o.start(t); o.stop(t + dur);
+}
+function gbgmLoop() {
+  if (!gbgm.master) return;
+  const t0 = audioCtx.currentTime + 0.1;
+  let t = t0;
+  for (const [n, len] of GBGM_MELODY) { gbgmNote(t, n, len * GBGM_EIGHTH, "triangle", GBGM_VOL); t += len * GBGM_EIGHTH; }
+  GBGM_BASS.forEach((n, i) => gbgmNote(t0 + i * 6 * GBGM_EIGHTH, n, 6 * GBGM_EIGHTH, "sine", GBGM_VOL * 0.8));
+  const loopSec = t - t0 + 2 * GBGM_EIGHTH * 3; // 한 바퀴 뒤 잠깐 쉬고 다시
+  gbgm.timer = setTimeout(gbgmLoop, (loopSec - 0.3) * 1000);
+}
+function gbgmStart() {
+  if (gbgm.master) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    gbgm.master = audioCtx.createGain();
+    gbgm.master.gain.setValueAtTime(0, audioCtx.currentTime);
+    gbgm.master.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 1.5); // 천천히 커진다
+    gbgm.master.connect(audioCtx.destination);
+    gbgmLoop();
+  } catch (e) { gbgm.master = null; } // 소리를 쓸 수 없어도 다른 기능은 그대로
+}
+function gbgmStop(fast) {
+  clearTimeout(gbgm.timer); gbgm.timer = 0;
+  const m = gbgm.master;
+  gbgm.master = null;
+  if (!m) return;
+  try {
+    const now = audioCtx.currentTime;
+    m.gain.cancelScheduledValues(now);
+    m.gain.setValueAtTime(m.gain.value, now);
+    m.gain.linearRampToValueAtTime(0, now + (fast ? 0.05 : 0.6));
+    setTimeout(() => { try { m.disconnect(); } catch (e) { /* 무시 */ } }, fast ? 100 : 700);
+  } catch (e) { /* 무시 */ }
+}
+function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다
+  const want = GAL.on && soundEnabled() && !document.hidden;
+  if (want && !gbgm.master) gbgmStart();
+  else if (!want && gbgm.master) gbgmStop(true);
+}
+
+// 작품이 없을 때 (또는 불러오는 중·못 불러왔을 때) 가운데 벽의 큰 안내판
+function drawGalleryNotice() {
+  const lines = GAL.failed ? ["작품을 불러오지 못했어요.", "잠시 뒤에 다시 들어와 봐요."]
+    : !GAL.works ? ["작품을 불러오고 있어요."]
+    : ["곧 멋진 작품이 걸릴 거예요"];
+  // 안내판은 화면 안에 다 보이게: 화면보다 넓지 않게, 내 캐릭터 쪽으로 (가운데 벽 밖으로는 안 나가게)
+  const left = 3 * TILE + 10, right = (GAL_SLOT * GAL.K + 2) * TILE - 10;
+  const visL = Math.max(left - cam.x, 16), visR = Math.min(right - cam.x, canvas.width - 16); // 화면에 보이는 가운데 벽
+  const w = Math.max(160, Math.min(420, visR - visL)), h = 110;
+  const cx = (visL + visR) / 2;
+  const top = GAL_PART * TILE + 46 - cam.y;
+  ctx.fillStyle = "#FFF9EC"; ctx.fillRect(cx - w / 2, top, w, h);
+  ctx.strokeStyle = "#B8864E"; ctx.lineWidth = 8; ctx.strokeRect(cx - w / 2, top, w, h);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(cx - w / 2 - 4, top - 4, w + 8, h + 8);
+  ctx.fillStyle = "#5B3A1E"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "bold 24px 'Malgun Gothic', sans-serif";
+  const rows = [];
+  for (const t of lines) for (const part of wrapLines(t, w - 28)) rows.push(part); // 좁은 화면이면 두 줄로
+  rows.slice(0, 3).forEach((t, i, arr) => ctx.fillText(t, cx, top + h / 2 + (i - (arr.length - 1) / 2) * 32));
+}
+
+function drawGalleryFrame(s, now) {
+  const F = s.frame, A = s.art, P = s.plate;
+  const fx = F.x - cam.x, fy = F.y - cam.y;
+  if (fx > canvas.width + 20 || fx + F.w < -20 || fy > canvas.height + 20 || P.y + P.h - cam.y < -20) return;
+  const w = s.work;
+  const near = nearTarget && nearTarget.type === "art" && nearTarget.s === s;
+  // 액자 위 작은 금색 조명 + 벽에 비친 따뜻한 빛 (움직이지 않는다)
+  ctx.save();
+  ctx.translate(fx + F.w / 2, fy + 10); ctx.scale(1.15, 1);
+  const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 95);
+  glow.addColorStop(0, "rgba(255,246,214,0.55)"); glow.addColorStop(1, "rgba(255,246,214,0)");
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 95, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(fx + F.w / 2 - 14, fy - 18, 28, 8);
+  ctx.fillStyle = "#946847"; ctx.fillRect(fx + F.w / 2 - 2, fy - 24, 4, 8);
+  // 그림자 + 나무 틀 (가까이 가면 테두리만 살짝 밝아진다. 깜빡이지 않는다)
+  ctx.fillStyle = "rgba(60,40,20,0.2)"; ctx.fillRect(fx + 4, fy + 5, F.w, F.h);
+  ctx.fillStyle = near ? "#E9B65E" : "#B8864E"; ctx.fillRect(fx, fy, F.w, F.h);
+  ctx.fillStyle = near ? "#F6D57A" : "#D3A266"; ctx.fillRect(fx, fy, F.w, 3); ctx.fillRect(fx, fy, 3, F.h);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(fx, fy, F.w, F.h);
+  if (near) { ctx.strokeStyle = "#FFE08A"; ctx.lineWidth = 3; ctx.strokeRect(fx - 4, fy - 4, F.w + 8, F.h + 8); }
+  // 액자 바탕
+  const ax = A.x - cam.x, ay = A.y - cam.y;
+  ctx.fillStyle = GAL_MAT; ctx.fillRect(ax, ay, A.w, A.h);
+  ctx.fillStyle = "#5B3A1E"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (!w) { // 빈 액자
+    ctx.fillStyle = "rgba(122,82,54,0.12)"; ctx.fillRect(ax + 10, ay + 10, A.w - 20, A.h - 20);
+  } else if (w.state === "ok" && w.img) {
+    // 비율 그대로 액자 안에 (찌그러지지 않게). 남는 자리는 액자 바탕색
+    const iw = w.img.naturalWidth, ih = w.img.naturalHeight;
+    const k = Math.min(A.w / iw, A.h / ih);
+    const dw = iw * k, dh = ih * k;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(w.img, ax + (A.w - dw) / 2, ay + (A.h - dh) / 2, dw, dh);
+    ctx.imageSmoothingEnabled = false;
+  } else if (w.state === "fail") {
+    ctx.font = "bold 18px 'Malgun Gothic', sans-serif";
+    ["그림을", "불러오지", "못했어요"].forEach((t, i) => ctx.fillText(t, ax + A.w / 2, ay + A.h / 2 + (i - 1) * 24));
+  } else { // 불러오는 중: 점 세 개 (움직이지 않는다)
+    ctx.fillStyle = "#C9A77E";
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(ax + A.w / 2 + i * 18, ay + A.h / 2, 5, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.strokeStyle = "rgba(74,46,20,0.5)"; ctx.lineWidth = 1; ctx.strokeRect(ax + 0.5, ay + 0.5, A.w - 1, A.h - 1);
+  // 명패: 작품 이름 + 닉네임 (항상 보인다)
+  if (!w) return;
+  const px = P.x - cam.x, py = P.y - cam.y;
+  ctx.fillStyle = "#FFF3D6"; ctx.fillRect(px, py, P.w, P.h);
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(px, py, P.w, 3);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(px, py, P.w, P.h);
+  ctx.fillStyle = "#5B3A1E";
+  ctx.font = "bold 20px 'Malgun Gothic', sans-serif";
+  ctx.fillText(galFitText(w.title || "이름 없는 작품", P.w - 12), px + P.w / 2, py + 15);
+  ctx.fillStyle = "#8A5A33";
+  ctx.font = "bold 17px 'Malgun Gothic', sans-serif";
+  ctx.fillText(galFitText(w.nick || "", P.w - 12), px + P.w / 2, py + 35);
+}
+
+/* ---------- 한 프레임 (loop가 미술관 안일 때 부른다) ---------- */
+function galleryFrame(now, dt) {
+  moveActor(me, PLAYER_SPEED, dt);
+  updateFriends(now, dt);
+  applySeparation(dt);
+
+  const W = GAL.cols * TILE, H = GAL_ROWS * TILE;
+  cam.x = Math.round(me.x - canvas.width / 2);
+  cam.y = Math.round(me.y - canvas.height / 2);
+  cam.x = Math.max(0, Math.min(W - canvas.width, cam.x));
+  cam.y = Math.max(0, Math.min(H - canvas.height, cam.y));
+  if (W < canvas.width) cam.x = (W - canvas.width) / 2;
+  if (H < canvas.height) cam.y = (H - canvas.height) / 2;
+
+  updateGalleryButton();
+  updatePartyBgm(); // 미술관 안에서는 파티 음악이 천천히 꺼진다
+  updateGalleryMusic(); // 미술관 음악 (미뉴에트)
+  galLoadTick();
+
+  const mainCtx = ctx;
+  ctx = galCtx;
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGalleryRoom(now);
+    drawWalkMarker(now);
+    const items = [{ y: GAL_PART * TILE + 1, draw: () => drawGalleryPartition(now) }];
+    for (const [c, r, k] of galDecor()) {
+      if (k === "statue") items.push({ y: (r + 1) * TILE, draw: () => drawGallerySculpture(c, r) });
+      else if (r !== 5) items.push({ y: (r + 1) * TILE, draw: () => drawGalleryPlant(c, r) });
+    }
+    for (const fr of friends) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) });
+    items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+    layoutAndDrawLabels(dt);
+    drawBubbles(now);
+  } finally {
+    ctx = mainCtx;
+  }
+}
+
+/* ============================================================
    메인 루프
    ============================================================ */
 let lastT = performance.now();
@@ -7200,6 +7934,7 @@ function loop(now) {
   if (villageEl.classList.contains("hidden")) { lastT = now; return; }
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
+  if (GAL.on) { galleryFrame(now, dt); return; } // 마을 미술관 안
 
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt);

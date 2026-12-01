@@ -1046,3 +1046,40 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .prop-section { margin-bottom: 12px; }
 .prop-sec-title { font-size: 22px; font-weight: 800; color: #5B3A1E; text-align: left; margin: 4px 2px 6px; }
 #propList { display: block; max-height: 56vh; overflow-y: auto; overflow-x: hidden; } /* 바깥은 세로로 세 줄, 줄 안에서만 바둑판 */
+
+/* ============ 마을 미술관 ============ */
+#galCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none; /* 누르기는 위의 마을 그림판(투명)이 받는다 */
+}
+#village #game { position: relative; } /* 미술관 그림판 위에 겹친다 */
+.art-card { max-width: 560px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; text-align: center; }
+.art-box {
+  background: #FFF8EC;          /* 액자 바탕색: 그림이 비율대로 들어가고 남는 자리 */
+  border: 8px solid #B8864E;
+  outline: 2px solid var(--choco);
+  border-radius: 6px;
+  height: min(52vh, 420px);
+  display: flex; align-items: center; justify-content: center;
+  margin: 8px 0 14px;
+  flex-shrink: 0;
+}
+.art-box img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.art-fail { font-size: 22px; font-weight: 700; color: var(--choco-light); padding: 12px; }
+.art-card h2 { font-size: 26px; margin-bottom: 4px; word-break: keep-all; }
+.art-nick { font-size: 22px; font-weight: 700; color: #8A5A33; margin-bottom: 10px; }
+.art-desc {
+  font-size: 22px; line-height: 1.55; color: var(--choco-light);
+  background: var(--cream); border-radius: 14px; padding: 12px 16px;
+  white-space: pre-line; text-align: left; word-break: keep-all;
+  overflow-y: auto; min-height: 60px; max-height: 26vh; margin-bottom: 14px;
+}
+.art-card .big-btn { min-height: 64px; font-size: 22px; flex-shrink: 0; }
+@media (max-height: 560px) {
+  .art-box { height: 38vh; }
+  .art-desc { max-height: 18vh; }
+}
