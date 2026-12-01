@@ -1463,6 +1463,13 @@ function playTone(kind) {
   } catch (e) { /* 소리가 안 나도 기능은 그대로 */ }
 }
 
+// 브라우저는 학생이 화면을 한 번도 누르지 않았을 때 소리를 잠가 둔다 (파티 음악이 먼저 시작되면 조용한 채로 남는다)
+// → 화면을 누르거나 키를 누를 때마다 잠긴 소리를 깨운다. 소리 켜기/끄기 설정은 그대로
+function wakeAudio() {
+  try { if (audioCtx && audioCtx.state !== "running" && audioCtx.state !== "closed") audioCtx.resume(); } catch (e) { /* 무시 */ }
+}
+["pointerdown", "touchend", "keydown", "click"].forEach((ev) => document.addEventListener(ev, wakeAudio, true));
+
 function updateSoundBtn() {
   const btn = $("soundBtn");
   btn.innerHTML = "";
