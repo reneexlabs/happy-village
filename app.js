@@ -1429,14 +1429,11 @@ function macaronIcon(hex) {
 /* ---------- 효과음 (WebAudio, 파일 없이 코드로) ----------
    - 부드러운 둥근 톤, 짧게, 낮은 볼륨
    - 소리 나는 곳: 재료 획득, 미션 도착, 도감 완성 (딱 3곳)
-   - 기본값은 시트의 소리기본, 이 기기에서 켜고 끈 기록이 우선 */
+   - 들어올 때마다 시트의 "소리기본"으로 시작한다 (X면 늘 꺼진 채로. 조용해야 하는 곳이 있어서)
+   - 스피커를 눌러 켜면 그동안 들을 수 있다. 켜고 끈 것은 기억하지 않는다 (다음에 들어오면 다시 소리기본) */
 let audioCtx = null;
-let soundPref = null;
-try {
-  const sp = localStorage.getItem("happybread_sound_" + CLASS);
-  if (sp === "O") soundPref = true;
-  else if (sp === "X") soundPref = false;
-} catch (e) { /* 무시 */ }
+let soundPref = null; // 이번에 들어와서 스피커를 누른 값 (null이면 소리기본)
+try { localStorage.removeItem("happybread_sound_" + CLASS); } catch (e) { /* 무시 */ } // 예전 버전이 남긴 기록은 지운다
 
 function soundEnabled() {
   return soundPref === null ? VILLAGE_CFG.soundDefault !== false : soundPref;
@@ -1479,7 +1476,6 @@ function updateSoundBtn() {
 function setupSoundBtn() { // (화면 요소가 준비된 뒤 시작 부분에서 연결)
   $("soundBtn").addEventListener("click", () => {
     soundPref = !soundEnabled();
-    try { localStorage.setItem("happybread_sound_" + CLASS, soundPref ? "O" : "X"); } catch (e) { /* 무시 */ }
     updateSoundBtn();
     showToast(soundPref ? "소리를 켰어요." : "소리를 껐어요.");
     if (soundPref) playTone("gather");
@@ -2234,6 +2230,7 @@ const VILLAGE_CFG = {
 };
 // 지난번에 받은 "소리기본"을 기억해 두었다가 처음부터 쓴다 (서버 소식이 오기 전에도 스피커 그림·소리가 시트와 같게)
 const SOUND_DEF_KEY = "happybread_sounddef_" + CLASS;
+VILLAGE_CFG.soundDefault = false; // 서버 소식이 오기 전에는 조용히 (처음 쓰는 기기도)
 try { const d = localStorage.getItem(SOUND_DEF_KEY); if (d === "O" || d === "X") VILLAGE_CFG.soundDefault = d === "O"; } catch (e) { /* 무시 */ }
 let birthdays = [];   // 오늘 생일인 친구 닉네임
 
