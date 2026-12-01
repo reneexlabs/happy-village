@@ -2573,7 +2573,7 @@ async function apiGet(params) {
 
 let lastStateOk = 0;
 let firstStateDone = false;
-let lastSentX = -9999, lastSentY = -9999, lastSentAt = 0;
+let lastSentX = -9999, lastSentY = -9999, lastSentAt = 0, lastSentDir = "";
 let syncStarted = false;
 
 function startSync() {
@@ -2613,6 +2613,7 @@ async function pollState() {
     fr.bagProp = gearOk(p.bagp, "bag");   // 어깨 (백팩·크로스백)
     fr.shoeProp = gearOk(p.shoe, "shoe"); // 발 (신발)
     fr.tx = p.x; fr.ty = p.y;
+    fr.faceTo = ["up", "down", "left", "right"].includes(p.dir) ? p.dir : ""; // 친구가 바라보는 방향 (옛 서버면 빈칸)
     // 친구 낚시: 낚싯대·찌, 새로 낚은 것 (처음 본 기록은 띄우지 않는다. 늦게 받아도 표시가 바뀌었으면 띄운다)
     fr.rod = Number(p.rod) === 1;
     const caught = String(p.caught || "");
@@ -2679,16 +2680,17 @@ function sendMyPos(force) {
   // 마을 화면이 안 보이면(다른 탭·다른 앱·첫 화면) 보내지 않는다 → 친구 화면에서 사라진 채로
   if (document.hidden || villageEl.classList.contains("hidden") || leavingVillage) return;
   const now = performance.now();
-  const moved = Math.hypot(me.x - lastSentX, me.y - lastSentY) > 4;
+  const moved = Math.hypot(me.x - lastSentX, me.y - lastSentY) > 4 || (me.dir || "down") !== lastSentDir; // 제자리에서 돌아서기만 해도 알린다
   // 움직였으면 2초에 한 번, 가만히 있어도 40초에 한 번 "여기 있어요" (서버는 1분 30초 동안 기억한다)
   if (!force && (moved ? now - lastSentAt < 2000 : now - lastSentAt < HERE_MS)) return;
-  lastSentAt = now; lastSentX = me.x; lastSentY = me.y;
+  lastSentAt = now; lastSentX = me.x; lastSentY = me.y; lastSentDir = me.dir || "down";
   api({
     action: "move", class: CLASS, id: me.id, name: me.name,
     bread: me.bread, color: me.colorIdx, prop: me.prop || "", bagp: me.bagProp || "", shoe: me.shoeProp || "",
     x: Math.round(me.x), y: Math.round(me.y),
     rod: me.fishing ? 1 : 0, caught: myCaught, // 친구 화면에 낚싯대·찌, 낚은 것 그림
     sc: GAL.on ? "gal" : "", // 어느 공간: "" 마을, "gal" 미술관
+    dir: me.dir || "down",   // 바라보는 방향 (친구 화면에서 멈춰 있을 때 같은 쪽을 보게)
   });
 }
 // 마지막으로 낚은 것 "f:물고기id:표시" 또는 "i:재료id:표시". 표시가 바뀌면 친구 화면에 그림이 한 번 뜬다
@@ -6461,6 +6463,7 @@ function updateFriends(now, dt) {
   for (const fr of friends) {
     // 서버에서 받은 친구: 받은 위치까지 부드럽게 걸어간다 (순간이동 금지)
     if (fr.remote) {
+      if (friendPathStep(fr, dt)) continue; // 벽·액자·바다·건물을 가로지르지 않고 길을 따라 돌아간다 (마을·미술관 모두)
       const dx = (fr.tx ?? fr.x) - fr.x, dy = (fr.ty ?? fr.y) - fr.y;
       const dist = Math.hypot(dx, dy);
       if (dist > TILE * 8) { fr.x = fr.tx; fr.y = fr.ty; fr.moving = false; continue; } // 너무 멀면 새 자리로
@@ -6473,8 +6476,9 @@ function updateFriends(now, dt) {
         fr.moving = true;
       } else {
         fr.moving = false;
-        // 미술관: 액자 앞에 멈춰 선 친구는 액자 쪽(위)을 바라본다 (작품을 보는 모습)
-        if (GAL.on) { const sl = galNearSlot(fr.x, fr.y, 84); if (sl && sl.work) fr.dir = "up"; }
+        if (fr.faceTo) fr.dir = fr.faceTo; // 멈춰 있으면 친구 화면과 같은 쪽을 본다
+        // (옛 서버라 방향을 모를 때) 미술관 액자 앞에 멈춘 친구는 액자 쪽(위)을 바라본다
+        else if (GAL.on) { const sl = galNearSlot(fr.x, fr.y, 84); if (sl && sl.work) fr.dir = "up"; }
       }
       continue;
     }
@@ -7567,6 +7571,40 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) gbgmS
 
 setBtnIcon($("galExitBtn"), "door", "마을로 가기");
 $("galExitBtn").addEventListener("click", exitGallery);
+
+/* ---------- 친구 걷기 (마을·미술관): 받은 자리까지 곧장 가면 벽·액자·바다·건물을 지나가게 될 때는 길을 찾아 돌아간다 ---------- */
+function galLineClear(x0, y0, x1, y1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4));
+  for (let i = 1; i <= n; i++) if (!canStand(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+  return true;
+}
+function friendPathStep(fr, dt) {
+  const tx = fr.tx ?? fr.x, ty = fr.ty ?? fr.y;
+  const key = Math.round(tx) + "," + Math.round(ty);
+  if (fr._gKey !== key) { // 새 자리를 받았을 때만 길을 다시 정한다
+    fr._gKey = key;
+    fr._gPath = null;
+    if (!galLineClear(fr.x, fr.y, tx, ty)) {
+      const p = findPath(Math.floor(fr.x / TILE), Math.floor(fr.y / TILE), Math.floor(tx / TILE), Math.floor(ty / TILE));
+      if (p.length && p.length <= 60) fr._gPath = p.map(([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE })).concat([{ x: tx, y: ty }]);
+      else { fr.x = tx; fr.y = ty; fr.moving = false; return true; } // 길이 없거나 너무 멀면 새 자리로 (드문 경우)
+    }
+  }
+  if (!fr._gPath) return false; // 곧장 가도 되면 원래 걷기 그대로
+  // 지나온 길은 건너뛰기: 다음 다음 점까지 곧장 갈 수 있으면 모퉁이를 부드럽게 돈다
+  while (fr._gPath.length > 1 && galLineClear(fr.x, fr.y, fr._gPath[1].x, fr._gPath[1].y)) fr._gPath.shift();
+  const left = fr._gPath.reduce((a, pt, i, arr) => a + Math.hypot(pt.x - (i ? arr[i - 1].x : fr.x), pt.y - (i ? arr[i - 1].y : fr.y)), 0);
+  let step = Math.max(PLAYER_SPEED, left / 1.6) * dt; // 늦으면 조금 빠르게 따라간다
+  while (step > 0 && fr._gPath.length) {
+    const pt = fr._gPath[0], dx = pt.x - fr.x, dy = pt.y - fr.y, d = Math.hypot(dx, dy);
+    if (d > 0.5) faceDir(fr, dx, dy);
+    if (d <= step) { fr.x = pt.x; fr.y = pt.y; step -= d; fr._gPath.shift(); }
+    else { fr.x += (dx / d) * step; fr.y += (dy / d) * step; step = 0; }
+  }
+  if (fr._gPath.length) { fr.moving = true; return true; }
+  fr._gPath = null;
+  return false; // 다 왔으면 원래 걷기가 마무리 (멈추기, 액자 앞이면 액자 바라보기)
+}
 
 /* ---------- 문·액자 앞 버튼 ---------- */
 // (x, y)에 선 사람 바로 앞에 걸린 액자 (없으면 null). 기본은 내 캐릭터
