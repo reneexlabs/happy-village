@@ -1465,6 +1465,8 @@ function playTone(kind) {
 // 휴대폰(특히 아이폰)은 누르는 그 순간에 소리 장치를 만들고 깨우고, 아주 짧은 무음을 한 번 틀어야 소리가 풀린다
 let audioUnlocked = false;
 function wakeAudio() {
+  // 아이폰(iOS 17 이상): 소리를 "음악 재생"으로 알려서 무음 스위치가 켜져 있어도 앱에서 켠 소리는 들리게
+  try { if (soundEnabled() && navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) { /* 무시 */ }
   try {
     if (!audioCtx) {
       if (!soundEnabled()) return; // 소리가 꺼져 있으면 장치를 만들지 않는다 (켤 때 만든다)
@@ -7992,7 +7994,7 @@ function gbgmStop(fast) {
    - 트리 근처의 [캐롤 듣기]를 눌렀을 때만 나온다 (전등과는 따로. 조용해야 하는 곳이 있어서 저절로 나오지 않는다)
    - 내 화면에서만. 트리에서 멀어지면 꺼지고, 다시 들으려면 다시 누른다
    - 트리에서 멀어질수록 작아지다가 꺼진다 (파티 음악과 같은 방식)
-   - 소리 끄기·전등 끄기·미술관·다른 탭이면 바로 꺼진다. 파티 음악이 나오는 동안은 쉰다 */
+   - 소리 끄기·미술관·다른 탭이면 바로 꺼진다 */
 const CAROL_Q = 0.3;          // 4분음표 길이(초)
 const CAROL_VOL = 0.05;
 const CAROL_NEAR_PX = 140, CAROL_FAR_PX = 420;
@@ -8058,7 +8060,8 @@ function carolStop() { // 그 자리에서 바로: 예약해 둔 음도 모두 �
 }
 function updateCarol() { // 매 프레임
   let v = 0;
-  if (carol.wanted && XMAS && soundEnabled() && !GAL.on && !document.hidden && !villageEl.classList.contains("hidden") && !partyOn(Date.now())) {
+  // 파티 중에도 된다: 트리는 식탁에서 멀어서 트리 앞에서는 파티 음악이 들리지 않는다
+  if (carol.wanted && XMAS && soundEnabled() && !GAL.on && !document.hidden && !villageEl.classList.contains("hidden")) {
     const d = Math.hypot(me.x - (XMAS_TREE.c + 0.5) * TILE, me.y - (XMAS_TREE.r + 0.5) * TILE);
     v = d <= CAROL_NEAR_PX ? 1 : d >= CAROL_FAR_PX ? 0 : (CAROL_FAR_PX - d) / (CAROL_FAR_PX - CAROL_NEAR_PX);
   }
@@ -8087,9 +8090,12 @@ function updateCarolBtn() {
 }
 $("carolBtn").addEventListener("click", () => {
   if (carol.wanted) { carol.wanted = false; carolStop(); showToast("캐롤을 껐어요."); return; }
-  if (!soundEnabled()) { showToast("소리가 꺼져 있어요. 오른쪽 위 소리 버튼을 먼저 켜요."); return; }
+  // [캐롤 듣기]는 학생이 직접 고른 것이라, 소리가 꺼져 있으면 소리도 함께 켠다 (스피커 그림도 켜짐으로)
+  const wasOff = !soundEnabled();
+  if (wasOff) { soundPref = true; updateSoundBtn(); }
+  wakeAudio(); // 누르는 그 순간에 소리 장치를 깨운다 (휴대폰)
   carol.wanted = true;
-  showToast("징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
+  showToast(wasOff ? "소리를 켰어요. 징글벨이 나와요." : "징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
 });
 
 function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다
