@@ -1471,7 +1471,7 @@ function setupSoundBtn() { // (화면 요소가 준비된 뒤 시작 부분에�
     updateSoundBtn();
     showToast(soundPref ? "소리를 켰어요." : "소리를 껐어요.");
     if (soundPref) playTone("gather");
-    else { updatePartyBgm(); gbgmStop(true); carolStop(); } // 파티 음악·미술관 음악·캐롤도 바로 끈다
+    else { updatePartyBgm(); gbgmStop(true); carol.wanted = false; carolStop(); } // 파티 음악·미술관 음악·캐롤도 바로 끈다
   });
   updateSoundBtn();
 }
@@ -1798,7 +1798,6 @@ function toggleXmasLights() {
   xmasLightsOn = !xmasLightsOn;
   try { localStorage.setItem(XMAS_LIGHT_KEY, xmasLightsOn ? "O" : "X"); } catch (e) { /* 무시 */ }
   showToast(xmasLightsOn ? "크리스마스 전등을 켰어요." : "크리스마스 전등을 껐어요.");
-  if (!xmasLightsOn) carolStop(); // 전등을 끄면 캐롤도 바로 꺼진다
   if (xmasLightsOn) playTone("gather");
 }
 function bulbAlpha(i, now) {
@@ -7535,7 +7534,7 @@ function enterGallery(f) {
   bubbles.length = 0;
   gatherSpot = null;
   // 미술관 안에서는 사진 찍기와 오른쪽 위 [나가기](첫 화면으로)를 숨긴다. 나갈 때는 문 앞 [마을로 가기]
-  ["gatherBtn", "facilityEnterBtn", "photoBtn", "leaveBtn"].forEach((id) => $(id).classList.add("hidden"));
+  ["gatherBtn", "facilityEnterBtn", "photoBtn", "leaveBtn", "carolBtn"].forEach((id) => $(id).classList.add("hidden"));
   $("galExitBtn").classList.remove("hidden"); // 어디에 있든 오른쪽 위 [마을로 가기]로 바로 나갈 수 있다
   nearTarget = null; nearFacility = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height); // 마을 그림판은 비워 두고 아래 미술관 그림판이 보이게
@@ -7962,7 +7961,8 @@ function gbgmStop(fast) {
   } catch (e) { /* 무시 */ }
 }
 /* ---------- 크리스마스 캐롤: 「징글벨」 (1857년 곡, 저작권 없음. 앱이 직접 소리를 만든다) ----------
-   - 크리스마스 + 전등이 켜져 있고 + 트리 가까이 있을 때만, 내 화면에서만
+   - 트리 근처의 [캐롤 듣기]를 눌렀을 때만 나온다 (전등과는 따로. 조용해야 하는 곳이 있어서 저절로 나오지 않는다)
+   - 내 화면에서만. 트리에서 멀어지면 꺼지고, 다시 들으려면 다시 누른다
    - 트리에서 멀어질수록 작아지다가 꺼진다 (파티 음악과 같은 방식)
    - 소리 끄기·전등 끄기·미술관·다른 탭이면 바로 꺼진다. 파티 음악이 나오는 동안은 쉰다 */
 const CAROL_Q = 0.3;          // 4분음표 길이(초)
@@ -7977,7 +7977,7 @@ const CAROL_MELODY = [ // [음, 4분음표 개수]  후렴 16마디
   ["G5", 1], ["G5", 1], ["F5", 1], ["D5", 1], ["C5", 4],
 ];
 const CAROL_BASS = ["C3", "C3", "C3", "C3", "F3", "C3", "G2", "G2", "C3", "C3", "C3", "C3", "F3", "C3", "G2", "C3"]; // 마디마다 (쿵-짝)
-const carol = { master: null, timer: 0, notes: [], applied: 0 };
+const carol = { master: null, timer: 0, notes: [], applied: 0, wanted: false }; // wanted: [캐롤 듣기]를 눌렀음
 function carolNote(t, n, dur, type, vol, decay) {
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = type; o.frequency.value = gbgmFreq(n);
@@ -8030,18 +8030,39 @@ function carolStop() { // 그 자리에서 바로: 예약해 둔 음도 모두 �
 }
 function updateCarol() { // 매 프레임
   let v = 0;
-  if (XMAS && xmasLightsOn && soundEnabled() && !GAL.on && !document.hidden && !villageEl.classList.contains("hidden") && !partyOn(Date.now())) {
+  if (carol.wanted && XMAS && soundEnabled() && !GAL.on && !document.hidden && !villageEl.classList.contains("hidden") && !partyOn(Date.now())) {
     const d = Math.hypot(me.x - (XMAS_TREE.c + 0.5) * TILE, me.y - (XMAS_TREE.r + 0.5) * TILE);
     v = d <= CAROL_NEAR_PX ? 1 : d >= CAROL_FAR_PX ? 0 : (CAROL_FAR_PX - d) / (CAROL_FAR_PX - CAROL_NEAR_PX);
   }
-  if (v <= 0) { if (carol.master) carolStop(); return; }
+  if (v <= 0) { carol.wanted = false; if (carol.master) carolStop(); return; } // 멀어지거나 소리를 끄면 끝 (다시 들으려면 다시 누른다)
   if (!carol.master) carolStart();
   if (carol.master && Math.abs(v - carol.applied) >= 0.02) {
     try { carol.master.gain.setTargetAtTime(v, audioCtx.currentTime, 0.3); } catch (e) { /* 무시 */ }
     carol.applied = v;
   }
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) carolStop(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { carol.wanted = false; carolStop(); } });
+// [캐롤 듣기] / [캐롤 끄기] 버튼: 트리 가까이 있을 때만 보인다
+function updateCarolBtn() {
+  const btn = $("carolBtn");
+  const d = XMAS ? Math.hypot(me.x - (XMAS_TREE.c + 0.5) * TILE, me.y - (XMAS_TREE.r + 1) * TILE) : Infinity;
+  const show = !GAL.on && !me.sitting && d <= TILE * (btn.classList.contains("hidden") ? 2.4 : 2.8);
+  if (!show) { if (!btn.classList.contains("hidden")) btn.classList.add("hidden"); return; }
+  const label = carol.wanted ? "캐롤 끄기" : "캐롤 듣기";
+  if (btn.dataset.label !== label || btn.classList.contains("hidden")) {
+    btn.dataset.label = label;
+    setBtnIcon(btn, carol.wanted ? "sound-off" : "sound-on", label);
+    btn.classList.remove("hidden");
+  }
+  btn.style.left = ((XMAS_TREE.c + 0.5) * TILE - cam.x) + "px";
+  btn.style.top = Math.min(canvas.height - 76, me.y + 44 - cam.y) + "px"; // 캐릭터 발밑 (트리 위 [전등] 버튼과 겹치지 않게)
+}
+$("carolBtn").addEventListener("click", () => {
+  if (carol.wanted) { carol.wanted = false; carolStop(); showToast("캐롤을 껐어요."); return; }
+  if (!soundEnabled()) { showToast("소리가 꺼져 있어요. 오른쪽 위 소리 버튼을 먼저 켜요."); return; }
+  carol.wanted = true;
+  showToast("징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
+});
 
 function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다
   const want = GAL.on && soundEnabled() && !document.hidden;
@@ -8181,7 +8202,7 @@ function loop(now) {
     lastT = now;
     // 마을 화면이 아니면(첫 화면·내 모습 바꾸기) 미술관에서도 나오고 음악은 모두 바로 끈다
     if (GAL.on) exitGallery();
-    gbgmStop(true); carolStop();
+    gbgmStop(true); carol.wanted = false; carolStop();
     return;
   }
   const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -8205,7 +8226,8 @@ function loop(now) {
   updateGroundSpots(now);  // 땅의 반짝이는 재료 자리 관리
   updateMission();         // 사무소 캐릭터 대화와 미션 도착 확인
   updatePartyBgm();        // 바구니를 다 채운 뒤 10분: 식탁 가까이 가면 파티 음악
-  updateCarol();           // 크리스마스: 전등이 켜진 트리 가까이 가면 징글벨
+  updateCarol();           // 크리스마스: 트리 근처 [캐롤 듣기]를 누르면 징글벨
+  updateCarolBtn();
   updateHost(Date.now());  // 파티 동안 반죽 촌장은 식탁에서 진행 (모두에게 같은 자리)
   updateGiftOffer(now);    // 선생님 선물 카드 (공지·미션 대화가 끝난 뒤에)
   updateRipple(now);       // 물결 맞추기 (물고기를 낚을 때)
