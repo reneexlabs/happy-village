@@ -6473,6 +6473,8 @@ function updateFriends(now, dt) {
         fr.moving = true;
       } else {
         fr.moving = false;
+        // 미술관: 액자 앞에 멈춰 선 친구는 액자 쪽(위)을 바라본다 (작품을 보는 모습)
+        if (GAL.on) { const sl = galNearSlot(fr.x, fr.y, 84); if (sl && sl.work) fr.dir = "up"; }
       }
       continue;
     }
@@ -7562,16 +7564,18 @@ function exitGallery() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) gbgmStop(true); });
 
 /* ---------- 문·액자 앞 버튼 ---------- */
-function galNearSlot() {
+// (x, y)에 선 사람 바로 앞에 걸린 액자 (없으면 null). 기본은 내 캐릭터
+function galNearSlot(x = me.x, y = me.y, lim) {
+  if (!GAL.slots) return null;
   let best = null, bd = Infinity;
   for (const s of GAL.slots) {
-    const zoneOk = s.lower ? (me.y >= GAL_FLOOR_DN * TILE && me.y <= (GAL_FLOOR_DN + 1.7) * TILE)
-                           : (me.y >= GAL_FLOOR_UP * TILE && me.y <= (GAL_FLOOR_UP + 1.7) * TILE);
+    const zoneOk = s.lower ? (y >= GAL_FLOOR_DN * TILE && y <= (GAL_FLOOR_DN + 1.7) * TILE)
+                           : (y >= GAL_FLOOR_UP * TILE && y <= (GAL_FLOOR_UP + 1.7) * TILE);
     if (!zoneOk) continue;
-    const d = Math.abs(me.x - s.cx);
+    const d = Math.abs(x - s.cx);
     if (d < bd) { bd = d; best = s; }
   }
-  const lim = (nearTarget && nearTarget.s === best) ? 84 : 70;
+  if (lim === undefined) lim = (nearTarget && nearTarget.s === best) ? 84 : 70;
   return best && bd <= lim ? best : null;
 }
 function updateGalleryButton() {
