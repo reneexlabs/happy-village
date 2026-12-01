@@ -1085,3 +1085,5 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 }
 /* 미술관 [마을로 가기]: 민트색 (노란 [작품 보기]와 다르게) */
 .enter-btn.gal-exit { background: #9FDCC2; }
+/* 미술관 안 오른쪽 위 [마을로 가기]: 민트색 (마을의 흰색 [나가기]와 다르게) */
+.leave-btn.gal-exit-fixed { background: #9FDCC2; }

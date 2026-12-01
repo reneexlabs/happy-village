@@ -7532,6 +7532,7 @@ function enterGallery(f) {
   gatherSpot = null;
   // 미술관 안에서는 사진 찍기와 오른쪽 위 [나가기](첫 화면으로)를 숨긴다. 나갈 때는 문 앞 [마을로 가기]
   ["gatherBtn", "facilityEnterBtn", "photoBtn", "leaveBtn"].forEach((id) => $(id).classList.add("hidden"));
+  $("galExitBtn").classList.remove("hidden"); // 어디에 있든 오른쪽 위 [마을로 가기]로 바로 나갈 수 있다
   nearTarget = null; nearFacility = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height); // 마을 그림판은 비워 두고 아래 미술관 그림판이 보이게
   galCanvas.classList.remove("hidden");
@@ -7556,12 +7557,16 @@ function exitGallery() {
   $("facilityEnterBtn").classList.add("hidden");
   $("photoBtn").classList.remove("hidden");
   $("leaveBtn").classList.remove("hidden");
+  $("galExitBtn").classList.add("hidden");
   galCanvas.classList.add("hidden");
   sendMyPos(true);
 }
 
 // 다른 탭·다른 앱으로 가면 미술관 음악을 바로 끈다 (돌아오면 다시)
 document.addEventListener("visibilitychange", () => { if (document.hidden) gbgmStop(true); });
+
+setBtnIcon($("galExitBtn"), "door", "마을로 가기");
+$("galExitBtn").addEventListener("click", exitGallery);
 
 /* ---------- 문·액자 앞 버튼 ---------- */
 // (x, y)에 선 사람 바로 앞에 걸린 액자 (없으면 null). 기본은 내 캐릭터
@@ -8134,7 +8139,13 @@ let lastT = performance.now();
 
 function loop(now) {
   requestAnimationFrame(loop);
-  if (villageEl.classList.contains("hidden")) { lastT = now; return; }
+  if (villageEl.classList.contains("hidden")) {
+    lastT = now;
+    // 마을 화면이 아니면(첫 화면·내 모습 바꾸기) 미술관에서도 나오고 음악은 모두 바로 끈다
+    if (GAL.on) exitGallery();
+    gbgmStop(true); carolStop();
+    return;
+  }
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (GAL.on) { galleryFrame(now, dt); return; } // 마을 미술관 안

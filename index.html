@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>행복만빵 마을</title>
-  <link rel="stylesheet" href="style.css?v=202612011916" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <link rel="stylesheet" href="style.css?v=202612011919" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -71,6 +71,8 @@
     </div>
     <!-- 마을에서 나가기 (다음 친구가 같은 컴퓨터로 들어올 수 있게 첫 화면으로) -->
     <button id="leaveBtn" class="leave-btn" title="마을에서 나가기"></button>
+    <!-- 미술관 안에서만: 같은 자리에 민트색 [마을로 가기] (미술관 문 앞으로 돌아가요) -->
+    <button id="galExitBtn" class="leave-btn gal-exit-fixed hidden" title="마을로 가기"></button>
 
     <!-- 왼쪽 아래 방향 버튼 -->
     <div id="dpad" class="dpad">
@@ -250,6 +252,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=202612011916"></script>
+  <script src="app.js?v=202612011919"></script>
 </body>
 </html>
