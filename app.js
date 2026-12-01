@@ -7501,6 +7501,9 @@ function updateGalleryButton() {
 function openArtView(w) {
   if (!w) return;
   closeModals();
+  // 작품을 보면 캐릭터도 액자 쪽(위)을 바라본다 (위쪽 벽·가운데 벽 모두 캐릭터 위쪽에 있다)
+  me.path = []; me.moving = false; me.dir = "up";
+  keys.left = keys.right = keys.up = keys.down = false;
   const img = $("artViewImg"), msg = $("artViewFail");
   img.onload = null; img.onerror = null;
   img.classList.add("hidden"); msg.classList.add("hidden");
