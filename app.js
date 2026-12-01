@@ -1462,8 +1462,22 @@ function playTone(kind) {
 
 // 브라우저는 학생이 화면을 한 번도 누르지 않았을 때 소리를 잠가 둔다 (파티 음악이 먼저 시작되면 조용한 채로 남는다)
 // → 화면을 누르거나 키를 누를 때마다 잠긴 소리를 깨운다. 소리 켜기/끄기 설정은 그대로
+// 휴대폰(특히 아이폰)은 누르는 그 순간에 소리 장치를 만들고 깨우고, 아주 짧은 무음을 한 번 틀어야 소리가 풀린다
+let audioUnlocked = false;
 function wakeAudio() {
-  try { if (audioCtx && audioCtx.state !== "running" && audioCtx.state !== "closed") audioCtx.resume(); } catch (e) { /* 무시 */ }
+  try {
+    if (!audioCtx) {
+      if (!soundEnabled()) return; // 소리가 꺼져 있으면 장치를 만들지 않는다 (켤 때 만든다)
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "closed") return;
+    if (audioCtx.state !== "running") audioCtx.resume();
+    if (!audioUnlocked) { // 무음 한 조각 (아이폰 잠금 풀기)
+      const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();
+      src.buffer = b; src.connect(audioCtx.destination); src.start(0);
+      audioUnlocked = true;
+    }
+  } catch (e) { /* 무시 */ }
 }
 ["pointerdown", "touchend", "keydown", "click"].forEach((ev) => document.addEventListener(ev, wakeAudio, true));
 
@@ -1478,7 +1492,7 @@ function setupSoundBtn() { // (화면 요소가 준비된 뒤 시작 부분에�
     soundPref = !soundEnabled();
     updateSoundBtn();
     showToast(soundPref ? "소리를 켰어요." : "소리를 껐어요.");
-    if (soundPref) playTone("gather");
+    if (soundPref) { wakeAudio(); playTone("gather"); } // 켜는 그 순간에 소리 장치를 깨운다 (휴대폰)
     else { updatePartyBgm(); gbgmStop(true); carol.wanted = false; carolStop(); } // 파티 음악·미술관 음악·캐롤도 바로 끈다
   });
   updateSoundBtn();
@@ -8183,6 +8197,9 @@ function galleryFrame(now, dt) {
   galLoadTick();
 
   const mainCtx = ctx;
+  // 마을 그림판은 매번 비운다: 건물까지 걸어가서 들어가면, 들어간 그 순간에 마을이 한 번 더 그려져서
+  // 미술관 위에 마을 그림이 멈춘 채로 남아 있었다 (버튼만 미술관 것이 보이던 문제)
+  mainCtx.clearRect(0, 0, canvas.width, canvas.height);
   ctx = galCtx;
   try {
     ctx.imageSmoothingEnabled = false;
