@@ -230,6 +230,11 @@ for (const b of BENCHES) {
     ];
   }
 }
+// 바게트 벤치(2인용)는 그림이 양옆으로 반 칸씩 더 길다 → 양옆 칸도 막아서 벤치 끝을 걸어서 통과하지 않게
+for (const b of BENCHES) {
+  if (b.long || b.fishing || b.macaron) continue;
+  for (const c of [b.c - 1, b.c + 1]) if (c >= 0 && c < COLS) blocked[b.r][c] = true;
+}
 // 긴 식탁 테이블 자리도 막는다
 for (let c = LONG_TABLE.c0; c < LONG_TABLE.c0 + LONG_TABLE.w; c++) blocked[LONG_TABLE.r0][c] = true;
 
