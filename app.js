@@ -1471,7 +1471,7 @@ function setupSoundBtn() { // (화면 요소가 준비된 뒤 시작 부분에�
     updateSoundBtn();
     showToast(soundPref ? "소리를 켰어요." : "소리를 껐어요.");
     if (soundPref) playTone("gather");
-    else { updatePartyBgm(); gbgmStop(true); } // 파티 음악·미술관 음악도 바로 끈다
+    else { updatePartyBgm(); gbgmStop(true); carolStop(); } // 파티 음악·미술관 음악·캐롤도 바로 끈다
   });
   updateSoundBtn();
 }
@@ -1798,6 +1798,7 @@ function toggleXmasLights() {
   xmasLightsOn = !xmasLightsOn;
   try { localStorage.setItem(XMAS_LIGHT_KEY, xmasLightsOn ? "O" : "X"); } catch (e) { /* 무시 */ }
   showToast(xmasLightsOn ? "크리스마스 전등을 켰어요." : "크리스마스 전등을 껐어요.");
+  if (!xmasLightsOn) carolStop(); // 전등을 끄면 캐롤도 바로 꺼진다
   if (xmasLightsOn) playTone("gather");
 }
 function bulbAlpha(i, now) {
@@ -7913,6 +7914,88 @@ function gbgmStop(fast) {
     setTimeout(() => { try { m.disconnect(); } catch (e) { /* 무시 */ } }, fast ? 100 : 700);
   } catch (e) { /* 무시 */ }
 }
+/* ---------- 크리스마스 캐롤: 「징글벨」 (1857년 곡, 저작권 없음. 앱이 직접 소리를 만든다) ----------
+   - 크리스마스 + 전등이 켜져 있고 + 트리 가까이 있을 때만, 내 화면에서만
+   - 트리에서 멀어질수록 작아지다가 꺼진다 (파티 음악과 같은 방식)
+   - 소리 끄기·전등 끄기·미술관·다른 탭이면 바로 꺼진다. 파티 음악이 나오는 동안은 쉰다 */
+const CAROL_Q = 0.3;          // 4분음표 길이(초)
+const CAROL_VOL = 0.05;
+const CAROL_NEAR_PX = 140, CAROL_FAR_PX = 420;
+const CAROL_MELODY = [ // [음, 4분음표 개수]  후렴 16마디
+  ["E5", 1], ["E5", 1], ["E5", 2], ["E5", 1], ["E5", 1], ["E5", 2], ["E5", 1], ["G5", 1], ["C5", 1.5], ["D5", 0.5], ["E5", 4],
+  ["F5", 1], ["F5", 1], ["F5", 1.5], ["F5", 0.5], ["F5", 1], ["E5", 1], ["E5", 1], ["E5", 0.5], ["E5", 0.5],
+  ["E5", 1], ["D5", 1], ["D5", 1], ["E5", 1], ["D5", 2], ["G5", 2],
+  ["E5", 1], ["E5", 1], ["E5", 2], ["E5", 1], ["E5", 1], ["E5", 2], ["E5", 1], ["G5", 1], ["C5", 1.5], ["D5", 0.5], ["E5", 4],
+  ["F5", 1], ["F5", 1], ["F5", 1.5], ["F5", 0.5], ["F5", 1], ["E5", 1], ["E5", 1], ["E5", 0.5], ["E5", 0.5],
+  ["G5", 1], ["G5", 1], ["F5", 1], ["D5", 1], ["C5", 4],
+];
+const CAROL_BASS = ["C3", "C3", "C3", "C3", "F3", "C3", "G2", "G2", "C3", "C3", "C3", "C3", "F3", "C3", "G2", "C3"]; // 마디마다 (쿵-짝)
+const carol = { master: null, timer: 0, notes: [], applied: 0 };
+function carolNote(t, n, dur, type, vol, decay) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = gbgmFreq(n);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + Math.min(dur, decay || dur) * 0.95);
+  o.connect(g); g.connect(carol.master);
+  o.start(t); o.stop(t + dur);
+  carol.notes.push(o);
+  o.onended = () => { const i = carol.notes.indexOf(o); if (i >= 0) carol.notes.splice(i, 1); try { g.disconnect(); } catch (e) { /* 무시 */ } };
+}
+function carolUp(n) { const m = n.match(/^([A-G]#?)(\d)$/); return m[1] + (Number(m[2]) + 1); } // 한 옥타브 위 (방울 소리)
+function carolLoop() {
+  if (!carol.master) return;
+  const t0 = audioCtx.currentTime + 0.1;
+  let t = t0;
+  for (const [n, len] of CAROL_MELODY) {
+    const d = len * CAROL_Q;
+    carolNote(t, n, d, "triangle", CAROL_VOL);
+    carolNote(t, carolUp(n), Math.min(d, 0.25), "sine", CAROL_VOL * 0.35, 0.25); // 짧은 방울 소리
+    t += d;
+  }
+  CAROL_BASS.forEach((n, i) => { // 쿵(1박) - 짝(3박)
+    const b = t0 + i * 4 * CAROL_Q;
+    carolNote(b, n, 2 * CAROL_Q, "sine", CAROL_VOL * 0.8);
+    carolNote(b + 2 * CAROL_Q, n, 2 * CAROL_Q, "sine", CAROL_VOL * 0.6);
+  });
+  carol.timer = setTimeout(carolLoop, (t - t0 + 2 * CAROL_Q - 0.3) * 1000);
+}
+function carolStart() {
+  if (carol.master) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    carol.master = audioCtx.createGain();
+    carol.master.gain.setValueAtTime(0, audioCtx.currentTime);
+    carol.master.connect(audioCtx.destination);
+    carol.applied = 0;
+    carolLoop();
+  } catch (e) { carol.master = null; }
+}
+function carolStop() { // 그 자리에서 바로: 예약해 둔 음도 모두 멈추고 연결을 끊는다
+  clearTimeout(carol.timer); carol.timer = 0;
+  const m = carol.master;
+  carol.master = null;
+  if (!m) return;
+  for (const o of carol.notes.splice(0)) { try { o.onended = null; o.stop(); } catch (e) { /* 무시 */ } try { o.disconnect(); } catch (e) { /* 무시 */ } }
+  try { m.gain.cancelScheduledValues(0); m.gain.value = 0; } catch (e) { /* 무시 */ }
+  try { m.disconnect(); } catch (e) { /* 무시 */ }
+}
+function updateCarol() { // 매 프레임
+  let v = 0;
+  if (XMAS && xmasLightsOn && soundEnabled() && !GAL.on && !document.hidden && !villageEl.classList.contains("hidden") && !partyOn(Date.now())) {
+    const d = Math.hypot(me.x - (XMAS_TREE.c + 0.5) * TILE, me.y - (XMAS_TREE.r + 0.5) * TILE);
+    v = d <= CAROL_NEAR_PX ? 1 : d >= CAROL_FAR_PX ? 0 : (CAROL_FAR_PX - d) / (CAROL_FAR_PX - CAROL_NEAR_PX);
+  }
+  if (v <= 0) { if (carol.master) carolStop(); return; }
+  if (!carol.master) carolStart();
+  if (carol.master && Math.abs(v - carol.applied) >= 0.02) {
+    try { carol.master.gain.setTargetAtTime(v, audioCtx.currentTime, 0.3); } catch (e) { /* 무시 */ }
+    carol.applied = v;
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) carolStop(); });
+
 function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다
   const want = GAL.on && soundEnabled() && !document.hidden;
   if (want && !gbgm.master) gbgmStart();
@@ -8014,6 +8097,7 @@ function galleryFrame(now, dt) {
   updateGalleryButton();
   updatePartyBgm(); // 미술관 안에서는 파티 음악이 천천히 꺼진다
   updateGalleryMusic(); // 미술관 음악 (미뉴에트)
+  updateCarol();        // 캐롤은 미술관 안에서 꺼진다
   galLoadTick();
 
   const mainCtx = ctx;
@@ -8068,6 +8152,7 @@ function loop(now) {
   updateGroundSpots(now);  // 땅의 반짝이는 재료 자리 관리
   updateMission();         // 사무소 캐릭터 대화와 미션 도착 확인
   updatePartyBgm();        // 바구니를 다 채운 뒤 10분: 식탁 가까이 가면 파티 음악
+  updateCarol();           // 크리스마스: 전등이 켜진 트리 가까이 가면 징글벨
   updateHost(Date.now());  // 파티 동안 반죽 촌장은 식탁에서 진행 (모두에게 같은 자리)
   updateGiftOffer(now);    // 선생님 선물 카드 (공지·미션 대화가 끝난 뒤에)
   updateRipple(now);       // 물결 맞추기 (물고기를 낚을 때)
