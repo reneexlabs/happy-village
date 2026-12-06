@@ -976,13 +976,11 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       rc(15, 18, 2, 2, RD);                                  // 가운데 매듭
     }
   }
-  if (armsUp) { // 어깨에서 바깥 위로 V자로 쭉 뻗은 두 팔 + 손
-    for (let i = 0; i <= 8; i++) {
-      const r = 19 - i, cl = Math.round(10 - i * 0.75), cr = Math.round(21 + i * 0.75);
-      set(cl, r, clothes); set(cl - 1, r, clothes);
-      set(cr, r, clothes); set(cr + 1, r, clothes);
-    }
-    rc(3, 8, 2, 2, bc.main); rc(27, 8, 2, 2, bc.main);
+  if (armsUp) { // 발레 자세 (짧고 귀엽게): 오른팔은 비스듬히 위로, 왼팔은 옆으로
+    for (let i = 0; i < 4; i++) { set(22 + i, 18 - i, clothes); set(23 + i, 18 - i, clothes); }
+    rc(26, 13, 2, 2, bc.main);                                 // 오른손 (머리 옆 아래쪽)
+    rc(7, 19, 4, 2, clothes); rc(7, 20, 4, 1, clD);            // 왼팔: 옆으로
+    rc(5, 20, 2, 2, bc.main);                                  // 왼손
   }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
@@ -8111,6 +8109,7 @@ function layoutAndDrawLabels(dt) {
     }
   }
   for (const ch of chars) {
+    if (ch === me && musMeBehindCurtain()) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
     // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
@@ -9506,6 +9505,10 @@ function musUpdateShow(dt) {
     }
   }
 }
+// 내 공연: 무대에 올라섰지만 커튼이 아직 닫혀 있다 → 커튼 뒤에 숨어 기다린다 (이름표도 숨김)
+function musMeBehindCurtain() {
+  return !!(GAL.on && GAL.kind === "music" && MUS.show && MUS.show.mine && me.onStage && !me.stageMove && musCurtain() <= 0.02);
+}
 function musCurtain() { // 0 닫힘 ~ 1 열림
   const S = MUS.show;
   if (!S || S.phase === "load") return 0;
@@ -10076,7 +10079,8 @@ function musicHallFrame(now, dt) {
     if (MUS.show && k > 0.02 && musShowSpot(MUS.show) === "mic") items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
     items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano });
     items.push({ y: MUS_PIANO_SEAT.y + 1, draw: musDrawPianoBench }); // 앉은 사람 바로 다음에 그린다 // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
-    const meFront = (MUS.show && MUS.show.mine) || me.onStage || me.stageMove; // 내가 무대에 서면 커튼 앞에 선다
+    // 내가 무대에 서면 커튼 앞에 선다. 다만 공연 전 커튼이 닫혀 있는 동안은 커튼 뒤에서 기다린다 (커튼이 열리면 짠 하고 보인다)
+    const meFront = !musMeBehindCurtain() && ((MUS.show && MUS.show.mine) || me.onStage || me.stageMove);
     items.push({ y: meFront ? MUS_STAGE.y - 2 : MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
     items.push({ y: (MUS_FLOOR + 1) * TILE - 2, draw: () => { musDrawSpeaker(1); musDrawSpeaker(MUS_W - 2); } });
     for (const b of MUS_BENCHES) for (const s of b.seats) {
