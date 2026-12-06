@@ -138,7 +138,7 @@ for (let r = 15; r <= 16; r++) {
   for (let c = 44; c <= 46; c++) { ground[r][c] = 6; blocked[r][c] = false; } // 선착장 (걸을 수 있음)
 }
 const DOCK_SIGN = { c: 43, r: 12 };          // "소보로섬 선착장" 나무 팻말 (선착장 위쪽 모래 — 학생 이름표·농장 울타리·배와 겹치지 않게)
-blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true;
+blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 1] = true; // 다리 2개가 서는 두 칸
 
 // 아래쪽 바닷가: 모래사장 2줄(34~35) + 데크 줄(36, 8~37열은 나무 데크) + 바다(37줄부터 아래 끝까지)
 const SHORE = { sandTop: 34, deckRow: 36, seaTop: 37, deckC0: 8, deckC1: 37 };
@@ -2961,9 +2961,9 @@ function updateEnterButton() {
   if (GAL.on) { updateGalleryButton(); return; }
   const btn = $("facilityEnterBtn");
   // 배를 타는 동안: [내리기]는 오른쪽 위 고정 버튼 (배와 캐릭터를 가리지 않게)
-  if (me.boat) {
+  if (me.boat || me.boarding) {
     btn.classList.add("hidden");
-    nearTarget = { type: "boatOff" }; nearFacility = null;
+    nearTarget = me.boat ? { type: "boatOff" } : null; nearFacility = null;
     return;
   }
   if (!me.sitting && Math.hypot(me.x - BOAT_STAND.x, me.y - BOAT_STAND.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6)) {
@@ -3079,7 +3079,7 @@ canvas.addEventListener("pointerup", (e) => {
 
   const wx = e.clientX + cam.x, wy = e.clientY + cam.y;
   if (GAL.on) { galPointer(wx, wy); return; } // 미술관 안
-  if (me.boat) return; // 배를 타는 동안에는 걸어가지 않는다 ([내리기]로 내린다)
+  if (me.boat || me.boarding) return; // 배를 타는 동안에는 걸어가지 않는다 ([내리기]로 내린다)
 
   // 사무소 캐릭터를 눌렀나?
   for (const npc of activeNpcs()) {
@@ -3721,7 +3721,7 @@ function updateGatherButton(now) {
   const btn = $("gatherBtn");
   // 낚시 자리에 앉아 있으면 던지기/당기기 버튼으로 바뀐다
   if (me.sitting && me.sitting.bench.fishing) { updateFishButton(btn, now); return; }
-  const busy = me.sitting || me.fishing || me.boat || dropAnims.length > 0;
+  const busy = me.sitting || me.fishing || me.boat || me.boarding || dropAnims.length > 0;
   const spot = (VILLAGE_CFG.gatherOpen && !busy) ? findGatherSpot() : null; // 수업 시간에는 버튼이 없다
   // 쉬는 중인 곳이면 버튼을 아예 숨긴다 (새싹 표시만 보임)
   if (!spot || coolLeft(spot.key) > 0) {
@@ -6463,32 +6463,66 @@ function boatPointAt(d) {
   }
   const e = BOAT_ROUTE[BOAT_ROUTE.length - 1]; return { x: e.x, y: e.y, dx: 0 };
 }
+// 걸어서 타고 내리기 (약 0.6초). after: "boat" 배에 앉는다 / "land" 선착장에 선다
+function beginBoarding(tx, ty, after) {
+  me.boarding = { fx: me.x, fy: me.y, tx, ty, t: 0, dur: 0.6, after };
+}
 function startBoat() {
-  if (me.boat) return;
+  if (me.boat || me.boarding) return;
   if (me.sitting) standUp();
   me.fishing = null; me.path = [];
   pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
-  me.boat = { d: 0 };
-  $("leaveBtn").classList.add("hidden"); $("boatOffBtn").classList.remove("hidden"); // 오른쪽 위 [나가기] 자리에 [내리기]
-  me.x = BOAT_DOCK.x; me.y = BOAT_DOCK.y;
-  sendMyPos(true);
+  $("leaveBtn").classList.add("hidden");
+  beginBoarding(BOAT_DOCK.x, BOAT_DOCK.y, "boat");   // 선착장에서 배로 걸어 내려간다
   showToast("배를 타고 바다에 나가 봐요.");
 }
+// [내리기]: 그 자리에서 사라지지 않고, 가까운 쪽으로 배를 빨리 저어 선착장에 돌아온 뒤 내린다
 function endBoat() {
-  if (!me.boat) return;
+  if (!me.boat || me.boat.back) return;
+  me.boat.back = me.boat.d < BOAT_LEN / 2 ? -1 : 1;  // -1: 왔던 길로 되돌아감, 1: 남은 길로 계속
+  $("boatOffBtn").classList.add("hidden");
+  showToast("선착장으로 돌아가요.");
+}
+function arriveDock() {
   me.boat = null;
-  $("boatOffBtn").classList.add("hidden"); if (!GAL.on) $("leaveBtn").classList.remove("hidden");
-  me.x = BOAT_STAND.x; me.y = BOAT_STAND.y; me.dir = "left";
+  me.x = BOAT_DOCK.x; me.y = BOAT_DOCK.y;
+  $("boatOffBtn").classList.add("hidden");
+  beginBoarding(BOAT_STAND.x, BOAT_STAND.y, "land");  // 배에서 선착장으로 걸어 올라간다
   sendMyPos(true);
 }
 function updateBoat(dt) {
+  if (me.boarding) {
+    const g = me.boarding;
+    g.t = Math.min(g.dur, g.t + dt);
+    const k = g.t / g.dur;
+    me.x = g.fx + (g.tx - g.fx) * k; me.y = g.fy + (g.ty - g.fy) * k;
+    me.moving = k < 1;
+    const dx = g.tx - g.fx, dy = g.ty - g.fy;
+    me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    if (k >= 1) {
+      me.boarding = null; me.moving = false;
+      if (g.after === "boat") {
+        me.boat = { d: 0, back: 0 };
+        me.dir = "left";
+        $("boatOffBtn").classList.remove("hidden"); // 오른쪽 위 [나가기] 자리에 [내리기]
+      } else {
+        me.dir = "left";
+        if (!GAL.on) $("leaveBtn").classList.remove("hidden");
+      }
+      sendMyPos(true);
+    }
+    return;
+  }
   if (!me.boat) return;
-  me.boat.d += BOAT_SPEED * dt;
-  if (me.boat.d >= BOAT_LEN) { endBoat(); return; }
+  const sp = me.boat.back ? BOAT_SPEED * 2 : BOAT_SPEED;
+  const step = (me.boat.back === -1 ? -1 : 1) * sp * dt;
+  me.boat.d += step;
+  if (me.boat.d >= BOAT_LEN || me.boat.d <= 0) { arriveDock(); return; }
   const p = boatPointAt(me.boat.d);
   me.x = p.x; me.y = p.y; me.moving = false;
-  if (Math.abs(p.dx) > 1) me.dir = p.dx > 0 ? "right" : "left";
+  const vx = p.dx * Math.sign(step);
+  if (Math.abs(vx) > 1) me.dir = vx > 0 ? "right" : "left";
 }
 // 배 그림: 옆에서 본 나무 노 젓는 배 (뱃머리가 가는 쪽). part: "back" 배 안쪽(사람 뒤) / "front" 뱃전·노·물살(사람 앞)
 // face: 1 오른쪽으로 감, -1 왼쪽으로 감. 사람보다 크게 그려서 앉은 사람의 아래쪽이 배 안에 가려진다
@@ -6533,7 +6567,7 @@ function drawBoatPart(x, y, part, face) {
 }
 // "소보로섬 선착장" 나무 팻말: 다리 2개 + 나무 판자
 function drawDockSign() {
-  const x = (DOCK_SIGN.c + 0.5) * TILE - cam.x, y = (DOCK_SIGN.r + 1) * TILE - 4 - cam.y;
+  const x = DOCK_SIGN.c * TILE - 12 - cam.x, y = (DOCK_SIGN.r + 1) * TILE - 4 - cam.y; // 판자 오른쪽 끝이 바다 앞에서 멈춘다
   if (x < -90 || x > canvas.width + 90 || y < -20 || y > canvas.height + 80) return;
   ctx.save();
   ctx.fillStyle = "rgba(60,40,20,0.16)";
@@ -6542,13 +6576,13 @@ function drawDockSign() {
   ctx.fillStyle = "#8A5A33";
   ctx.fillRect(x - 24, y - 24, 5, 24); ctx.strokeRect(x - 24, y - 24, 5, 24);
   ctx.fillRect(x + 19, y - 24, 5, 24); ctx.strokeRect(x + 19, y - 24, 5, 24);
-  const w = 112, h = 32, bx = x - w / 2, by = y - 54;
+  const w = 104, h = 32, bx = x - w / 2, by = y - 54;
   ctx.fillStyle = "#B98A5A"; ctx.fillRect(bx, by, w, h);
   ctx.fillStyle = "#9C6E42"; ctx.fillRect(bx + 2, by + 10, w - 4, 2); ctx.fillRect(bx + 2, by + 22, w - 4, 2); // 나뭇결
   ctx.strokeRect(bx, by, w, h);
   ctx.fillStyle = "#6E4525"; ctx.fillRect(bx + 4, by + 4, 3, 3); ctx.fillRect(bx + w - 7, by + 4, 3, 3); // 못
   if (XMAS) { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx + 2, by - 3, w - 4, 4); }                // 눈
-  ctx.font = "bold 16px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "bold 15px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillStyle = "#4A2E14"; ctx.fillText("소보로섬 선착장", x + 1, by + h / 2 + 2);
   ctx.fillStyle = "#FFF8EC"; ctx.fillText("소보로섬 선착장", x, by + h / 2 + 1);
   ctx.restore();
@@ -6556,7 +6590,9 @@ function drawDockSign() {
 
 // 선착장에 매어 둔 빈 배 + 밧줄
 function drawDockedBoat() {
-  const x = BOAT_DOCK.x - cam.x, y = BOAT_DOCK.y - cam.y + 6;
+  if (me.boat) return;                                                       // 매어 둔 배를 내가 타고 나갔다
+  if (friends.some((fr) => fr.boat && Math.hypot(fr.x - BOAT_DOCK.x, fr.y - BOAT_DOCK.y) < TILE * 3)) return; // 친구가 막 타거나 내리는 중
+  const x = BOAT_DOCK.x - cam.x, y = BOAT_DOCK.y - cam.y + 16;               // 탄 배와 같은 높이 (탈 때 배가 들썩이지 않게)
   if (x < -80 || x > canvas.width + 80 || y < -60 || y > canvas.height + 60) return;
   drawBoatPart(x, y, "back", -1);  // 매어 둔 배는 뱃머리가 왼쪽(마을 쪽)
   drawBoatPart(x, y, "front", -1);
@@ -6565,7 +6601,7 @@ function drawDockedBoat() {
 }
 
 function moveActor(a, speed, dt) {
-  if (a === me && me.boat) return; // 배를 타는 동안은 뱃길을 따라간다 (updateBoat)
+  if (a === me && (me.boat || me.boarding)) return; // 배를 타는 동안·타고 내리는 동안은 updateBoat가 움직인다
   // 1) 키/버튼 이동 (내 캐릭터만)
   if (a === me) {
     let vx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -6633,7 +6669,9 @@ function dispX(c) { return c.x + (c.sepX || 0); }
 function dispY(c) { return c.y + (c.sepY || 0); }
 
 function applySeparation(dt) {
-  const chars = [me, ...friends];
+  const onBoat = (c) => (c === me ? !!(me.boat || me.boarding) : !!c.boat);
+  for (const c of [me, ...friends]) if (onBoat(c)) { c.sepX = 0; c.sepY = 0; }
+  const chars = [me, ...friends].filter((c) => !onBoat(c));
   const n = chars.length;
   for (const c of chars) {
     c._fx = 0; c._fy = 0;
