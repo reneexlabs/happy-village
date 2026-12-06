@@ -9617,6 +9617,24 @@ function musText(t, x, y, size, col, maxW) {
   ctx.fillStyle = "rgba(40,20,10,0.55)"; ctx.fillText(s, x + 1, y + 2);
   ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
+// 안내판 제목: 한 줄에 들어가면 그대로, 길면 글자를 조금 줄이고, 그래도 길면 두 줄로 나눈다
+function musTitleLines(t, maxW) {
+  ctx.font = "bold 20px 'Malgun Gothic', sans-serif";
+  if (ctx.measureText(t).width <= maxW) return { size: 20, lines: [t] };
+  ctx.font = "bold 18px 'Malgun Gothic', sans-serif";
+  if (ctx.measureText(t).width <= maxW) return { size: 18, lines: [t] };
+  let best = -1, bestD = 1e9; // 가운데에 가까운 빈칸에서 나눈다
+  for (let i = 1; i < t.length - 1; i++) {
+    if (t[i] !== " ") continue;
+    const w1 = ctx.measureText(t.slice(0, i)).width, w2 = ctx.measureText(t.slice(i + 1)).width;
+    const d = Math.max(w1, w2);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  if (best > 0) return { size: 18, lines: [t.slice(0, best), t.slice(best + 1)] };
+  let i = t.length; // 빈칸이 없으면 한 줄에 들어가는 만큼 자른다
+  while (i > 1 && ctx.measureText(t.slice(0, i)).width > maxW) i--;
+  return { size: 18, lines: [t.slice(0, i), t.slice(i)] };
+}
 function musDrawRoom() {
   const W = MUS_W * TILE, H = GAL_ROWS * TILE, cx = cam.x, cy = cam.y, F = MUS_FLOOR * TILE;
   ctx.fillStyle = "#2A1B2E"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -9719,8 +9737,10 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     musText("멋진 공연이었어요!", X, my + 34, 22, "#FFF3D6", mw - 40);
     musText("모두 박수를 보내요", X, my + 62, 16, "#FFD98A", mw - 40);
   } else if (S) {
-    musText("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), X, my + 32, 20, "#FFF3D6", mw - 40);
-    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
+    const TL = musTitleLines("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), mw - 40);
+    const two = TL.lines.length > 1;
+    TL.lines.forEach((ln, i) => musText(ln, X, my + (two ? 24 + i * 22 : 32), TL.size, "#FFF3D6", mw - 40));
+    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요", X, my + (two ? 67 : 60), 16, "#FFD98A", mw - 40);
   } else {
     musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
   }
@@ -9733,9 +9753,13 @@ function musDrawPiano() {
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = "rgba(40,20,10,0.25)"; ctx.beginPath(); ctx.ellipse(84, 2, 92, 6, 0, 0, Math.PI * 2); ctx.fill(); // 그림자
   // 의자 (건반 앞)
-  ctx.fillStyle = "#5E3A22"; ctx.fillRect(170, -12, 4, 12); ctx.fillRect(190, -12, 4, 12);
-  ctx.fillStyle = "#2B2230"; ctx.fillRect(166, -18, 32, 7);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(166, -18, 32, 7);
+  // 피아노와 같은 검은 나무, 앉는 자리는 건반보다 낮게 (다리 4개 중 앞뒤 2개가 보인다)
+  ctx.fillStyle = "#1E1822"; ctx.fillRect(168, -22, 4, 22); ctx.fillRect(188, -22, 4, 22);
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(168, -3, 4, 2); ctx.fillRect(188, -3, 4, 2);
+  ctx.fillStyle = "#2B2230"; ctx.fillRect(165, -26, 30, 6);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(165, -26, 30, 6);
+  ctx.fillStyle = "#7A3046"; ctx.fillRect(167, -30, 26, 4); // 자주색 방석
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(167, -30, 26, 4);
   // 다리 세 개
   ctx.fillStyle = "#1E1822";
   for (const lx of [16, 74, 134]) { ctx.fillRect(lx, -34, 8, 34); ctx.fillStyle = "#E0B24A"; ctx.fillRect(lx, -4, 8, 3); ctx.fillStyle = "#1E1822"; }
@@ -9755,17 +9779,17 @@ function musDrawPiano() {
   ctx.fillStyle = "#1E1822"; ctx.fillRect(128, -76, 4, 16);
   ctx.fillStyle = "#FFF8EC"; ctx.fillRect(120, -76, 14, 11); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(120, -76, 14, 11);
   ctx.fillStyle = "#8A7A6A"; ctx.fillRect(122, -73, 10, 1); ctx.fillRect(122, -70, 10, 1);
-  // 건반 (오른쪽으로 조금 나온 흰 건반 + 검은 건반)
-  ctx.fillStyle = "#2B2230"; ctx.fillRect(146, -52, 18, 12); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(146, -52, 18, 12);
-  ctx.fillStyle = "#FFF8EC"; ctx.fillRect(148, -50, 16, 5);
-  ctx.fillStyle = "#1E1822"; for (const kx of [150, 154, 159]) ctx.fillRect(kx, -50, 2, 3);
+  // 건반 (옆에서 본 모습: 앞으로 조금 나온 건반받침 위에 흰 건반, 그 뒤에 검은 건반)
+  ctx.fillStyle = "#2B2230"; ctx.fillRect(146, -46, 14, 8); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(146, -46, 14, 8);
+  ctx.fillStyle = "#1E1822"; ctx.fillRect(146, -50, 6, 2);   // 검은 건반 (뒤쪽, 조금 높다)
+  ctx.fillStyle = "#FFF8EC"; ctx.fillRect(146, -48, 14, 2);  // 흰 건반 (앞 끝까지)
   ctx.restore();
 }
 function musDrawMicStand() {
   const x = MUS_STAGE.x + 22 - cam.x, y = MUS_STAGE.y + 6 - cam.y;
   ctx.fillStyle = "rgba(40,20,10,0.25)"; ctx.beginPath(); ctx.ellipse(x, y + 2, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#3A3036"; ctx.fillRect(x - 8, y - 2, 16, 3); ctx.fillRect(x - 1.5, y - 46, 3, 44);
-  ctx.fillStyle = "#4C4250"; ctx.beginPath(); ctx.arc(x - 3, y - 50, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3A3036"; ctx.fillRect(x - 8, y - 2, 16, 3); ctx.fillRect(x - 1.5, y - 36, 3, 34);
+  ctx.fillStyle = "#4C4250"; ctx.beginPath(); ctx.arc(x - 3, y - 40, 5, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
 }
 function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내 공연이면 null: 내가 직접 선다)
