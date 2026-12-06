@@ -1138,3 +1138,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .song-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .song-text b { font-size: 22px; line-height: 1.25; word-break: keep-all; }
 .song-text small { font-size: 22px; color: #8A5A33; }
+
+/* 점프 버튼: 오른쪽 아래 (음악당에서는 박수·무대 버튼 위로) */
+.leave-btn.jump-btn { top: auto; bottom: 28px; background: #FFE4C2; }
+.leave-btn.jump-btn.in-music { bottom: 104px; }
+@media (max-width: 480px) {
+  .leave-btn.jump-btn.in-music { bottom: 180px; }
+}

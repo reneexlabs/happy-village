@@ -1404,6 +1404,10 @@ function uiIcon(name) {
     box(2, 3, 4, 2, O); box(10, 3, 4, 2, O); box(1, 5, 14, 4, O); box(2, 9, 12, 2, O); box(4, 11, 8, 2, O); box(6, 13, 4, 2, O);
     box(3, 4, 3, 2, "#F47C9C"); box(10, 4, 3, 2, "#F47C9C"); box(2, 6, 12, 3, "#F47C9C"); box(3, 9, 10, 2, "#F47C9C"); box(5, 11, 6, 2, "#F47C9C"); box(7, 13, 2, 1, "#F47C9C");
     box(4, 5, 2, 2, "#FFFFFF");
+  } else if (name === "jump") { // 점프 (위 화살표)
+    box(7, 1, 2, 1, O); box(6, 2, 4, 1, O); box(5, 3, 6, 1, O); box(4, 4, 8, 1, O); box(3, 5, 10, 2, O); box(6, 7, 4, 7, O);
+    box(7, 2, 2, 1, "#FFB347"); box(6, 3, 4, 1, "#FFB347"); box(5, 4, 6, 1, "#FFB347"); box(4, 5, 8, 1, "#FFB347"); box(7, 6, 2, 7, "#FFB347");
+    box(2, 14, 12, 1, "#C9B89B"); // 바닥
   } else if (name === "mic") { // 음악당 무대 (마이크)
     box(5, 1, 6, 7, O); box(6, 2, 4, 5, "#9A8FA3"); box(7, 3, 1, 3, "#D9D2E0");
     box(7, 8, 2, 5, O); box(4, 13, 8, 2, O);
@@ -2949,7 +2953,10 @@ window.addEventListener("keydown", (e) => {
   if (gatherSpot && !$("gatherBtn").classList.contains("hidden") && noModalOpen()) {
     e.preventDefault();
     $("gatherBtn").click();
+    return;
   }
+  // 그 밖에는 스페이스바로 점프
+  if (e.key === " " && noModalOpen()) { e.preventDefault(); if (!e.repeat) doJump(); }
 });
 window.addEventListener("keyup", (e) => {
   const dir = KEYMAP[e.key];
@@ -7602,6 +7609,7 @@ function drawCharacter(ch, isMe, now) {
     hop = Math.sin(t * Math.PI) * 10;
   }
   if (ch.hopZ) hop += ch.hopZ; // 배에 타고 내릴 때 폴짝
+  if (ch === me) hop += jumpZ(now); // [점프] (그림자는 바닥에 남는다)
 
   const x = dispX(ch) - cam.x;
   // 앉으면 엉덩이가 의자 면에 닿게 가라앉힌다 (다리가 의자 앞면에 늘어진다)
@@ -8034,6 +8042,8 @@ setBtnIcon($("boatOffBtn"), "door", "내리기");
 $("boatOffBtn").addEventListener("click", endBoat);
 $("galExitBtn").addEventListener("click", exitGallery);
 setBtnIcon($("clapBtn"), "heart", "박수");
+setBtnIcon($("jumpBtn"), "jump", "점프");
+$("jumpBtn").addEventListener("click", doJump);
 setBtnIcon($("listenBtn"), "note", "친구 노래 듣기");
 $("clapBtn").addEventListener("click", musClap);
 $("stageBtn").addEventListener("click", musStageBtnClick);
@@ -9507,6 +9517,30 @@ function galleryFrame(now, dt) {
    ============================================================ */
 let lastT = performance.now();
 
+/* ---------- 점프: 제자리에서 폴짝 (0.4초, 내 화면에서만. 착지해야 다시 뛴다) ----------
+   앉기·낚시·배·무대 위에서는 쉬고, 동작 줄이기면 아주 낮게 */
+const JUMP_MS = 400;
+function canJump() {
+  return !me.sitting && !me.fishing && !me.boat && !me.boarding && !me.onStage && !me.stageMove && !rippleGame;
+}
+function doJump() {
+  const now = performance.now();
+  if (!canJump() || !noModalOpen()) return;
+  if (me.jumpAt && now - me.jumpAt < JUMP_MS) return; // 아직 공중
+  me.jumpAt = now;
+}
+function jumpZ(now) {
+  if (!me.jumpAt) return 0;
+  const t = (now - me.jumpAt) / JUMP_MS;
+  if (t < 0 || t >= 1) return 0;
+  return Math.sin(Math.PI * t) * (REDUCED ? 4 : 18);
+}
+function updateJumpBtn() {
+  const b = $("jumpBtn");
+  b.classList.toggle("hidden", !canJump());
+  b.classList.toggle("in-music", GAL.on && GAL.kind === "music"); // 음악당: 박수·무대 버튼 위로
+}
+
 function loop(now) {
   requestAnimationFrame(loop);
   if (villageEl.classList.contains("hidden")) {
@@ -9518,6 +9552,7 @@ function loop(now) {
   }
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
+  updateJumpBtn();
   if (GAL.on) { galleryFrame(now, dt); return; } // 마을 미술관 안
 
   updateBoat(dt);          // 배를 타고 있으면 뱃길을 따라간다
