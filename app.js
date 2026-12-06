@@ -6688,12 +6688,23 @@ $("closeArtView").addEventListener("click", () => $("artView").classList.add("hi
 $("artViewClose").addEventListener("click", () => $("artView").classList.add("hidden"));
 
 let toastTimer = null;
+let toastSticky = ""; // 음악당 안내처럼 계속 떠 있는 말 (잠깐 뜬 알림이 끝나면 다시 보인다)
 function showToast(msg) {
   const t = $("toast");
   t.textContent = msg;
-  t.classList.remove("hidden");
+  t.classList.remove("hidden", "toast-sticky");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+  toastTimer = setTimeout(() => {
+    if (toastSticky) { t.textContent = toastSticky; t.classList.add("toast-sticky"); }
+    else t.classList.add("hidden");
+  }, 2600);
+}
+function setStickyToast(msg) {
+  const t = $("toast");
+  toastSticky = msg || "";
+  clearTimeout(toastTimer);
+  if (toastSticky) { t.textContent = toastSticky; t.classList.remove("hidden"); t.classList.add("toast-sticky"); }
+  else { t.classList.add("hidden"); t.classList.remove("toast-sticky"); }
 }
 
 /* ============================================================
@@ -6949,8 +6960,16 @@ function boatHeading(ch) {
   }
   ch._bpx = px; ch._bpy = py;
   const ax = Math.abs(ch._bvx || 0), ay = Math.abs(ch._bvy || 0);
-  // 선착장 가까이(2칸 반 안)에서는 매어 둔 배처럼 옆모습으로 (세로 배의 뱃머리가 선착장 나무판에 박혀 보이지 않게)
-  ch._nearDock = LANDINGS.some((L) => Math.hypot(px - L.boat.x, py - L.boat.y) < TILE * 2.5);
+  // 선착장으로 들어올 때만, 가까이(2칸 반 안)에서 매어 둔 배처럼 옆모습으로 (세로 배의 뱃머리가 선착장 나무판에 박혀 보이지 않게)
+  // 선착장에서 떠날 때는 처음부터 가는 쪽을 본다 (옆으로 가다가 앞으로 도는 것처럼 보이지 않게)
+  const vx = ch._bvx || 0, vy = ch._bvy || 0;
+  ch._atDock = false;
+  ch._nearDock = LANDINGS.some((L) => {
+    const dx = L.boat.x - px, dy = L.boat.y - py;
+    if (Math.hypot(dx, dy) >= TILE * 2.5) return false;
+    ch._atDock = true;
+    return dx * vx + dy * vy > 0.05; // 선착장 쪽으로 다가오는 중
+  });
   if (ch._nearDock) { ch._boatV = null; return null; }
   if (ay > ax * 1.3 && ay > 0.15) ch._boatV = ch._bvy > 0 ? "down" : "up";
   else if (ax > ay * 1.3 && ax > 0.15) ch._boatV = null;
@@ -7930,7 +7949,8 @@ function drawCharacter(ch, isMe, now) {
   let bView = null, bSx = 1;
   if (sitting && sitting.boat) {
     const want = boatV || (boatFace < 0 ? "L" : "R");
-    if (!ch._bview || REDUCED) { ch._bview = want; ch._bturn = null; }
+    if (REDUCED) { ch._bview = want; ch._bturn = null; }
+    else if (!ch._bview) { ch._bview = ch._atDock ? "L" : want; ch._bturn = null; } // 선착장에서 막 탔으면 매어 둔 배(왼쪽)에서 가는 쪽으로 천천히 돈다
     else if (want !== ch._bview && (!ch._bturn || ch._bturn.to !== want)) ch._bturn = { from: ch._bview, to: want, t0: now };
     else if (want === ch._bview) ch._bturn = null;
     bView = ch._bview;
@@ -8323,13 +8343,14 @@ function enterGallery(f) {
   resize();
   galFetchWorks();
   sendMyPos(true);
-  if (GAL.kind === "music") showToast("객석에 친구가 보이지만, 무대에는 내가 고른 노래가 나와요."); // 미술관·전시관은 간판이 있어 따로 알리지 않는다
+  if (GAL.kind === "music") setStickyToast("객석에 친구가 보이지만, 무대에는 내가 고른 노래가 나와요."); // 음악당에 있는 동안 계속 보인다 // 미술관·전시관은 간판이 있어 따로 알리지 않는다
 }
 
 function exitGallery() {
   if (!GAL.on) return;
   closeModals();
   GAL.on = false;
+  setStickyToast(""); // 음악당 안내 끄기
   gbgmStop(false); // 미술관 음악은 천천히 꺼진다
   musStopAudio();  // 음악당 노래
   MUS.show = null;
@@ -9205,7 +9226,7 @@ const MUS_BENCHES = [];
 for (const r of MUS_SEAT_ROWS) for (const [c0, c1] of MUS_SEAT_BLOCKS) {
   const seats = [];
   for (let c = c0; c <= c1; c++) seats.push({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
-  MUS_BENCHES.push({ mus: true, c: c0, r, w: c1 - c0 + 1, seats, sitUp: true, exitUp: false }); // 무대를 보고 앉는다 (뒷모습)
+  MUS_BENCHES.push({ mus: true, c: c0, r, w: c1 - c0 + 1, seats, sitUp: true, exitUp: true }); // 무대를 보고 앉는다 (뒷모습). 등받이가 뒤에 있어서 앞 통로로 드나든다
 }
 const MUS_MY_SEAT = [0, 6];                          // [친구 노래 듣기]를 고르면 내가 앉는 자리 (첫 줄 가운데 통로 옆)
 // NPC 관객: [의자 줄, 자리, 빵, 색, 소품]
@@ -9336,7 +9357,7 @@ function musStartShow(song, mine, queueIdx) {
   });
   else if (!me.sitting) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (관객·친구가 앉은 자리는 비켜 앉는다)
     const { b, s } = musFreeSeat();
-    musWalkTo(s.x, s.y + 40, () => { sitDown(b); });
+    musWalkTo(s.x, s.y - 40, () => { sitDown(b); }); // 의자 앞 통로에서 앉는다
   }
   if (!soundEnabled()) showToast("오른쪽 위 스피커를 켜면 노래가 들려요.");
 }
@@ -9406,7 +9427,7 @@ function musWalkTo(tx, ty, after) {
   let x = me.x, y = me.y;
   const pts = [];
   const r = Math.floor(y / TILE);
-  if (r === 7 || r === 9 || r === 11) { y = (r + 1.5) * TILE; pts.push([x, y]); } // 의자 줄에서 아래 통로로 나온다
+  if (r === 7 || r === 9 || r === 11) { y = (r - 0.5) * TILE; pts.push([x, y]); } // 의자 줄에서 앞(무대 쪽) 통로로 나온다 (등받이를 통과하지 않게)
   const toStage = ty < MUS_FLOOR * TILE;
   const ay = toStage ? (MUS_FLOOR + 0.5) * TILE : ty;
   if (Math.abs(ay - y) > 4) {
@@ -9535,7 +9556,7 @@ function musNearButton() {
   if (me.onStage || me.stageMove) return null;
   if (me.sitting) return { type: "musStand", x: me.x + 115, topY: me.y + 26 };
   const c = Math.floor(me.x / TILE), r = Math.floor(me.y / TILE);
-  const b = musSeatAt(c, r - 1) || musSeatAt(c, r + 1);
+  const b = musSeatAt(c, r + 1); // 의자 바로 앞(무대 쪽)에 서 있을 때만 [앉기] (등받이 뒤에서는 앉지 않는다)
   if (b && b.seats.some((s) => !musSeatTaken(s))) return { type: "bench", b, x: me.x + 115, topY: me.y + 26 };
   return null;
 }
@@ -9543,12 +9564,12 @@ function musPointer(wx, wy) {
   if (me.onStage || me.stageMove) return; // 무대 위에서는 오른쪽 위 버튼으로 내려온다
   const c = Math.floor(wx / TILE), r = Math.floor(wy / TILE);
   const b = musSeatAt(c, r);
-  if (b) { // 의자를 눌렀다: 의자 뒤 통로까지 걸어가서 앉는다
+  if (b) { // 의자를 눌렀다: 의자 앞 통로까지 걸어가서 앉는다 (등받이를 통과하지 않게)
     if (me.sitting && me.sitting.bench === b) return;
-    const sx = (c + 0.5) * TILE, sy = (r + 1.5) * TILE;
+    const sx = (c + 0.5) * TILE, sy = (r - 0.5) * TILE;
     if (Math.hypot(me.x - sx, me.y - sy) < TILE * 0.8 && !me.sitting) { sitDown(b); return; }
     if (me.sitting) standUp();
-    walkTo(c, r + 1, null);
+    walkTo(c, r - 1, null);
     pendingGal = () => sitDown(b);
     return;
   }
