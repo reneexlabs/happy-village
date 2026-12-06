@@ -9929,6 +9929,20 @@ function musDrawRoom() {
   ctx.fillStyle = "#7A4769";
   for (let r = MUS_FLOOR; r < GAL_ROWS - 1; r++) for (let c = 1; c < MUS_W - 1; c++) if ((r + c) % 2 === 0) ctx.fillRect((c + 0.5) * TILE - 3 - cx, (r + 0.5) * TILE - 3 - cy, 6, 6);
   // (가운데 통로의 빨간 카펫은 뺐다: 공연자는 무대 옆 커튼에서 나온다)
+  // 계단식 객석: 뒷줄일수록 한 칸씩 높다 (바닥이 조금씩 밝아지고, 줄 앞에 계단 턱). 그림만이라 걷는 길은 그대로
+  const TIERS = [[MUS_FLOOR, 8], [8, 10], [10, 12], [12, GAL_ROWS - 1]];
+  TIERS.forEach(([r0, r1], k) => {
+    const y0 = r0 * TILE - cy, hh = (r1 - r0) * TILE;
+    ctx.fillStyle = `rgba(255,220,240,${(k * 0.035).toFixed(3)})`; ctx.fillRect(TILE - cx, y0, W - 2 * TILE, hh);
+    if (k === 0) return;
+    ctx.fillStyle = "#4E2842"; ctx.fillRect(TILE - cx, y0, W - 2 * TILE, 7);          // 계단 앞면 (그늘)
+    ctx.fillStyle = "#8E5A7E"; ctx.fillRect(TILE - cx, y0 + 7, W - 2 * TILE, 2);      // 계단 턱 (밝은 모서리)
+    ctx.fillStyle = "#E0B24A"; ctx.fillRect(TILE - cx, y0 + 6, W - 2 * TILE, 1);      // 금빛 줄 (계단 표시)
+    for (const lx of [2 * TILE + 6, 10 * TILE + 6, 12 * TILE - 6, 19 * TILE - 6]) { // 통로 계단 발밑 등 (어두워도 계단이 보이게)
+      ctx.fillStyle = "rgba(255,214,120,0.35)"; ctx.beginPath(); ctx.arc(lx - cx, y0 + 3, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#FFE7A3"; ctx.fillRect(lx - 2 - cx, y0 + 1, 4, 3);
+    }
+  });
   ctx.fillStyle = "#3B2340"; ctx.fillRect(TILE - cx, 0 - cy, W - 2 * TILE, 1.6 * TILE);         // 무대 뒤 벽
   ctx.fillStyle = "#C98E55"; ctx.fillRect(TILE - cx, 1.6 * TILE - cy, W - 2 * TILE, MUS_STAGE_FRONT - 1.6 * TILE); // 무대 바닥
   ctx.fillStyle = "#B57A45";
