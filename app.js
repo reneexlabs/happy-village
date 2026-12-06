@@ -8320,8 +8320,7 @@ function enterGallery(f) {
   resize();
   galFetchWorks();
   sendMyPos(true);
-  if (GAL.kind === "music") showToast("객석에 친구가 있으면 같이 보여요. 무대에는 내가 고른 노래가 나와요. 무대에 올라가거나 노래를 골라 봐요.");
-  else showToast((f.name || "마을 미술관") + "에 들어왔어요.");
+  if (GAL.kind === "music") showToast("객석에 친구가 보이지만, 무대에는 내가 고른 노래가 나와요."); // 미술관·전시관은 간판이 있어 따로 알리지 않는다
 }
 
 function exitGallery() {
