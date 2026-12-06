@@ -7440,13 +7440,17 @@ const HALLS = {
   art: {
     sc: "gal", word: "작품", pic: "그림", view: "작품 보기", noName: "이름 없는 작품", noDesc: "작품 소개가 아직 없어요.",
     empty: "곧 멋진 작품이 걸릴 거예요", music: "minuet", decor: "plant", statue: "loaf",
+    // 실제 피아노 녹음: 베토벤 「미뉴에트 G장조」 WoO 10-2 (Musopen, 퍼블릭 도메인 — 위키미디어 공용)
+    audio: "music/museum_minuet.mp3",
     wall: { crown: "#6E4A2C", crownL: "#8E6544", gold: "#D9B45A", paint: "#BCD3C6", paintL: "#C7DBCF", wains: "#8FAF9F", wainsD: "#7A9A8A", base: "#5E3F25" },
     runner: "#4E7A6C", runnerDot: "#5C8A7B", banner: "#7E5BA6", mat: "#FFF8EC",
     frame: "#B8864E", frameNear: "#E9B65E", frameLight: "#D3A266", frameLightNear: "#F6D57A",
   },
   dessert: {
     sc: "des", word: "디저트", pic: "사진", view: "디저트 보기", noName: "이름 없는 디저트", noDesc: "디저트 소개가 아직 없어요.",
-    empty: "곧 맛있는 디저트가 놓일 거예요", music: "elise", decor: "stand", statue: "cake",
+    empty: "곧 맛있는 디저트가 놓일 거예요", decor: "stand", statue: "cake",
+    // 실제 연주 녹음: 차이콥스키 「꽃의 왈츠」(호두까기 인형) — 미 육군 군악대 2019년 연주, 퍼블릭 도메인 (위키미디어 공용). 앞 2분 30초
+    audio: "music/dessert_waltz.mp3",
     wall: { crown: "#7A4B33", crownL: "#9A6447", gold: "#F2C66D", paint: "#FBE1E9", paintL: "#FDECF1", wains: "#F2B6C9", wainsD: "#E39AB2", base: "#6B4330" },
     runner: "#D9789C", runnerDot: "#E895B3", banner: "#D9608A", mat: "#FFFDF8",
     frame: "#E98FAE", frameNear: "#F6B3C9", frameLight: "#F7C3D4", frameLightNear: "#FFE0EA",
@@ -7997,29 +8001,6 @@ const GBGM_MELODY = [
   ["A4", 2], ["B4", 1], ["A4", 1], ["G4", 1], ["F#4", 1], ["G4", 6],
 ];
 const GBGM_BASS = ["G3", "B3", "C4", "B3", "A3", "G3", "D3", "F#3", "G3", "B3", "C4", "B3", "A3", "G3", "D3", "G2"]; // 마디마다 하나
-// 「엘리제를 위하여」 첫 부분 (16분음표 단위, null은 쉼표). 3/8박자: 못갖춘마디 2 + 8마디
-const ELISE = [
-  ["E5", 1], ["D#5", 1],
-  ["E5", 1], ["D#5", 1], ["E5", 1], ["B4", 1], ["D5", 1], ["C5", 1],
-  ["A4", 2], [null, 1], ["C4", 1], ["E4", 1], ["A4", 1],
-  ["B4", 2], [null, 1], ["E4", 1], ["G#4", 1], ["B4", 1],
-  ["C5", 2], [null, 1], ["E4", 1], ["E5", 1], ["D#5", 1],
-  ["E5", 1], ["D#5", 1], ["E5", 1], ["B4", 1], ["D5", 1], ["C5", 1],
-  ["A4", 2], [null, 1], ["C4", 1], ["E4", 1], ["A4", 1],
-  ["B4", 2], [null, 1], ["E4", 1], ["C5", 1], ["B4", 1],
-  ["A4", 6],
-];
-// 왼손 (마디 첫머리부터 16분음표 세 개): [시작 위치(16분음표), 음들]
-const ELISE_BASS = [[8, ["A2", "E3", "A3"]], [14, ["E2", "E3", "G#3"]], [20, ["A2", "E3", "A3"]],
-  [32, ["A2", "E3", "A3"]], [38, ["E2", "E3", "G#3"]], [44, ["A2", "E3", "A3"]]];
-const ELISE_S = 0.17; // 16분음표 길이(초)
-function eliseLoop() {
-  const t0 = audioCtx.currentTime + 0.1;
-  let t = t0;
-  for (const [n, len] of ELISE) { if (n) musVoice(gbgm, t, n, len * ELISE_S, "bell", GBGM_VOL); t += len * ELISE_S; }
-  for (const [pos, notes] of ELISE_BASS) notes.forEach((n, k) => musVoice(gbgm, t0 + (pos + k) * ELISE_S, n, 2 * ELISE_S, k === 0 ? "bass" : "harp", GBGM_VOL * (k === 0 ? 0.8 : 0.32)));
-  gbgm.timer = setTimeout(gbgmLoop, (t - t0 + 6 * ELISE_S - 0.3) * 1000); // 한 마디 쉬고 다시
-}
 const gbgm = { master: null, timer: 0, notes: [] }; // notes: 미리 예약해 둔 음 (끌 때 모두 멈춘다)
 function gbgmFreq(n) {
   const m = n.match(/^([A-G])(#?)(\d)$/);
@@ -8082,9 +8063,36 @@ function gbgmNote(t, n, dur, type, vol) {
   gbgm.notes.push(o);
   o.onended = () => { const i = gbgm.notes.indexOf(o); if (i >= 0) gbgm.notes.splice(i, 1); try { g.disconnect(); } catch (e) { /* 무시 */ } };
 }
+// 녹음 파일 음악: 한 번 받아 두고(전시관마다) 끝없이 되풀이한다. 끄면 gbgm.notes에 넣어 둔 재생기가 함께 멈춘다
+const musicBufs = {};
+async function gbgmAudio(url) {
+  try {
+    if (!musicBufs[url]) {
+      const res = await fetch(url);
+      musicBufs[url] = await audioCtx.decodeAudioData(await res.arrayBuffer());
+    }
+    if (!gbgm.master || HALL().audio !== url) return; // 받는 사이에 껐거나 다른 전시관이면 틀지 않는다
+    const buf = musicBufs[url], VOL = 0.35; // 실제 녹음은 크게 들려서 작게
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+    const t0 = audioCtx.currentTime + 0.05, end = t0 + buf.duration;
+    src.buffer = buf;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(VOL, t0 + 1);                   // 천천히 커지고
+    g.gain.setValueAtTime(VOL, Math.max(t0 + 1, end - 3));
+    g.gain.linearRampToValueAtTime(0, end);                         // 끝은 천천히 작아진다 (자른 곳이 뚝 끊기지 않게)
+    src.connect(g); g.connect(gbgm.master);
+    src.start(t0);
+    src.onended = () => {
+      const i = gbgm.notes.indexOf(src); if (i >= 0) gbgm.notes.splice(i, 1);
+      try { g.disconnect(); } catch (e) { /* 무시 */ }
+      if (gbgm.master && HALL().audio === url) gbgm.timer = setTimeout(gbgmLoop, 1500); // 1.5초 쉬고 처음부터
+    };
+    gbgm.notes.push(src);
+  } catch (e) { /* 음악을 못 받아도 다른 기능은 그대로 */ }
+}
 function gbgmLoop() {
   if (!gbgm.master) return;
-  if (HALL().music === "elise") { eliseLoop(); return; } // 디저트 전시관
+  if (HALL().audio) { gbgmAudio(HALL().audio); return; } // 녹음 파일이 있는 전시관
   const t0 = audioCtx.currentTime + 0.1;
   let t = t0;
   const E = GBGM_EIGHTH;
@@ -8106,7 +8114,7 @@ function gbgmStart() {
     gbgm.master = audioCtx.createGain();
     gbgm.master.gain.setValueAtTime(0, audioCtx.currentTime);
     gbgm.master.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 1.5); // 천천히 커진다
-    gbgm.master.connect(musicBus()); // 부드럽게 깎고 은은하게 울리는 길로
+    gbgm.master.connect(HALL().audio ? audioCtx.destination : musicBus()); // 녹음은 그대로, 앱이 만든 소리는 부드럽게 깎고 울리는 길로
     gbgmLoop();
   } catch (e) { gbgm.master = null; } // 소리를 쓸 수 없어도 다른 기능은 그대로
 }
@@ -8127,7 +8135,11 @@ function gbgmStop(fast) {
     m.gain.cancelScheduledValues(now);
     m.gain.setValueAtTime(m.gain.value, now);
     m.gain.linearRampToValueAtTime(0, now + (fast ? 0.05 : 0.6));
-    setTimeout(() => { try { m.disconnect(); } catch (e) { /* 무시 */ } }, fast ? 100 : 700);
+    const notes = gbgm.notes.splice(0); // 천천히 작아진 뒤 재생기도 모두 멈춘다 (녹음 파일은 계속 돌지 않게)
+    setTimeout(() => {
+      for (const o of notes) { try { o.onended = null; o.stop(); } catch (e) { /* 무시 */ } try { o.disconnect(); } catch (e) { /* 무시 */ } }
+      try { m.disconnect(); } catch (e) { /* 무시 */ }
+    }, 700);
   } catch (e) { /* 무시 */ }
 }
 /* ---------- 크리스마스 캐롤: 「징글벨」 (1857년 곡, 저작권 없음. 앱이 직접 소리를 만든다) ----------
