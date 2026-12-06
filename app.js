@@ -8004,7 +8004,7 @@ function enterGallery(f) {
   resize();
   galFetchWorks();
   sendMyPos(true);
-  if (GAL.kind === "music") showToast((f.name || "마을 음악당") + "에 들어왔어요. 오른쪽 위 버튼으로 공연을 시작해요.");
+  if (GAL.kind === "music") showToast("여기는 나만의 음악당이에요. 친구들은 보이지 않아요. 무대에 올라가거나 친구 노래를 들어 봐요.");
   else showToast((f.name || "마을 미술관") + "에 들어왔어요.");
 }
 
@@ -9126,7 +9126,7 @@ function musClap() {
 function musJumpZ() {
   if (REDUCED || !MUS.jumpAt) return 0;
   const t = (performance.now() - MUS.jumpAt) / 1000;
-  return t < 0.45 ? Math.sin(Math.PI * t / 0.45) * 14 : 0;
+  return t < 0.4 ? Math.sin(Math.PI * t / 0.4) * 6 : 0; // 살짝만
 }
 const MUS_HEART_PIX = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
 function musDrawHeart(x, y, s, col) {

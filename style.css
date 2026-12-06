@@ -1145,3 +1145,7 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 @media (max-width: 480px) {
   .leave-btn.jump-btn.in-music { bottom: 180px; }
 }
+/* 컴퓨터(마우스)에서는 점프 버튼을 숨긴다: 스페이스바로 뛴다 */
+@media (hover: hover) and (pointer: fine) {
+  .leave-btn.jump-btn { display: none; }
+}
