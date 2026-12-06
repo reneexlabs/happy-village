@@ -9300,6 +9300,7 @@ async function musFetch() {
   MUS.songs = res.songs.filter((s) => s && s.id).slice(0, 40).map((s) => ({
     id: String(s.id), title: String(s.title || "").trim(), nick: String(s.nick || "").trim(),
     desc: String(s.desc || "").trim(), // 노래 소개 (음악 출처 등). 노래가 나오는 동안 화면 아래에 보여 준다
+    spot: s.spot === "piano" ? "piano" : "mic", // 공연자리 (노래마다: 피아노 / 마이크)
     ch: s.ch && typeof s.ch === "object" ? s.ch : null,
   }));
 }
@@ -9585,20 +9586,18 @@ function musOpenSpotPicker(song) {
     b.className = "song-card";
     b.innerHTML = '<span class="song-all-ico">' + ico + '</span><span class="song-text"><b>' + t + '</b><small>' + sub + '</small></span>';
     b.addEventListener("click", () => {
-      MUS.mySpot = spot;
-      if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, spot });
+      song.spot = spot; // 이 노래의 공연자리 (시트 노래 탭에도 저장 → 친구가 이 노래를 들을 때도 같은 자리)
+      if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot });
       musStartShow(song, true);
     });
     list.appendChild(b);
   });
   $("songPick").classList.remove("hidden");
 }
-// 이 공연은 어디서 하나: 내 공연은 내가 고른 자리, 친구 노래는 그 친구가 고른 자리 (마스코트는 마이크)
+// 이 공연은 어디서 하나: 노래마다 정해진 공연자리 (시트 노래 탭. 비어 있으면 마이크)
 const MUS_PIANO_SIT = { faceLeft: true };
 function musShowSpot(S) {
-  if (!S) return "mic";
-  if (S.mine || (S.song.nick && S.song.nick === me.name && MUS.mySpot)) return MUS.mySpot || "mic";
-  return S.song.ch && S.song.ch.spot === "piano" ? "piano" : "mic";
+  return S && S.song.spot === "piano" ? "piano" : "mic";
 }
 function musSpotXY(spot) { return spot === "piano" ? MUS_PIANO_SEAT : MUS_STAGE; }
 
