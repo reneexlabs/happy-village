@@ -8017,7 +8017,9 @@ function layoutAndDrawLabels(dt) {
   for (const ch of chars) {
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
-    const iconW = (prop ? 21 : 0) + (seated ? 21 : 0);
+    // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
+    const sing = GAL.on && GAL.kind === "music" && ch.remote && MUS.show && !MUS.show.mine && musCurtain() > 0.02 && MUS.show.song.ch && MUS.show.song.nick === ch.name;
+    const iconW = (prop ? 21 : 0) + (seated ? 21 : 0) + (sing ? 21 : 0);
     const textW = ctx.measureText(ch.name).width;
     const w = textW + 18 + iconW;
     const bx = dispX(ch) - cam.x;
@@ -8048,7 +8050,7 @@ function layoutAndDrawLabels(dt) {
     const k = Math.min(1, dt * 10);
     ch.lblX += (tx - ch.lblX) * k;
     ch.lblY += (ty - ch.lblY) * k;
-    ch._lbl = { x: bx + ch.lblX, ly: by + ch.lblY, w, textW, iconW, prop, seated };
+    ch._lbl = { x: bx + ch.lblX, ly: by + ch.lblY, w, textW, iconW, prop, seated, sing };
   }
 
   // 1) 꼬리 먼저: 얇게, 이름표 상자 뒤에 깔리게
@@ -8091,7 +8093,8 @@ function layoutAndDrawLabels(dt) {
     ctx.fillText(ch.name, L.x - L.iconW / 2, L.ly + 1);
     let iconX = L.x - L.iconW / 2 + L.textW / 2 + 3;
     if (L.prop) { ctx.drawImage(propIcon(L.prop.id), iconX, L.ly - 9, 18, 18); iconX += 20; }
-    if (L.seated) ctx.drawImage(uiIcon("cup"), iconX, L.ly - 9, 18, 18); // 앉아 있어요
+    if (L.seated) { ctx.drawImage(uiIcon("cup"), iconX, L.ly - 9, 18, 18); iconX += 20; } // 앉아 있어요
+    if (L.sing) { const f = ctx.font, c = ctx.fillStyle; ctx.font = "bold 17px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#D9668C"; ctx.fillText("♪", iconX + 9, L.ly + 1); ctx.font = f; ctx.fillStyle = c; } // 지금 듣는 노래의 주인공
   }
 }
 
