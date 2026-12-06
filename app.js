@@ -2091,7 +2091,11 @@ function drawSnowfall(dt) {
 /* ---------- 건물 스프라이트 (차양 달린 빵집 거리 가게) ----------
    모든 건물이 같은 가게 모양이고, 차양(천막) 색만 다르다. */
 const bldgCache = {};
+// 서버(시트) 소식을 받기 전에는 모든 건물을 "열림" 모습으로 보여 준다
+// (앱에 적힌 기본값이 "닫힘"인 건물이 처음 1초쯤 회색 + "준비 중" 팻말로 보였다가 바뀌던 것을 막는다)
+function facShownOpen(f) { return !!f.open || !firstStateDone; }
 function buildingSprite(f) {
+  if (!f.open && !firstStateDone) f = Object.assign({}, f, { open: true });
   const key = f.id + (f.open ? "_o" : "_c");
   if (bldgCache[key]) return bldgCache[key];
   const cv = document.createElement("canvas");
@@ -2969,10 +2973,10 @@ function updateEnterButton() {
     if (next.type === "xmas") setBtnIcon(btn, "spark", next.label);
     else if (next.type === "npc") setBtnIcon(btn, "talk", next.label);
     else if (next.type === "bench") setBtnIcon(btn, "cup", "앉기");
-    else if (!next.f.open) setBtnIcon(btn, "cone", "준비 중이에요");
+    else if (!facShownOpen(next.f)) setBtnIcon(btn, "cone", "준비 중이에요");
     else if (next.f.board) setBtnIcon(btn, "pin", "게시판 보기");
     else setBtnIcon(btn, "door", "들어가기");
-    btn.classList.toggle("closed", next.type === "facility" && !next.f.open);
+    btn.classList.toggle("closed", next.type === "facility" && !facShownOpen(next.f));
     btn.classList.remove("gal-exit");
     btn.classList.remove("hidden");
   }
@@ -6702,7 +6706,7 @@ function drawBoard(f, x, y) {
   ctx.font = "bold 12px 'Malgun Gothic', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = f.open ? "#5B3A1E" : "#8C8475";
+  ctx.fillStyle = facShownOpen(f) ? "#5B3A1E" : "#8C8475";
   ctx.fillText(f.name, x + 48, y + 20);
   if (!f.open) {
     ctx.fillStyle = "#5B3A1E";
@@ -6734,7 +6738,7 @@ function drawBuilding(f) {
   if (ctx.measureText(signText).width > 150) ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = f.open ? "#5B3A1E" : "#8C8475";
+  ctx.fillStyle = facShownOpen(f) ? "#5B3A1E" : "#8C8475";
   ctx.fillText(signText, x + R.w / 2, y + 24 * 4 + 2);
 
   if (XMAS) drawXmasOnBuilding(f, x, y, FACILITIES.indexOf(f), performance.now()); // 크리스마스 겉 꾸미기
@@ -8450,7 +8454,7 @@ function loop(now) {
   // 가게 앞 나무 팻말: 카페는 공사 중, 닫힌 가게는 준비 중
   for (const f of FACILITIES) {
     if (f.board) continue;
-    if (!f.open) items.push({ y: (f.r0 + 4) * TILE + 1, draw: () => drawStandSign(f, "준비 중") });
+    if (!facShownOpen(f)) items.push({ y: (f.r0 + 4) * TILE + 1, draw: () => drawStandSign(f, "준비 중") });
   }
   collectSprouts(items, now); // 쉬는 중 새싹 (캐릭터 뒤에 깔린다)
   for (const npc of activeNpcs()) items.push({ y: npc.y, draw: () => drawCharacter(npc, false, now) });
