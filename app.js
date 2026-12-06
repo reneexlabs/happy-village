@@ -137,18 +137,14 @@ for (let r = 0; r < ROWS; r++) {
 for (let r = 15; r <= 16; r++) {
   for (let c = 44; c <= 46; c++) { ground[r][c] = 6; blocked[r][c] = false; } // 선착장 (걸을 수 있음)
 }
+const DOCK_SIGN = { c: 43, r: 12 };          // "소보로섬 선착장" 나무 팻말 (선착장 위쪽 모래 — 학생 이름표·농장 울타리·배와 겹치지 않게)
+blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true;
 
 // 아래쪽 바닷가: 모래사장 2줄(34~35) + 데크 줄(36, 8~37열은 나무 데크) + 바다(37줄부터 아래 끝까지)
 const SHORE = { sandTop: 34, deckRow: 36, seaTop: 37, deckC0: 8, deckC1: 37 };
 for (let r = SHORE.sandTop; r <= SHORE.deckRow; r++) for (let c = 2; c <= 43; c++) ground[r][c] = 5;
 for (let c = SHORE.deckC0; c <= SHORE.deckC1; c++) ground[SHORE.deckRow][c] = 6; // 데크 (걸을 수 있음)
 for (let r = SHORE.seaTop; r < ROWS; r++) for (let c = 0; c < COLS; c++) { ground[r][c] = 3; blocked[r][c] = true; }
-// 왼쪽 아래 두 번째 선착장: 모래사장에서 바다 쪽으로 2칸 (낚시 자리(10열부터)와 떨어진 3~4열)
-const PIER_B = { c0: 3, c1: 4, r0: 37, r1: 38 };
-for (let r = PIER_B.r0; r <= PIER_B.r1; r++) for (let c = PIER_B.c0; c <= PIER_B.c1; c++) { ground[r][c] = 6; blocked[r][c] = false; }
-// 광장 소보로빵 분수 (2x2칸): 세로 큰길(24열)·가로 큰길(16줄)·트리·촌장 자리·사무소 길을 피한 광장 오른쪽 아래
-const STATUE = { c: 26, r: 18 };
-for (let r = STATUE.r; r <= STATUE.r + 1; r++) for (let c = STATUE.c; c <= STATUE.c + 1; c++) blocked[r][c] = true;
 
 // 가장자리 숲 (위·왼쪽만, 오른쪽과 아래는 바다)
 const borderTrees = [];
@@ -563,12 +559,32 @@ function drawSeaGull(sx, sy, dir, wing) {
 
 // 바닥 바로 위에 그린다 (선착장·캐릭터·낚싯대·버튼보다 항상 아래)
 let seaShark = null; // 이름표 자리 계산에 쓴다
+// 배(나와 친구들)에서 멀수록 1, 가까우면 0 (천천히 흐려진다. 깜빡이지 않는다)
+function seaBoatFade(x, y) {
+  let f = 1;
+  const boats = [];
+  if (me.boat) boats.push(me);
+  for (const fr of friends) if (fr.boat) boats.push(fr);
+  for (const b of boats) {
+    const d = Math.hypot(x - b.x, (y - b.y) * 1.6);
+    f = Math.min(f, Math.max(0, Math.min(1, (d - 110) / 110)));
+  }
+  return f;
+}
 function drawSeaAnimals() {
   const t = Date.now();
   const onScreen = (wx, wy, m) => wx - cam.x > -m && wx - cam.x < canvas.width + m && wy - cam.y > -m && wy - cam.y < canvas.height + m;
-  for (const d of dolphinsAt(t)) if (onScreen(d.x, d.y, 80)) drawSeaDolphin(d.x - cam.x, d.y - cam.y, d.dir, d.lift, d.jumping);
+  for (const d of dolphinsAt(t)) {
+    const fa = seaBoatFade(d.x, d.y);
+    if (fa > 0.02 && onScreen(d.x, d.y, 80)) { ctx.save(); ctx.globalAlpha = fa; drawSeaDolphin(d.x - cam.x, d.y - cam.y, d.dir, d.lift, d.jumping); ctx.restore(); }
+  }
   seaShark = sharkAt(t);
-  if (onScreen(seaShark.x, seaShark.y, 100)) drawSeaShark(seaShark.x - cam.x, seaShark.y - cam.y, seaShark.dir, seaShark.lift, seaShark.jumping);
+  seaShark.fade = seaBoatFade(seaShark.x, seaShark.y);
+  if (seaShark.fade > 0.02 && onScreen(seaShark.x, seaShark.y, 100)) {
+    ctx.save(); ctx.globalAlpha = seaShark.fade;
+    drawSeaShark(seaShark.x - cam.x, seaShark.y - cam.y, seaShark.dir, seaShark.lift, seaShark.jumping);
+    ctx.restore();
+  }
   for (const g of gullsAt(t)) if (onScreen(g.x, g.y, 40)) drawSeaGull(g.x - cam.x, g.y - cam.y, g.dir, g.wing);
 }
 
@@ -2944,9 +2960,14 @@ function standUp() {
 function updateEnterButton() {
   if (GAL.on) { updateGalleryButton(); return; }
   const btn = $("facilityEnterBtn");
-  const dockI = nearestDock(me.x, me.y), dockK = DOCKS[dockI];
-  if (me.boat || (!me.sitting && Math.hypot(me.x - dockK.stand.x, me.y - dockK.stand.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6))) {
-    const next = me.boat ? { type: "boatOff", label: "내리기" } : { type: "boat", label: "배 타기", dock: dockI };
+  // 배를 타는 동안: [내리기]는 오른쪽 위 고정 버튼 (배와 캐릭터를 가리지 않게)
+  if (me.boat) {
+    btn.classList.add("hidden");
+    nearTarget = { type: "boatOff" }; nearFacility = null;
+    return;
+  }
+  if (!me.sitting && Math.hypot(me.x - BOAT_STAND.x, me.y - BOAT_STAND.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6)) {
+    const next = me.boat ? { type: "boatOff", label: "내리기" } : { type: "boat", label: "배 타기" };
     if (!nearTarget || nearTarget.type !== next.type || btn.classList.contains("hidden")) {
       setBtnIcon(btn, me.boat ? "door" : "rod", next.label);
       btn.classList.remove("closed", "gal-exit"); btn.classList.remove("hidden");
@@ -3026,7 +3047,7 @@ function updateEnterButton() {
 
 function activateTarget() { // 버튼 클릭과 스페이스/엔터가 함께 쓴다
   if (!nearTarget) return;
-  if (nearTarget.type === "boat") { askBoat(nearTarget.dock || 0); return; } // 배 타기: 어디로 갈지 고르기
+  if (nearTarget.type === "boat") { startBoat(); return; }               // 배 타기
   if (nearTarget.type === "boatOff") { endBoat(); return; }              // 배에서 내리기
   if (nearTarget.type === "xmas") { toggleXmasLights(); return; }        // 크리스마스 전등 켜기·끄기
   if (nearTarget.type === "galExit") { exitGallery(); return; }          // 미술관: 마을로 가기
@@ -6388,14 +6409,11 @@ $("savePhoto").addEventListener("click", () => {
 });
 
 function closeModals() {
-  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView", "boatAsk"].forEach((id) => $(id).classList.add("hidden"));
+  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView"].forEach((id) => $(id).classList.add("hidden"));
   dialog = null;
 }
 // 바깥(어두운 부분) 누르면 닫기
-$("boatLoop").addEventListener("click", () => { $("boatAsk").classList.add("hidden"); startBoat(boatAskDock, "loop"); });
-$("boatCross").addEventListener("click", () => { $("boatAsk").classList.add("hidden"); startBoat(boatAskDock, "cross"); });
-$("boatNo").addEventListener("click", () => $("boatAsk").classList.add("hidden"));
-["facilityCard", "bag", "dex", "board", "photo", "bake", "artView", "boatAsk"].forEach((id) => {
+["facilityCard", "bag", "dex", "board", "photo", "bake", "artView"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
 });
 
@@ -6431,77 +6449,44 @@ function faceDir(a, dx, dy) { // 움직이는 방향으로 바라본다 (멈추�
    - 배는 하나만 보이지만 여러 명이 동시에 탈 수 있다 (탄 사람마다 자기 배가 바다로 나간다)
    - 친구 화면에서도 보인다: 위치를 보낼 때 boat:1을 함께 보낸다
    - 타는 동안 [내리기]를 누르면 바로 선착장으로 돌아온다. 낚시·줍기·건물은 쉰다 */
-// 선착장 두 곳. boat: 매어 둔 배 자리, stand: 내리면 서는 곳, pierY: 밧줄을 묶는 선착장 아래 끝(줄), face: 매어 둔 배 뱃머리 방향
-const DOCKS = [
-  { name: "오른쪽 선착장", boat: { x: 46.0 * TILE, y: 17.4 * TILE }, stand: { x: 45.5 * TILE, y: 15.5 * TILE }, standDir: "left", pierY: 17, face: -1 },
-  { name: "왼쪽 아래 선착장", boat: { x: 4.0 * TILE, y: 39.6 * TILE }, stand: { x: 4.0 * TILE, y: 38.3 * TILE }, standDir: "up", pierY: 39, face: 1 },
-];
-const BOAT_DOCK = DOCKS[0].boat;   // (예전 이름: 오른쪽 선착장 배 자리)
-const BOAT_STAND = DOCKS[0].stand;
-const BOAT_SPEED = 90;             // 초당 px (천천히: 건너가기 약 30초, 한 바퀴 약 1분)
-// 뱃길: 아래쪽 바다는 낚시 데크(36줄)와 낚싯줄·찌에서 멀리 떨어진 40줄 아래로만 지나간다
-//  가는 길(A→B)은 39.9줄, 오는 길(B→A)은 40.9줄 (배가 화면 아래 끝에 잘리지 않게) — 서로 엇갈려 지나간다
-const toPx = (pts) => pts.map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
-const LANE_AB = [[46.0, 17.4], [46.6, 24], [46.4, 33], [45.6, 39.2], [38, 39.9], [20, 39.9], [8, 39.9], [4.0, 39.6]];
-const LANE_BA = [[4.0, 39.6], [8, 40.9], [20, 40.9], [38, 40.9], [46.2, 40.4], [46.9, 33], [46.9, 24], [46.0, 17.4]];
-function makeRoute(pts) {
-  const P = toPx(pts); let L = 0;
-  for (let i = 1; i < P.length; i++) L += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
-  return { pts: P, len: L };
-}
-const BOAT_ROUTES = {
-  cross: [makeRoute(LANE_AB), makeRoute(LANE_BA)],                                 // [출발 선착장] 건너편으로
-  loop: [makeRoute([...LANE_AB, ...LANE_BA.slice(1)]), makeRoute([...LANE_BA, ...LANE_AB.slice(1)])], // 한 바퀴 (탄 곳으로)
-};
-function boatPointAt(route, d) {
-  const R = route.pts;
-  for (let i = 1; i < R.length; i++) {
-    const a = R[i - 1], b = R[i], seg = Math.hypot(b.x - a.x, b.y - a.y);
+const BOAT_DOCK = { x: 46.0 * TILE, y: 17.4 * TILE };   // 매어 둔 배 (선착장 바로 아래 바다)
+const BOAT_STAND = { x: 45.5 * TILE, y: 15.5 * TILE };  // 내리면 서는 곳 (선착장 위)
+const BOAT_SPEED = 70;                                   // 초당 px (천천히: 다녀오는 데 약 25초)
+// 뱃길: 오른쪽 바다로만 나갔다 돌아온다. 아래쪽 바다(돌고래·상어·낚싯줄·찌)에는 들어가지 않는다
+const BOAT_ROUTE = [[46.0, 17.4], [45.7, 22], [45.7, 31], [46.2, 33.6], [46.8, 31], [46.8, 22], [46.0, 17.4]].map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
+const BOAT_LEN = (() => { let L = 0; for (let i = 1; i < BOAT_ROUTE.length; i++) L += Math.hypot(BOAT_ROUTE[i].x - BOAT_ROUTE[i - 1].x, BOAT_ROUTE[i].y - BOAT_ROUTE[i - 1].y); return L; })();
+function boatPointAt(d) {
+  for (let i = 1; i < BOAT_ROUTE.length; i++) {
+    const a = BOAT_ROUTE[i - 1], b = BOAT_ROUTE[i], seg = Math.hypot(b.x - a.x, b.y - a.y);
     if (d <= seg) return { x: a.x + (b.x - a.x) * d / seg, y: a.y + (b.y - a.y) * d / seg, dx: b.x - a.x };
     d -= seg;
   }
-  const e = R[R.length - 1]; return { x: e.x, y: e.y, dx: 0 };
+  const e = BOAT_ROUTE[BOAT_ROUTE.length - 1]; return { x: e.x, y: e.y, dx: 0 };
 }
-function nearestDock(x, y) {
-  let best = 0, bd = Infinity;
-  DOCKS.forEach((k, i) => { const dd = Math.hypot(x - k.boat.x, y - k.boat.y); if (dd < bd) { bd = dd; best = i; } });
-  return best;
-}
-// [배 타기]를 누르면 어디로 갈지 고른다
-let boatAskDock = 0;
-function askBoat(dockIdx) {
-  boatAskDock = dockIdx;
-  closeModals();
-  $("boatAsk").classList.remove("hidden");
-}
-function startBoat(dockIdx, mode) {
+function startBoat() {
   if (me.boat) return;
-  const k = DOCKS[dockIdx];
-  if (Math.hypot(me.x - k.stand.x, me.y - k.stand.y) > TILE * 3) return; // 고르는 사이 멀리 걸어갔으면 타지 않는다
   if (me.sitting) standUp();
   me.fishing = null; me.path = [];
   pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
-  me.boat = { d: 0, route: BOAT_ROUTES[mode][dockIdx], mode };
-  me.x = k.boat.x; me.y = k.boat.y;
+  me.boat = { d: 0 };
+  $("leaveBtn").classList.add("hidden"); $("boatOffBtn").classList.remove("hidden"); // 오른쪽 위 [나가기] 자리에 [내리기]
+  me.x = BOAT_DOCK.x; me.y = BOAT_DOCK.y;
   sendMyPos(true);
-  showToast(mode === "loop" ? "배를 타고 섬을 한 바퀴 돌아요." : "건너편 선착장으로 가요.");
+  showToast("배를 타고 바다에 나가 봐요.");
 }
-// 내리기: 가장 가까운 선착장에 내린다 (뱃길이 끝나면 도착한 선착장)
 function endBoat() {
   if (!me.boat) return;
-  const arrivedCross = me.boat.mode === "cross" && me.boat.d >= me.boat.route.len;
-  const k = DOCKS[nearestDock(me.x, me.y)];
   me.boat = null;
-  me.x = k.stand.x; me.y = k.stand.y; me.dir = k.standDir;
+  $("boatOffBtn").classList.add("hidden"); if (!GAL.on) $("leaveBtn").classList.remove("hidden");
+  me.x = BOAT_STAND.x; me.y = BOAT_STAND.y; me.dir = "left";
   sendMyPos(true);
-  if (arrivedCross) showToast(k.name + "에 내렸어요.");
 }
 function updateBoat(dt) {
   if (!me.boat) return;
   me.boat.d += BOAT_SPEED * dt;
-  if (me.boat.d >= me.boat.route.len) { endBoat(); return; }
-  const p = boatPointAt(me.boat.route, me.boat.d);
+  if (me.boat.d >= BOAT_LEN) { endBoat(); return; }
+  const p = boatPointAt(me.boat.d);
   me.x = p.x; me.y = p.y; me.moving = false;
   if (Math.abs(p.dx) > 1) me.dir = p.dx > 0 ? "right" : "left";
 }
@@ -6546,67 +6531,37 @@ function drawBoatPart(x, y, part, face) {
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.restore();
 }
-/* ---------- 광장 소보로빵 분수 + "소보로섬" 나무 팻말 ----------
-   2x2칸. 물은 움직이지 않는다 (깜빡임 없음). 크리스마스에는 빵 위에 눈이 살짝 */
-const SOBORO_CRUMBS = [[-16, -6], [-8, -12], [2, -14], [12, -10], [19, -4], [-20, 2], [-10, -2], [0, -5], [10, -1], [-4, 4], [14, 5], [-14, 8], [6, 8]];
-function drawSoboroStatue() {
-  const cx = (STATUE.c + 1) * TILE - cam.x, by = (STATUE.r + 2) * TILE - cam.y - 6;
-  if (cx < -80 || cx > canvas.width + 80 || by < -20 || by > canvas.height + 140) return;
+// "소보로섬 선착장" 나무 팻말: 다리 2개 + 나무 판자
+function drawDockSign() {
+  const x = (DOCK_SIGN.c + 0.5) * TILE - cam.x, y = (DOCK_SIGN.r + 1) * TILE - 4 - cam.y;
+  if (x < -90 || x > canvas.width + 90 || y < -20 || y > canvas.height + 80) return;
   ctx.save();
-  ctx.lineWidth = 2; ctx.strokeStyle = OUTLINE;
-  // 그림자
-  ctx.fillStyle = "rgba(91,58,30,0.18)";
-  ctx.beginPath(); ctx.ellipse(cx, by + 2, 42, 10, 0, 0, Math.PI * 2); ctx.fill();
-  // 물그릇 (크림색 돌)
-  ctx.fillStyle = "#E3D2B2";
-  ctx.beginPath(); ctx.ellipse(cx, by - 8, 40, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#F3E6CC";
-  ctx.beginPath(); ctx.ellipse(cx, by - 14, 40, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#8FD2E6";                                              // 물
-  ctx.beginPath(); ctx.ellipse(cx, by - 15, 32, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#C9ECF5"; ctx.fillRect(cx - 20, by - 17, 8, 2); ctx.fillRect(cx + 12, by - 14, 6, 2); // 물 반짝 (멈춰 있음)
-  // 받침 기둥
-  ctx.fillStyle = "#F3E6CC";
-  ctx.fillRect(cx - 9, by - 46, 18, 32); ctx.strokeRect(cx - 9, by - 46, 18, 32);
-  ctx.fillStyle = "#E3D2B2"; ctx.fillRect(cx - 7, by - 30, 14, 3);
-  // 받침 위 접시
-  ctx.fillStyle = "#F3E6CC";
-  ctx.beginPath(); ctx.ellipse(cx, by - 46, 18, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  // 소보로빵 (울퉁불퉁 동그란 빵)
-  const bx = cx, byy = by - 62;
-  ctx.fillStyle = "#C98A44";
-  ctx.beginPath(); ctx.ellipse(bx, byy + 2, 27, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#E3A75A";
-  ctx.beginPath(); ctx.ellipse(bx, byy - 1, 25, 14, 0, 0, Math.PI * 2); ctx.fill();
-  for (const [dx, dy] of SOBORO_CRUMBS) {                                 // 소보로 알갱이
-    ctx.fillStyle = (dx + dy) % 3 === 0 ? "#F6D08A" : "#EDBB6C";
-    ctx.fillRect(bx + dx - 3, byy + dy - 2, 6, 5);
-    ctx.fillStyle = "#B97B3B"; ctx.fillRect(bx + dx - 3, byy + dy + 2, 6, 1);
-  }
-  if (XMAS) {                                                             // 빵 위 눈
-    ctx.fillStyle = "#FFFFFF";
-    ctx.beginPath(); ctx.ellipse(bx, byy - 10, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(bx - 14, byy - 8, 4, 5); ctx.fillRect(bx + 8, byy - 8, 4, 6); ctx.fillRect(bx - 2, byy - 7, 3, 4);
-  }
-  // "소보로섬" 나무 팻말 (물그릇 앞)
-  const pw = 78, ph = 24, px = cx - pw / 2, py = by - 6;
-  ctx.fillStyle = "#B98A5A"; ctx.fillRect(px, py, pw, ph); ctx.strokeRect(px, py, pw, ph);
-  ctx.fillStyle = "#9C6E42"; ctx.fillRect(px + 2, py + ph - 5, pw - 4, 2);
-  ctx.fillStyle = "#6E4525"; ctx.fillRect(px + 4, py + 4, 2, 2); ctx.fillRect(px + pw - 6, py + 4, 2, 2);
-  if (XMAS) { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(px + 2, py - 3, pw - 4, 3); }
-  ctx.fillStyle = "#FFF8EC"; ctx.font = "bold 16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText("소보로섬", cx, py + ph / 2 + 1);
+  ctx.fillStyle = "rgba(60,40,20,0.16)";
+  ctx.beginPath(); ctx.ellipse(x, y + 2, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+  ctx.fillStyle = "#8A5A33";
+  ctx.fillRect(x - 24, y - 24, 5, 24); ctx.strokeRect(x - 24, y - 24, 5, 24);
+  ctx.fillRect(x + 19, y - 24, 5, 24); ctx.strokeRect(x + 19, y - 24, 5, 24);
+  const w = 112, h = 32, bx = x - w / 2, by = y - 54;
+  ctx.fillStyle = "#B98A5A"; ctx.fillRect(bx, by, w, h);
+  ctx.fillStyle = "#9C6E42"; ctx.fillRect(bx + 2, by + 10, w - 4, 2); ctx.fillRect(bx + 2, by + 22, w - 4, 2); // 나뭇결
+  ctx.strokeRect(bx, by, w, h);
+  ctx.fillStyle = "#6E4525"; ctx.fillRect(bx + 4, by + 4, 3, 3); ctx.fillRect(bx + w - 7, by + 4, 3, 3); // 못
+  if (XMAS) { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx + 2, by - 3, w - 4, 4); }                // 눈
+  ctx.font = "bold 16px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#4A2E14"; ctx.fillText("소보로섬 선착장", x + 1, by + h / 2 + 2);
+  ctx.fillStyle = "#FFF8EC"; ctx.fillText("소보로섬 선착장", x, by + h / 2 + 1);
   ctx.restore();
 }
 
 // 선착장에 매어 둔 빈 배 + 밧줄
-function drawDockedBoat(k) {
-  const x = k.boat.x - cam.x, y = k.boat.y - cam.y + 6, f = k.face;
+function drawDockedBoat() {
+  const x = BOAT_DOCK.x - cam.x, y = BOAT_DOCK.y - cam.y + 6;
   if (x < -80 || x > canvas.width + 80 || y < -60 || y > canvas.height + 60) return;
-  drawBoatPart(x, y, "back", f);   // 오른쪽 선착장 배는 뱃머리가 왼쪽(마을 쪽), 왼쪽 아래 배는 오른쪽
-  drawBoatPart(x, y, "front", f);
-  ctx.strokeStyle = "#C9A77E"; ctx.lineWidth = 2;                                                   // 밧줄 (고물에서 선착장으로)
-  ctx.beginPath(); ctx.moveTo(x - 44 * f, y - 16); ctx.quadraticCurveTo(x - 30 * f, y - 34, x - 20 * f, (k.pierY * TILE) - cam.y - 4); ctx.stroke();
+  drawBoatPart(x, y, "back", -1);  // 매어 둔 배는 뱃머리가 왼쪽(마을 쪽)
+  drawBoatPart(x, y, "front", -1);
+  ctx.strokeStyle = "#C9A77E"; ctx.lineWidth = 2;                                                   // 밧줄
+  ctx.beginPath(); ctx.moveTo(x + 44, y - 16); ctx.quadraticCurveTo(x + 30, y - 34, x + 20, (17 * TILE) - cam.y - 4); ctx.stroke();
 }
 
 function moveActor(a, speed, dt) {
@@ -7558,7 +7513,7 @@ function layoutAndDrawLabels(dt) {
   if (hudR) placed.push(hudR);
   // 상어 "부캉이" 이름표: 등지느러미 위. 학생 이름표가 이 자리를 피해 간다
   let sharkLbl = null;
-  if (seaShark && !GAL.on) {
+  if (seaShark && !GAL.on && (seaShark.fade == null || seaShark.fade > 0.5)) { // 물속에 들어가 있으면 이름표도 숨긴다
     const sw = ctx.measureText(SHARK_NAME).width + 18;
     const sx = seaShark.x - cam.x, sy = seaShark.y - cam.y - Math.round(seaShark.lift || 0) - 40;
     if (sx > -sw && sx < canvas.width + sw && sy > -20 && sy < canvas.height + 20) {
@@ -7888,6 +7843,8 @@ function exitGallery() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) gbgmStop(true); });
 
 setBtnIcon($("galExitBtn"), "door", "마을로 가기");
+setBtnIcon($("boatOffBtn"), "door", "내리기");
+$("boatOffBtn").addEventListener("click", endBoat);
 $("galExitBtn").addEventListener("click", exitGallery);
 
 /* ---------- 친구 걷기 (마을·미술관): 받은 자리까지 곧장 가면 벽·액자·바다·건물을 지나가게 될 때는 길을 찾아 돌아간다 ---------- */
@@ -8796,8 +8753,8 @@ function loop(now) {
   }
   collectSprouts(items, now); // 쉬는 중 새싹 (캐릭터 뒤에 깔린다)
   for (const npc of activeNpcs()) items.push({ y: npc.y, draw: () => drawCharacter(npc, false, now) });
-  for (const k of DOCKS) items.push({ y: k.boat.y - 1, draw: () => drawDockedBoat(k) }); // 선착장마다 매어 둔 배
-  items.push({ y: (STATUE.r + 2) * TILE - 2, draw: () => drawSoboroStatue() });            // 광장 소보로빵 분수
+  items.push({ y: BOAT_DOCK.y - 1, draw: drawDockedBoat }); // 선착장에 매어 둔 배
+  items.push({ y: (DOCK_SIGN.r + 1) * TILE - 4, draw: drawDockSign }); // "소보로섬 선착장" 팻말
   for (const fr of friends) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) });
   items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
   items.sort((a, b) => a.y - b.y);

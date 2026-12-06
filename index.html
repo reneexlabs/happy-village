@@ -7,7 +7,7 @@
   <!-- 즐겨찾기·탭 아이콘: 첫 화면의 단팥빵 캐릭터 (휴대폰 홈 화면용은 크림색 바탕) -->
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=202612061717" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <link rel="stylesheet" href="style.css?v=202612061728" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -76,6 +76,7 @@
     <button id="leaveBtn" class="leave-btn" title="마을에서 나가기"></button>
     <!-- 미술관 안에서만: 같은 자리에 민트색 [마을로 가기] (미술관 문 앞으로 돌아가요) -->
     <button id="galExitBtn" class="leave-btn gal-exit-fixed hidden" title="마을로 가기"></button>
+    <button id="boatOffBtn" class="leave-btn gal-exit-fixed hidden" title="배에서 내리기"></button>
 
     <!-- 왼쪽 아래 방향 버튼 -->
     <div id="dpad" class="dpad">
@@ -184,18 +185,6 @@
     </div>
   </div>
 
-  <!-- ========== 배 타기: 어디로 갈까요? ========== -->
-  <div id="boatAsk" class="modal hidden">
-    <div class="card leave-card">
-      <p class="leave-title">배를 타고 어디로 갈까요?</p>
-      <div class="bake-btns" style="flex-direction: column; align-items: stretch;">
-        <button id="boatLoop" class="bake-btn primary">섬 한 바퀴</button>
-        <button id="boatCross" class="bake-btn primary">건너편 선착장으로</button>
-        <button id="boatNo" class="bake-btn">안 탈래요</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ========== 선생님 선물 카드 ========== -->
   <div id="giftCard" class="modal hidden">
     <div class="card gift-card">
@@ -270,6 +259,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=202612061717"></script>
+  <script src="app.js?v=202612061728"></script>
 </body>
 </html>
