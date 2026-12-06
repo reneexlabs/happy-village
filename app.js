@@ -6673,9 +6673,32 @@ const SEP_MAX = 30;    // 최대 밀려나는 거리(px)
 function dispX(c) { return c.x + (c.sepX || 0); }
 function dispY(c) { return c.y + (c.sepY || 0); }
 
+// 배끼리: 같은 뱃길을 다녀서 겹치기 쉽다. 그림만 서로 옆으로 살짝 비켜 그린다 (배 한 척 너비만큼, 최대 2칸)
+const BOAT_SEP_DIST = 150, BOAT_SEP_MAX = 85;
+function separateBoats(dt, boats) {
+  for (const c of boats) { c._bx = 0; c._by = 0; if (c.sepX === undefined) { c.sepX = 0; c.sepY = 0; } }
+  for (let i = 0; i < boats.length; i++) {
+    for (let j = i + 1; j < boats.length; j++) {
+      const a = boats[i], b = boats[j];
+      let dx = (b.x + b.sepX) - (a.x + a.sepX), dy = (b.y + b.sepY) - (a.y + a.sepY);
+      let d = Math.hypot(dx, dy * 1.6);
+      if (d >= BOAT_SEP_DIST) continue;
+      if (d < 0.01) { dx = (i % 2 ? 1 : -1); dy = 0; d = 1; }
+      const f = (1 - d / BOAT_SEP_DIST) * 260;
+      a._bx -= (dx / d) * f; a._by -= (dy / d) * f;
+      b._bx += (dx / d) * f; b._by += (dy / d) * f;
+    }
+  }
+  const clamp = (v) => Math.max(-BOAT_SEP_MAX, Math.min(BOAT_SEP_MAX, v));
+  for (const c of boats) {
+    if (c._bx || c._by) { c.sepX = clamp(c.sepX + c._bx * dt); c.sepY = clamp(c.sepY + c._by * dt); }
+    else { const k = Math.min(1, dt * 1.5); c.sepX -= c.sepX * k; c.sepY -= c.sepY * k; } // 떨어지면 천천히 제자리로
+  }
+}
 function applySeparation(dt) {
   const onBoat = (c) => (c === me ? !!(me.boat || me.boarding) : !!c.boat);
-  for (const c of [me, ...friends]) if (onBoat(c)) { c.sepX = 0; c.sepY = 0; }
+  separateBoats(dt, [me, ...friends].filter((c) => (c === me ? !!me.boat : !!c.boat)));
+  if (me.boarding) { me.sepX = 0; me.sepY = 0; }
   const chars = [me, ...friends].filter((c) => !onBoat(c));
   const n = chars.length;
   for (const c of chars) {
