@@ -7969,7 +7969,7 @@ function drawCharacter(ch, isMe, now) {
 
   // 방향·걸음·깜빡임
   const dir = bView ? ({ L: "left", R: "right", up: "up", down: "down" })[bView] // 배: 지금 보이는 배 모습 쪽을 본다
-    : sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
+    : sitting ? (sitting.faceLeft ? "left" : sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
   const sDir = (dir === "left" || dir === "right") ? "side" : dir;
   const frame = moving ? 1 + (Math.floor(now / 160) % 2) : 0;
   const blink = sDir !== "up" && ((now + ch.blinkSeed) % 3700) < 140;
@@ -8357,7 +8357,7 @@ function exitGallery() {
   musStopAudio();  // 음악당 노래
   MUS.show = null;
   if (me.sitting) standUp();
-  me.onStage = false; me.stageMove = null; me.hopZ = 0;
+  me.onStage = false; me.stageMove = null; me.hopZ = 0; me.musSeat = null;
   MUS.hearts.length = 0; MUS.notes.length = 0;
   ["stageBtn", "listenBtn", "clapBtn", "songPick"].forEach((id) => $(id).classList.add("hidden"));
   me.path = []; pendingGal = null;
@@ -9376,8 +9376,10 @@ function musStartShow(song, mine, queueIdx) {
   MUS.show = { song, mine: !!mine, phase: "load", t: 0, off: 0, n: MUS.n, queue: queueIdx === undefined ? -1 : queueIdx };
   for (const k of Object.keys(MUS.bufs)) if (k !== song.id) delete MUS.bufs[k]; // 휴대폰 메모리: 지금 곡만
   const n = MUS.n;
-  if (mine) musWalkTo(MUS_STAGE.x, MUS_STAGE.y, () => {
-    me.onStage = true; me.dir = "down";
+  const spot = mine ? musShowSpot(MUS.show) : "mic", P = musSpotXY(spot);
+  if (mine) musWalkTo(P.x, P.y, () => {
+    me.onStage = true; me.dir = spot === "piano" ? "left" : "down";
+    if (spot === "piano") me.musSeat = MUS_PIANO_SIT; // 피아노 의자에 앉는다
     if (!MUS.show || MUS.show.n !== n) musLeaveStage(); // 걸어오는 사이 공연이 끝났다 → 무대에 갇히지 않게 내려온다
   });
   else if (!me.sitting) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (관객·친구가 앉은 자리는 비켜 앉는다)
@@ -9441,7 +9443,7 @@ function musMoveMe(tx, ty, after, hop = true) {
   if (me.sitting) standUp();
   me.path = []; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
-  me.onStage = false;
+  me.onStage = false; me.musSeat = null;
   const d = Math.hypot(tx - me.x, ty - me.y);
   me.stageMove = { fx: me.x, fy: me.y, tx, ty, t: 0, after, hop, dur: hop ? Math.max(0.5, Math.min(2, d / PLAYER_SPEED)) : Math.max(0.15, d / PLAYER_SPEED) };
 }
@@ -9521,6 +9523,7 @@ function musOpenPicker() {
   const L = MUS.songs || [];
   if (!L.length) { showToast("아직 노래가 없어요. 곧 올라올 거예요."); return; }
   closeModals();
+  $("songPickTitle").textContent = "어떤 노래를 들을까요?";
   const list = $("songPickList");
   list.innerHTML = "";
   const all = document.createElement("button");
@@ -9569,8 +9572,35 @@ function musUpdateButtons() {
 function musStageBtnClick() {
   if (MUS.show) { musStopShow(MUS.show.mine ? "공연을 마쳤어요." : ""); return; }
   const mine = musMySongs();
-  if (mine.length) musStartShow(mine[0], true);
+  if (mine.length) musOpenSpotPicker(mine[0]);
 }
+// 무대에 올라가기 전에 고른다: 마이크 앞에 서기 / 피아노 치기. 고른 자리는 시트에 저장해서 친구가 내 노래를 들을 때도 그 자리에서 공연한다
+function musOpenSpotPicker(song) {
+  closeModals();
+  $("songPickTitle").textContent = "어떻게 공연할까요?";
+  const list = $("songPickList");
+  list.innerHTML = "";
+  [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"]].forEach(([spot, ico, t, sub]) => {
+    const b = document.createElement("button");
+    b.className = "song-card";
+    b.innerHTML = '<span class="song-all-ico">' + ico + '</span><span class="song-text"><b>' + t + '</b><small>' + sub + '</small></span>';
+    b.addEventListener("click", () => {
+      MUS.mySpot = spot;
+      if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, spot });
+      musStartShow(song, true);
+    });
+    list.appendChild(b);
+  });
+  $("songPick").classList.remove("hidden");
+}
+// 이 공연은 어디서 하나: 내 공연은 내가 고른 자리, 친구 노래는 그 친구가 고른 자리 (마스코트는 마이크)
+const MUS_PIANO_SIT = { faceLeft: true };
+function musShowSpot(S) {
+  if (!S) return "mic";
+  if (S.mine || (S.song.nick && S.song.nick === me.name && MUS.mySpot)) return MUS.mySpot || "mic";
+  return S.song.ch && S.song.ch.spot === "piano" ? "piano" : "mic";
+}
+function musSpotXY(spot) { return spot === "piano" ? MUS_PIANO_SEAT : MUS_STAGE; }
 
 /* ---------- 문·의자 앞 버튼, 누르기 ---------- */
 function musSeatAt(c, r) {
@@ -9718,13 +9748,14 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     else if (S && S.phase === "load") { a = "노래를 불러오고 있어요"; b = "잠깐만 기다려요."; }
     else if (S && S.phase === "close") { a = "들어 줘서 고마워요!"; b = "다른 노래도 들어 봐요."; }
     else if (musMySongs().length) { a = "무대에 올라가 볼까요?"; b = "친구 노래도 들을 수 있어요."; }
-    else { a = "어떤 노래를 들을까요?"; b = "친구 노래를 골라 들어요."; }
-    const bx = 11 * TILE - 180 - cx, by = 2.65 * TILE + 2 - cy;
-    ctx.fillStyle = "#FFF6E6"; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(bx, by, 360, 82, 16); ctx.fill(); ctx.stroke();
-    ctx.font = "bold 22px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#5B3A1E"; ctx.fillText(galFitText(a, 330), bx + 180, by + 27);
-    ctx.font = "bold 20px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A5A33"; ctx.fillText(galFitText(b, 330), bx + 180, by + 58);
+    if (a) { // 노래를 고르기만 하면 되는 때는 말풍선 없이 둔다
+      const bx = 11 * TILE - 180 - cx, by = 2.65 * TILE + 2 - cy;
+      ctx.fillStyle = "#FFF6E6"; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(bx, by, 360, 82, 16); ctx.fill(); ctx.stroke();
+      ctx.font = "bold 22px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#5B3A1E"; ctx.fillText(galFitText(a, 330), bx + 180, by + 27);
+      ctx.font = "bold 20px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A5A33"; ctx.fillText(galFitText(b, 330), bx + 180, by + 58);
+    }
   }
   // 공연 안내판
   const mx = 5 * TILE - cx, my = 0.5 * TILE - cy, mw = 12 * TILE, mh = 2.1 * TILE, X = mx + mw / 2;
@@ -9747,19 +9778,21 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
 }
 // 무대 왼쪽 그랜드 피아노 (옆모습, 뚜껑을 연 검은 피아노 + 의자). 가만히 있는 장식
 const MUS_PIANO = { x: 4.3 * TILE, y: 5.0 * TILE }; // 왼쪽 끝(꼬리)과 다리가 닿는 바닥
+const MUS_PIANO_SEAT = { x: MUS_PIANO.x + 175, y: MUS_PIANO.y - 30 }; // 피아노 의자 (여기 앉아서 공연)
 function musDrawPiano() {
   const x = Math.round(MUS_PIANO.x - cam.x), y = Math.round(MUS_PIANO.y - cam.y);
   if (x > canvas.width + 20 || x < -220) return;
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = "rgba(40,20,10,0.25)"; ctx.beginPath(); ctx.ellipse(84, 2, 92, 6, 0, 0, Math.PI * 2); ctx.fill(); // 그림자
   // 의자 (건반 앞)
-  // 피아노와 같은 검은 나무, 앉는 자리는 건반보다 낮게 (다리 4개 중 앞뒤 2개가 보인다)
-  ctx.fillStyle = "#1E1822"; ctx.fillRect(168, -22, 4, 22); ctx.fillRect(188, -22, 4, 22);
-  ctx.fillStyle = "#E0B24A"; ctx.fillRect(168, -3, 4, 2); ctx.fillRect(188, -3, 4, 2);
-  ctx.fillStyle = "#2B2230"; ctx.fillRect(165, -26, 30, 6);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(165, -26, 30, 6);
-  ctx.fillStyle = "#7A3046"; ctx.fillRect(167, -30, 26, 4); // 자주색 방석
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(167, -30, 26, 4);
+  // 피아노처럼 옆에서 본 의자: 건반을 따라 안쪽으로 길게 놓여서, 짧은 옆면과 위쪽 방석이 보인다
+  ctx.fillStyle = "#1E1822"; ctx.fillRect(168, -24, 3, 24); ctx.fillRect(179, -24, 3, 24);       // 앞다리
+  ctx.fillStyle = "#3A3036"; ctx.fillRect(170, -30, 3, 10); ctx.fillRect(181, -30, 3, 10);       // 뒷다리 (안쪽)
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(168, -3, 3, 2); ctx.fillRect(179, -3, 3, 2);
+  ctx.fillStyle = "#7A3046"; ctx.fillRect(166, -38, 18, 10);   // 방석 윗면 (안쪽으로 길게)
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(166, -38, 18, 10);
+  ctx.fillStyle = "#2B2230"; ctx.fillRect(166, -28, 18, 5);    // 의자 옆면
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(166, -28, 18, 5);
   // 다리 세 개
   ctx.fillStyle = "#1E1822";
   for (const lx of [16, 74, 134]) { ctx.fillRect(lx, -34, 8, 34); ctx.fillStyle = "#E0B24A"; ctx.fillRect(lx, -4, 8, 3); ctx.fillStyle = "#1E1822"; }
@@ -9804,14 +9837,17 @@ function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내
   a.prop = c ? keepProp(c.prop) : null;
   a.bagProp = c ? gearOk(c.bagp, "bag") : null;
   a.shoeProp = c ? gearOk(c.shoe, "shoe") : null;
-  a.x = MUS_STAGE.x; a.y = MUS_STAGE.y; a.dir = "down";
+  const spot = musShowSpot(S), P = musSpotXY(spot);
+  a.x = P.x; a.y = P.y; a.dir = spot === "piano" ? "left" : "down";
+  a.musSeat = spot === "piano" ? MUS_PIANO_SIT : null;
   a.hopZ = musJumpZ(); // 박수를 받을 때만 폴짝 (노래하는 동안에는 가만히 서 있다)
   return a;
 }
 function musDrawLights() {
   const S = MUS.show;
   if (!S || (S.phase !== "play" && S.phase !== "end")) return;
-  const x = MUS_STAGE.x - cam.x, y = MUS_STAGE.y + 6 - cam.y;
+  const P = musSpotXY(musShowSpot(S));
+  const x = P.x - cam.x, y = MUS_STAGE.y + 6 - cam.y;
   ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.4);
   const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 110);
   g.addColorStop(0, "rgba(255,240,190,0.55)"); g.addColorStop(1, "rgba(255,240,190,0)");
@@ -9891,8 +9927,9 @@ function musicHallFrame(now, dt) {
     const items = [];
     const perf = musPerformer(k, now);
     if (perf) items.push({ y: perf.y, draw: () => drawCharacter(perf, false, now) });
-    if (MUS.show && k > 0.02) items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
-    items.push({ y: MUS_STAGE.y - 4, draw: musDrawPiano }); // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
+    const pianoShow = MUS.show && musShowSpot(MUS.show) === "piano";
+    if (MUS.show && k > 0.02 && !pianoShow) items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
+    items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano }); // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
     const meFront = (MUS.show && MUS.show.mine) || me.onStage || me.stageMove; // 내가 무대에 서면 커튼 앞에 선다
     items.push({ y: meFront ? MUS_STAGE.y - 2 : MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
     items.push({ y: (MUS_FLOOR + 1) * TILE - 2, draw: () => { musDrawSpeaker(1); musDrawSpeaker(MUS_W - 2); } });
