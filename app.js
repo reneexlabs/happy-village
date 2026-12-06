@@ -203,7 +203,7 @@ const LONG_TABLE = { c0: 13, r0: 30, w: 7 };
 
 // 바게트 벤치: 마을 3개 + 긴 식탁의 긴 의자 2개 + 전망대 선착장 1개 + 아래쪽 데크의 낚시 자리 6개
 const BENCHES = [
-  { c: 20, r: 22 }, { c: 28, r: 22 }, { c: 8, r: 13 },
+  { c: 28, r: 22 }, { c: 8, r: 13 }, // (제빵소·음악당 사이 의자는 뺐다)
   { c: LONG_TABLE.c0, r: LONG_TABLE.r0 - 1, w: LONG_TABLE.w, long: true, exitUp: true },
   // 아래쪽 의자는 식탁을 바라보고 앉아서 뒷모습이 보인다
   { c: LONG_TABLE.c0, r: LONG_TABLE.r0 + 1, w: LONG_TABLE.w, long: true, sitUp: true },
