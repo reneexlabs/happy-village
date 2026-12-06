@@ -1149,3 +1149,8 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 @media (hover: hover) and (pointer: fine) {
   .leave-btn.jump-btn { display: none; }
 }
+/* 눈 뭉치기 (크리스마스 기간): 점프 버튼 위. 컴퓨터는 점프 버튼이 없어서 맨 아래 */
+.leave-btn.snow-btn { top: auto; bottom: 104px; background: #DFF3FF; }
+@media (hover: hover) and (pointer: fine) {
+  .leave-btn.snow-btn { bottom: 28px; }
+}

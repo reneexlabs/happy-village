@@ -138,7 +138,7 @@ for (let r = 15; r <= 16; r++) {
   for (let c = 44; c <= 46; c++) { ground[r][c] = 6; blocked[r][c] = false; } // 선착장 (걸을 수 있음)
 }
 const DOCK_SIGN = { c: 43, r: 12 };          // "소보로섬 선착장" 나무 팻말 (선착장 위쪽 모래 — 학생 이름표·농장 울타리·배와 겹치지 않게)
-blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 1] = true; // 다리 2개가 서는 두 칸
+blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 1] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 2] = true; // 소보로빵 팻말이 덮는 세 칸 (다리는 빵 가운데 아래)
 
 // 아래쪽 바닷가: 모래사장 2줄(34~35) + 데크 줄(36, 8~37열은 나무 데크) + 바다(37줄부터 아래 끝까지)
 const SHORE = { sandTop: 34, deckRow: 36, seaTop: 37, deckC0: 8, deckC1: 37 };
@@ -633,7 +633,7 @@ function drawSeaAnimals() {
 
 // 모래사장 꾸밈: 조개와 불가사리
 const SHELLS = [
-  { c: 43, r: 8,  k: "shell" }, { c: 43, r: 12, k: "star" },
+  { c: 43, r: 8,  k: "shell" }, { c: 43, r: 10, k: "star" }, // 불가사리는 팻말(43,12) 다리와 겹치지 않게 위로
   { c: 43, r: 21, k: "star" }, { c: 43, r: 28, k: "shell" },
   // 아래쪽 모래사장 (장식이라 막지 않는다)
   { c: 6, r: 34, k: "shell" }, { c: 13, r: 35, k: "star" }, { c: 23, r: 34, k: "star" },
@@ -1408,6 +1408,12 @@ function uiIcon(name) {
     box(7, 1, 2, 1, O); box(6, 2, 4, 1, O); box(5, 3, 6, 1, O); box(4, 4, 8, 1, O); box(3, 5, 10, 2, O); box(6, 7, 4, 7, O);
     box(7, 2, 2, 1, "#FFB347"); box(6, 3, 4, 1, "#FFB347"); box(5, 4, 6, 1, "#FFB347"); box(4, 5, 8, 1, "#FFB347"); box(7, 6, 2, 7, "#FFB347");
     box(2, 14, 12, 1, "#C9B89B"); // 바닥
+  } else if (name === "snow") { // 눈 뭉치기 (하얀 눈 공)
+    box(5, 2, 6, 1, O); box(3, 3, 2, 1, O); box(11, 3, 2, 1, O); box(2, 4, 1, 2, O); box(13, 4, 1, 2, O);
+    box(1, 6, 1, 4, O); box(14, 6, 1, 4, O); box(2, 10, 1, 2, O); box(13, 10, 1, 2, O);
+    box(3, 12, 2, 1, O); box(11, 12, 2, 1, O); box(5, 13, 6, 1, O);
+    box(5, 3, 6, 10, "#FFFFFF"); box(3, 4, 10, 8, "#FFFFFF"); box(2, 6, 12, 4, "#FFFFFF");
+    box(4, 10, 8, 2, "#CFE8F5"); box(5, 12, 6, 1, "#CFE8F5"); box(5, 4, 2, 2, "#EAF6FC");
   } else if (name === "mic") { // 음악당 무대 (마이크)
     box(5, 1, 6, 7, O); box(6, 2, 4, 5, "#9A8FA3"); box(7, 3, 1, 3, "#D9D2E0");
     box(7, 8, 2, 5, O); box(4, 13, 8, 2, O);
@@ -1891,6 +1897,7 @@ function applyChristmas(on) {
   on = !!on || XMAS_FORCE;
   if (on === XMAS) return;
   XMAS = on;
+  snowSetBlocks(on); // 내가 만든 눈사람 자리도 켜져 있을 때만 막는다
   for (const t of XMAS_BLOCKS) {
     blocked[t.r][t.c] = on; // 켜져 있을 때만 그 칸을 막는다
     // 마침 그 칸에 서 있었으면 옆으로 한 칸 비켜난다
@@ -2165,6 +2172,164 @@ function drawSnowman(pos, v) {
   ctx.fillStyle = "rgba(60,40,20,0.16)";
   ctx.beginPath(); ctx.ellipse(x, y - 3, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.drawImage(snowmanSprite(v), x - 22, y - 56, 44, 56);
+}
+
+/* ---------- 눈 뭉치기 → 내 슈크림 눈사람 (크리스마스 기간, 내 화면에서만) ----------
+   - [눈 뭉치기]를 누를 때마다 캐릭터 앞 칸의 눈이 조금씩 뭉쳐진다 (걸어 다니며 굴리지 않는다)
+   - 3번이면 몸통, 3번 더 누르면 머리. 다 되면 목도리 색을 골라 눈사람 완성
+   - 이 기기에 기억한다 (한 사람 3개까지. 4번째를 만들면 가장 먼저 만든 눈사람이 녹는다). 친구 화면에는 안 보인다 */
+const SNOW_MAX = 3, SNOW_STEPS = 3;
+const SNOW = { site: null, n: 0, at: 0, men: [], key: "" };
+const SCARF_NAMES = ["분홍 목도리", "민트 목도리", "하늘 목도리"];
+function snowKey() { return "happybread_snowmen_" + CLASS + "_" + (me.id || me.name || ""); }
+function snowSetBlocks(on) {
+  for (const m of SNOW.men) if (blocked[m.r]) blocked[m.r][m.c] = !!on;
+}
+function snowTileOk(c, r) { // 풀밭·모래밭의 빈칸만 (길·광장·바다·선착장은 안 된다)
+  if (r < 1 || c < 1 || !ground[r] || c >= ground[r].length - 1) return false;
+  if (blocked[r][c]) return false;
+  if (ground[r][c] !== 0 && ground[r][c] !== 5) return false;
+  if (r >= SHORE.deckRow - 1 && ground[r][c] === 5) return false; // 낚시 데크 바로 앞은 비워 둔다
+  return true;
+}
+function snowLoad() { // 닉네임이 정해진 뒤 한 번 (사람이 바뀌면 다시)
+  const k = snowKey();
+  if (SNOW.key === k) return;
+  snowSetBlocks(false);
+  SNOW.key = k; SNOW.men = []; SNOW.site = null; SNOW.n = 0;
+  try {
+    const a = JSON.parse(localStorage.getItem(k) || "[]");
+    if (Array.isArray(a)) {
+      for (const m of a) {
+        if (m && Number.isInteger(m.c) && Number.isInteger(m.r) && snowTileOk(m.c, m.r) &&
+            !SNOW.men.some((o) => o.c === m.c && o.r === m.r)) SNOW.men.push({ c: m.c, r: m.r, v: (m.v | 0) % 3 });
+      }
+      SNOW.men = SNOW.men.slice(-SNOW_MAX);
+    }
+  } catch (e) { /* 무시 */ }
+  snowSetBlocks(XMAS);
+  if (XMAS) for (const m of SNOW.men) snowNudge(m);
+}
+function snowSave() {
+  try { localStorage.setItem(SNOW.key, JSON.stringify(SNOW.men.map((m) => ({ c: m.c, r: m.r, v: m.v })))); } catch (e) { /* 무시 */ }
+}
+function snowNudge(t) { // 눈사람 칸에 서 있으면 옆으로 한 칸 비켜난다
+  if (Math.floor(me.x / TILE) !== t.c || Math.floor(me.y / TILE) !== t.r) return;
+  for (const [dc, dr] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    const nc = t.c + dc, nr = t.r + dr;
+    if (blocked[nr] && !blocked[nr][nc]) { me.x = (nc + 0.5) * TILE; me.y = (nr + 0.5) * TILE; return; }
+  }
+}
+function snowCanUse() {
+  return XMAS && !GAL.on && canJump() && !villageEl.classList.contains("hidden");
+}
+function snowSiteFromMe() { // 바라보는 쪽 앞 칸 (안 되면 아래·옆·위)
+  const mc = Math.floor(me.x / TILE), mr = Math.floor(me.y / TILE);
+  const D = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const order = [me.dir, "down", "right", "left", "up"];
+  for (const k of order) {
+    const v = D[k]; if (!v) continue;
+    const c = mc + v[0], r = mr + v[1];
+    if (snowTileOk(c, r)) return { c, r };
+  }
+  return null;
+}
+function snowPuff(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, sp = 40 + Math.random() * 40;
+    particles.push({
+      x: x + (REDUCED ? Math.cos(a) * 20 : 0), y: y + (REDUCED ? Math.sin(a) * 12 : 0),
+      vx: REDUCED ? 0 : Math.cos(a) * sp, vy: REDUCED ? 0 : Math.sin(a) * sp - 30,
+      life: 0.5 + Math.random() * 0.3, flake: true, still: REDUCED,
+      color: ["#FFFFFF", "#DFF3FF", "#BFE3F2"][i % 3],
+    });
+  }
+}
+function snowPress() {
+  if (!snowCanUse() || !noModalOpen()) return;
+  const now = performance.now();
+  if (now - SNOW.at < 280) return; // 너무 빨리 연달아 누르면 한 번으로
+  SNOW.at = now;
+  let s = SNOW.site;
+  // 멀리 걸어왔거나 그 자리가 막혔으면 새 자리에서 처음부터
+  if (s && (Math.hypot(me.x - (s.c + 0.5) * TILE, me.y - (s.r + 0.5) * TILE) > TILE * 2.2 || !snowTileOk(s.c, s.r))) { s = SNOW.site = null; SNOW.n = 0; }
+  if (!s) {
+    s = snowSiteFromMe();
+    if (!s) { showToast("여기는 눈을 뭉칠 수 없어요. 풀밭으로 가 봐요."); return; }
+    SNOW.site = s; SNOW.n = 0;
+  }
+  if (SNOW.n >= SNOW_STEPS * 2) { openScarfPick(); return; } // 다 뭉쳤으면 목도리 고르기
+  me.path = [];
+  const sx = (s.c + 0.5) * TILE, sy = (s.r + 0.5) * TILE;
+  const dx = sx - me.x, dy = sy - me.y;
+  me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); // 눈 쪽을 본다
+  SNOW.n++;
+  me.hopUntil = now + 300;
+  snowPuff(sx - cam.x, (s.r + 1) * TILE - cam.y - 14, 8);
+  playTone("gather");
+  if (SNOW.n === 1) showToast("눈을 뭉쳐요. 3번 누르면 몸통이 돼요.");
+  else if (SNOW.n === SNOW_STEPS) showToast("몸통이 생겼어요. 3번 더 누르면 머리가 돼요.");
+  else if (SNOW.n === SNOW_STEPS * 2) openScarfPick();
+}
+function openScarfPick() {
+  closeModals();
+  const list = $("scarfPickList");
+  list.innerHTML = "";
+  SCARF_NAMES.forEach((name, v) => {
+    const b = document.createElement("button");
+    b.className = "song-card";
+    const cv = document.createElement("canvas");
+    cv.width = 22; cv.height = 28; cv.className = "song-face";
+    const x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(snowmanSprite(v), 0, 0);
+    b.appendChild(cv);
+    const t = document.createElement("span"); t.className = "song-text";
+    const bb = document.createElement("b"); bb.textContent = name; t.appendChild(bb);
+    b.appendChild(t);
+    b.addEventListener("click", () => snowFinish(v));
+    list.appendChild(b);
+  });
+  $("scarfPick").classList.remove("hidden");
+}
+function snowFinish(v) {
+  $("scarfPick").classList.add("hidden");
+  const s = SNOW.site;
+  if (!s || SNOW.n < SNOW_STEPS * 2) return;
+  SNOW.site = null; SNOW.n = 0;
+  if (!XMAS || !snowTileOk(s.c, s.r)) { showToast("그 자리가 막혔어요. 다른 곳에서 다시 뭉쳐요."); return; }
+  let melted = false;
+  if (SNOW.men.length >= SNOW_MAX) { const old = SNOW.men.shift(); if (blocked[old.r]) blocked[old.r][old.c] = false; melted = true; }
+  const m = { c: s.c, r: s.r, v };
+  SNOW.men.push(m);
+  blocked[m.r][m.c] = true;
+  snowNudge(m);
+  snowSave();
+  snowmanSparkle(m, (m.c + 0.5) * TILE - cam.x, (m.r + 1) * TILE - 30 - cam.y);
+  playTone("gather");
+  showToast(melted ? "눈사람이 생겼어요! 가장 먼저 만든 눈사람은 녹았어요." : "눈사람이 생겼어요!");
+}
+function drawSnowBall(cx, by, R) { // 바닥(by)에 놓인 눈 공
+  ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, by - R, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#CFE8F5"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, by - R, Math.max(1, R - 3), Math.PI * 0.2, Math.PI * 0.8); ctx.stroke(); // 아래쪽 그늘
+}
+function drawSnowWork() { // 뭉치는 중인 눈
+  const s = SNOW.site;
+  if (!s || !SNOW.n) return;
+  const x = (s.c + 0.5) * TILE - cam.x, y = (s.r + 1) * TILE - cam.y - 3;
+  if (x < -40 || x > canvas.width + 40 || y < -60 || y > canvas.height + 40) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(60,40,20,0.14)";
+  ctx.beginPath(); ctx.ellipse(x, y, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
+  const body = [0, 8, 12, 16][Math.min(SNOW.n, SNOW_STEPS)];
+  drawSnowBall(x, y, body);
+  if (SNOW.n > SNOW_STEPS) drawSnowBall(x, y - body * 2 + 4, [0, 6, 9, 11][SNOW.n - SNOW_STEPS]);
+  ctx.restore();
+}
+function updateSnowBtn() {
+  const ok = snowCanUse();
+  if (ok) snowLoad();
+  $("snowBtn").classList.toggle("hidden", !ok);
 }
 
 // 천천히 내리는 눈 (동작 줄이기면 안 내린다)
@@ -3175,7 +3340,7 @@ canvas.addEventListener("pointerup", (e) => {
 
   // 크리스마스 눈사람을 눌렀나? → 주변에 눈송이 반짝이가 잠깐 퍼진다 (걸어가지 않는다)
   if (XMAS) {
-    for (const sm of XMAS_SNOWMEN) {
+    for (const sm of [...XMAS_SNOWMEN, ...SNOW.men]) {
       const sx = (sm.c + 0.5) * TILE, sy = (sm.r + 1) * TILE;
       if (Math.abs(wx - sx) < 28 && wy > sy - 60 && wy < sy + 6) {
         snowmanSparkle(sm, sx - cam.x, sy - 30 - cam.y);
@@ -6475,11 +6640,11 @@ $("savePhoto").addEventListener("click", () => {
 });
 
 function closeModals() {
-  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView", "songPick"].forEach((id) => $(id).classList.add("hidden"));
+  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView", "songPick", "scarfPick"].forEach((id) => $(id).classList.add("hidden"));
   dialog = null;
 }
 // 바깥(어두운 부분) 누르면 닫기
-["facilityCard", "bag", "dex", "board", "photo", "bake", "artView", "songPick"].forEach((id) => {
+["facilityCard", "bag", "dex", "board", "photo", "bake", "artView", "songPick", "scarfPick"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
 });
 
@@ -6677,26 +6842,112 @@ function drawBoatPart(x, y, part, face, rowing) {
   }
   ctx.restore();
 }
+// 위아래로 가는 배: 앞(아래로 갈 때)이나 뒤(위로 갈 때)에서 본 모습. 뱃머리가 가는 쪽으로 뾰족하다
+function boatHullPathV(up) {
+  ctx.beginPath();
+  if (!up) { // 아래로: 고물(평평)이 위, 뱃머리(뾰족)가 아래
+    ctx.moveTo(-20, -74); ctx.lineTo(20, -74);
+    ctx.quadraticCurveTo(30, -50, 27, -24); ctx.quadraticCurveTo(24, 10, 0, 34);
+    ctx.quadraticCurveTo(-24, 10, -27, -24); ctx.quadraticCurveTo(-30, -50, -20, -74);
+  } else {   // 위로: 뱃머리(뾰족)가 위, 고물(평평)이 아래
+    ctx.moveTo(0, -80);
+    ctx.quadraticCurveTo(24, -56, 27, -30); ctx.quadraticCurveTo(30, 0, 20, 26);
+    ctx.lineTo(-20, 26);
+    ctx.quadraticCurveTo(-30, 0, -27, -30); ctx.quadraticCurveTo(-24, -56, 0, -80);
+  }
+  ctx.closePath();
+}
+function drawBoatPartV(x, y, part, up, rowing) {
+  const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / 420) * 2);
+  ctx.save();
+  ctx.translate(x, y + bob);
+  if (part === "back") { // 배 전체 바닥과 안쪽 (사람 뒤)
+    if (rowing) { // 물결: 뱃머리 앞, 고물 뒤
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.beginPath(); ctx.ellipse(0, up ? -80 : 36, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    boatHullPathV(up);
+    ctx.fillStyle = "#A8723F"; ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(0, -4); ctx.scale(0.8, 0.86); boatHullPathV(up); ctx.restore();
+    ctx.fillStyle = "#6E4A2C"; ctx.fill();                       // 배 안쪽
+    ctx.fillStyle = "#8A5A33"; ctx.fillRect(-18, -40, 36, 4);    // 가로 앉는 판
+    ctx.restore();
+    return;
+  }
+  // 앞 뱃전: 사람 허리 아래를 가린다 (배 모양 안쪽만 칠한다)
+  ctx.save();
+  boatHullPathV(up); ctx.clip();
+  ctx.fillStyle = "#A8723F"; ctx.fillRect(-40, -18, 80, 60);
+  ctx.fillStyle = "#D9A26A"; ctx.fillRect(-40, -18, 80, 5);      // 뱃전 윗면
+  ctx.fillStyle = "#8A5A33"; ctx.fillRect(-40, -2, 80, 2); ctx.fillRect(-40, 10, 80, 2); // 판자 줄
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-40, -18); ctx.lineTo(40, -18); ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-40, -18, 80, 70); ctx.clip();       // 바깥 테두리는 아래쪽만 다시
+  boatHullPathV(up); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  if (!up) { ctx.fillStyle = "#F6C244"; ctx.fillRect(-3, 14, 6, 6); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(-3, 14, 6, 6); } // 뱃머리 장식
+  // 노 두 개: 양쪽 뱃전에서 물속으로. 가는 배는 천천히 앞뒤로 젓는다
+  const row = rowing && !REDUCED ? Math.sin(performance.now() / 450) : 0;
+  for (const sd of [-1, 1]) {
+    ctx.save();
+    ctx.translate(sd * 24, -16); ctx.rotate(sd * row * 0.3);
+    ctx.strokeStyle = "#7A4E2A"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sd * 22, 18); ctx.stroke();
+    ctx.fillStyle = "#C08A52"; ctx.beginPath(); ctx.ellipse(sd * 25, 21, 4, 8, -sd * 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+// 배를 탄 사람이 위아래로 가는지 옆으로 가는지 (나·친구 모두, 실제로 움직인 방향으로)
+function boatHeading(ch) {
+  const px = dispX(ch), py = dispY(ch);
+  if (ch._bpx !== undefined) {
+    ch._bvx = (ch._bvx || 0) * 0.85 + (px - ch._bpx) * 0.15;
+    ch._bvy = (ch._bvy || 0) * 0.85 + (py - ch._bpy) * 0.15;
+  }
+  ch._bpx = px; ch._bpy = py;
+  const ax = Math.abs(ch._bvx || 0), ay = Math.abs(ch._bvy || 0);
+  if (ay > ax * 1.3 && ay > 0.15) ch._boatV = ch._bvy > 0 ? "down" : "up";
+  else if (ax > ay * 1.3 && ax > 0.15) ch._boatV = null;
+  return ch._boatV || null;
+}
 // "소보로섬 선착장" 나무 팻말: 다리 2개 + 나무 판자
 function drawDockSign() {
   const x = DOCK_SIGN.c * TILE - 12 - cam.x, y = (DOCK_SIGN.r + 1) * TILE - 4 - cam.y; // 판자 오른쪽 끝이 바다 앞에서 멈춘다
   if (x < -90 || x > canvas.width + 90 || y < -20 || y > canvas.height + 80) return;
   ctx.save();
-  ctx.fillStyle = "rgba(60,40,20,0.16)";
-  ctx.beginPath(); ctx.ellipse(x, y + 2, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(60,40,20,0.14)";                                    // 다리 밑에만 작은 그림자
+  const L1 = x - 50, L2 = x + 9;                                             // 다리 두 개: 빵(가운데 x-18) 양쪽에 똑같이
+  ctx.fillRect(L1 - 2, y - 1, 9, 3); ctx.fillRect(L2 - 2, y - 1, 9, 3);
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
   ctx.fillStyle = "#8A5A33";
-  ctx.fillRect(x - 24, y - 24, 5, 24); ctx.strokeRect(x - 24, y - 24, 5, 24);
-  ctx.fillRect(x + 19, y - 24, 5, 24); ctx.strokeRect(x + 19, y - 24, 5, 24);
-  const w = 104, h = 32, bx = x - w / 2, by = y - 54;
-  ctx.fillStyle = "#B98A5A"; ctx.fillRect(bx, by, w, h);
-  ctx.fillStyle = "#9C6E42"; ctx.fillRect(bx + 2, by + 10, w - 4, 2); ctx.fillRect(bx + 2, by + 22, w - 4, 2); // 나뭇결
-  ctx.strokeRect(bx, by, w, h);
-  ctx.fillStyle = "#6E4525"; ctx.fillRect(bx + 4, by + 4, 3, 3); ctx.fillRect(bx + w - 7, by + 4, 3, 3); // 못
-  if (XMAS) { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx + 2, by - 3, w - 4, 4); }                // 눈
+  ctx.fillRect(L1, y - 24, 5, 24); ctx.strokeRect(L1, y - 24, 5, 24);
+  ctx.fillRect(L2, y - 24, 5, 24); ctx.strokeRect(L2, y - 24, 5, 24);
+  // 판자: 노릇한 소보로빵 (오른쪽 끝은 바다 앞 그대로, 왼쪽으로 조금 넓게). 가운데 크림색 이름판
+  const w = 140, h = 44, R = x + 52, bx = R - w, by = y - 62, cx0 = bx + w / 2;
+  ctx.fillStyle = "#D99A52";                                                       // 빵 몸통
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, 20); ctx.fill(); ctx.stroke();
+  // 소보로 윗면: 울퉁불퉁한 알갱이 (위 가장자리를 따라 작은 동그라미)
+  ctx.fillStyle = "#E8B467";
+  for (let i = 0; i < 10; i++) {
+    const px = bx + 16 + i * 12, py = by + 3 + (i % 2) * 2;
+    ctx.beginPath(); ctx.arc(px, py, 6, Math.PI, 0); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = "#E8B467"; ctx.fillRect(bx + 10, by + 3, w - 20, 5);           // 알갱이 사이를 메운다
+  // 겉면 소보로 점 (밝은 노란 점·진한 갈색 점, 고정된 자리)
+  const dots = [[8, 14, 1], [10, 30, 0], [6, 24, 1], [128, 14, 0], [130, 26, 1], [124, 34, 0], [28, 11, 0], [112, 11, 1]];
+  for (const [dx, dy, k] of dots) { ctx.fillStyle = k ? "#F6D58E" : "#B4743A"; ctx.fillRect(bx + dx, by + dy, 3, 3); }
+  // 이름판 (크림)
+  const pw = 124, ph = 22, pxl = cx0 - pw / 2, pyl = by + 14;
+  ctx.fillStyle = "#FFF3DA";
+  ctx.beginPath(); ctx.roundRect(pxl, pyl, pw, ph, 8); ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke();
+  if (XMAS) { ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.roundRect(bx + 14, by - 6, w - 28, 7, 4); ctx.fill(); } // 눈
   ctx.font = "bold 15px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillStyle = "#4A2E14"; ctx.fillText("소보로섬 선착장", x + 1, by + h / 2 + 2);
-  ctx.fillStyle = "#FFF8EC"; ctx.fillText("소보로섬 선착장", x, by + h / 2 + 1);
+  ctx.fillStyle = "#5B3A1E"; ctx.fillText(galFitText("소보로섬 선착장", pw - 8), cx0, pyl + ph / 2 + 1);
   ctx.restore();
 }
 
@@ -7544,9 +7795,10 @@ function drawMissionArrow(now) {
 // 벤치에 앉아 있나 (나는 상태값으로, 친구는 앉는 자리와 겹치면 앉은 것으로 본다)
 // 앉아 있으면 그 벤치를 돌려준다 (뒷모습으로 앉는 의자인지 알 수 있게)
 const BOAT_SEAT = { boat: true };
+const BOAT_SEAT_UP = { boat: true, sitUp: true }; // 배가 위로 갈 때는 뒷모습
 function seatedInfo(ch) {
   if (ch.musSeat) return ch.musSeat; // 음악당 NPC 관객
-  if (ch === me ? me.boat : ch.boat) return BOAT_SEAT; // 배에 앉아 있다
+  if (ch === me ? me.boat : ch.boat) return ch._boatV === "up" ? BOAT_SEAT_UP : BOAT_SEAT; // 배에 앉아 있다
   if (ch === me) return me.sitting ? me.sitting.bench : null;
   if (!ch.remote || GAL.on) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다 (전시관에서는 친구가 앉지 않는다)
   for (const b of BENCHES) {
@@ -7628,7 +7880,8 @@ function drawCharacter(ch, isMe, now) {
 
   const boatY = dispY(ch) - cam.y + 16; // 배를 조금 낮게: 사람의 어깨·몸이 보이고 발은 배 안에 가려진다
   const boatFace = ch.dir === "left" ? -1 : 1;                      // 뱃머리는 가는 쪽
-  if (sitting && sitting.boat) drawBoatPart(x, boatY, "back", boatFace, true); // 배 안쪽 (사람 뒤)
+  const boatV = sitting && sitting.boat ? boatHeading(ch) : (ch._bpx = undefined, ch._boatV = null); // 위아래로 가면 앞·뒤 모습
+  if (sitting && sitting.boat) { if (boatV) drawBoatPartV(x, boatY, "back", boatV === "up", true); else drawBoatPart(x, boatY, "back", boatFace, true); } // 배 안쪽 (사람 뒤)
 
   // 방향·걸음·깜빡임
   const dir = sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
@@ -7641,7 +7894,7 @@ function drawCharacter(ch, isMe, now) {
   if (dir === "left") { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // 왼쪽은 오른쪽을 뒤집는다
   drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp }, sx, sy, S, sDir, frame, blink, sitting);
   ctx.restore();
-  if (sitting && sitting.boat) drawBoatPart(x, boatY, "front", boatFace, true); // 앞 뱃전·노 젓기 (허리 아래를 가린다)
+  if (sitting && sitting.boat) { if (boatV) drawBoatPartV(x, boatY, "front", boatV === "up", true); else drawBoatPart(x, boatY, "front", boatFace, true); } // 앞 뱃전·노 젓기 (허리 아래를 가린다)
 
   // 낚시 자리에서 던졌으면 아래(바다 쪽)로 드리운 낚싯대와 찌
   if (isMe && (me.fishing || catchAnim) && sitting && sitting.fishing) {
@@ -8049,6 +8302,9 @@ $("clapBtn").addEventListener("click", musClap);
 $("stageBtn").addEventListener("click", musStageBtnClick);
 $("listenBtn").addEventListener("click", musOpenPicker);
 $("songPickClose").addEventListener("click", () => $("songPick").classList.add("hidden"));
+setBtnIcon($("snowBtn"), "snow", "눈 뭉치기");
+$("snowBtn").addEventListener("click", snowPress);
+$("scarfPickClose").addEventListener("click", () => $("scarfPick").classList.add("hidden"));
 
 /* ---------- 친구 걷기 (마을·미술관): 받은 자리까지 곧장 가면 벽·액자·바다·건물을 지나가게 될 때는 길을 찾아 돌아간다 ---------- */
 function galLineClear(x0, y0, x1, y1) {
@@ -9367,7 +9623,7 @@ function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내
   a.bagProp = c ? gearOk(c.bagp, "bag") : null;
   a.shoeProp = c ? gearOk(c.shoe, "shoe") : null;
   a.x = MUS_STAGE.x; a.y = MUS_STAGE.y; a.dir = "down";
-  a.hopZ = (REDUCED || S.phase !== "play" ? 0 : Math.abs(Math.sin(now / 380)) * 3) + musJumpZ(); // 노래하며 살짝 통통 + 박수 받으면 폴짝
+  a.hopZ = musJumpZ(); // 박수를 받을 때만 폴짝 (노래하는 동안에는 가만히 서 있다)
   return a;
 }
 function musDrawLights() {
@@ -9557,6 +9813,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   updateJumpBtn();
+  updateSnowBtn();
   if (GAL.on) { galleryFrame(now, dt); return; } // 마을 미술관 안
 
   updateBoat(dt);          // 배를 타고 있으면 뱃길을 따라간다
@@ -9611,6 +9868,8 @@ function loop(now) {
   if (XMAS) {
     items.push({ y: (XMAS_TREE.r + 1) * TILE, draw: () => drawXmasTree(now) }); // 광장 쿠키 트리
     XMAS_SNOWMEN.forEach((sm, i) => items.push({ y: (sm.r + 1) * TILE, draw: () => drawSnowman(sm, i) })); // 슈크림 눈사람들
+    for (const m of SNOW.men) items.push({ y: (m.r + 1) * TILE, draw: () => drawSnowman(m, m.v) }); // 내가 만든 눈사람
+    if (SNOW.site && SNOW.n) items.push({ y: (SNOW.site.r + 1) * TILE, draw: drawSnowWork });     // 뭉치는 중인 눈
   }
   // 가게 앞 나무 팻말: 카페는 공사 중, 닫힌 가게는 준비 중
   for (const f of FACILITIES) {
