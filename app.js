@@ -137,7 +137,7 @@ for (let r = 0; r < ROWS; r++) {
 for (let r = 15; r <= 16; r++) {
   for (let c = 44; c <= 46; c++) { ground[r][c] = 6; blocked[r][c] = false; } // 선착장 (걸을 수 있음)
 }
-const DOCK_SIGN = { c: 43, r: 15 };          // "소보로섬 선착장" 나무 팻말: 선착장 나무판 바로 왼쪽 (선착장으로 가는 길 위 모래)
+const DOCK_SIGN = { c: 43, r: 14 };          // "소보로섬 선착장" 나무 팻말: 선착장 나무판 왼쪽 위 (선착장으로 가는 길은 막지 않게 한 칸 위)
 blocked[DOCK_SIGN.r][DOCK_SIGN.c] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 1] = true; blocked[DOCK_SIGN.r][DOCK_SIGN.c - 2] = true; // 소보로빵 팻말이 덮는 세 칸 (다리는 빵 가운데 아래)
 
 // 아래쪽 바닷가: 모래사장 2줄(34~35) + 데크 줄(36, 8~37열은 나무 데크) + 바다(37줄부터 아래 끝까지)
@@ -191,7 +191,7 @@ for (const t of TREES) {
 // 돌 장애물: 마카롱·도넛 모양 (크게, 지나갈 수 없음)
 const ROCKS = [
   { c: 30, r: 12, kind: "macaron" }, { c: 33, r: 14, kind: "donut" },
-  { c: 5,  r: 22, kind: "macaron" }, { c: 20, r: 31, kind: "donut" },
+  { c: 5,  r: 22, kind: "macaron" }, { c: 22, r: 30, kind: "donut" }, // 긴 식탁 오른쪽 풀밭 (긴 의자에 겹치지 않게)
   { c: 29, r: 31, kind: "macaron" }, { c: 12, r: 13, kind: "donut" },
 ];
 for (const k of ROCKS) blocked[k.r][k.c] = true;
