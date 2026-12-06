@@ -3027,6 +3027,7 @@ function sendMyPos(force) {
   if (!ONLINE() || !me.id) return;
   // 마을 화면이 안 보이면(다른 탭·다른 앱·첫 화면) 보내지 않는다 → 친구 화면에서 사라진 채로
   if (document.hidden || villageEl.classList.contains("hidden") || leavingVillage) return;
+  if (!$("bake").classList.contains("hidden")) return; // 제빵소 안(굽기 창)에 있는 동안은 친구 화면에서 문 앞에 서 있지 않게 (음악당처럼)
   const now = performance.now();
   const moved = Math.hypot(me.x - lastSentX, me.y - lastSentY) > 4 || (me.dir || "down") !== lastSentDir; // 제자리에서 돌아서기만 해도 알린다
   // 움직였으면 2초에 한 번, 가만히 있어도 40초에 한 번 "여기 있어요" (서버는 1분 30초 동안 기억한다)
@@ -5650,9 +5651,10 @@ function openBake() {
     whisk: 0, whiskAt: 0, cream: null, creamAt: 0, tops: [], topAt: [], drizzle: null, drizzleAt: 0, note: "", // 머랭 케이크
   };
   $("bake").classList.remove("hidden");
+  sendLeave(); // 제빵소에 들어가면 친구 화면에서 사라진다
   bakeRender();
   const loop = () => {
-    if ($("bake").classList.contains("hidden")) { bake = null; return; }
+    if ($("bake").classList.contains("hidden")) { bake = null; sendMyPos(true); return; } // 나오면 다시 보인다
     bakeTick(performance.now());
     requestAnimationFrame(loop);
   };
