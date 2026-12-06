@@ -9172,6 +9172,10 @@ function musOpenPicker() {
 
 /* ---------- 버튼 ---------- */
 function musUpdateButtons() {
+  if (!GAL.on || GAL.kind !== "music") { // 문으로 걸어 나간 같은 순간에도 음악당 버튼이 마을에 남지 않게
+    ["stageBtn", "listenBtn", "clapBtn"].forEach((id) => $(id).classList.add("hidden"));
+    return;
+  }
   const S = MUS.show, sb = $("stageBtn"), lb = $("listenBtn");
   const ready = MUS.songs && MUS.songs.length;
   let label = "", icon = "mic";
