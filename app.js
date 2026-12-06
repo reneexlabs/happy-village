@@ -9842,7 +9842,7 @@ function musPickList(title, opts, onPick) {
 }
 function musOpenSpotPicker(song) {
   closeModals();
-  musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
+  musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "발레하기", "발레 동작으로 춤춰요"]], (spot) => {
     musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 검은 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "하늘색 긴 드레스를 입어요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
@@ -10152,6 +10152,104 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 3, 22, "#FFF3D6", mw - 40);
   }
 }
+// 발레 배경막: 「꽃의 왈츠」처럼 꽃 정원을 그린 큰 막 (무대 뒤쪽에 걸린다). 커튼이 열리면 보인다
+// 분홍빛 하늘 → 연보라 언덕 → 둥근 나무 → 꽃 덩굴 아치 두 개 → 아래 꽃밭. 꽃잎 몇 장이 천천히 날린다 (동작 줄이기면 가만히)
+const MUS_BD_FLOWERS = ["#F7A8C8", "#FFFFFF", "#FFD1A8", "#D9B8F0", "#F47C9C", "#FFF0A8"];
+function musDrawBackdrop() {
+  const cx = cam.x, cy = cam.y, L = 3 * TILE, R = 19 * TILE, B = 3.15 * TILE, W = R - L;
+  const t = REDUCED ? 0 : performance.now() / 1000;
+  const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x - cx, y - cy, r, 0, Math.PI * 2); ctx.fill(); };
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L - cx, 0 - cy, W, B); ctx.clip();
+  // 하늘 (해 질 녘 분홍빛)
+  const g = ctx.createLinearGradient(0, -cy, 0, B - cy);
+  g.addColorStop(0, "#D9B4E2"); g.addColorStop(0.5, "#F6D3E3"); g.addColorStop(1, "#FCEAD6");
+  ctx.fillStyle = g; ctx.fillRect(L - cx, -cy, W, B);
+  // 막 가운데를 비추는 따뜻한 조명
+  const lg = ctx.createRadialGradient(11 * TILE - cx, 2.8 * TILE - cy, 10, 11 * TILE - cx, 2.8 * TILE - cy, 6 * TILE);
+  lg.addColorStop(0, "rgba(255,246,225,0.75)"); lg.addColorStop(1, "rgba(255,246,225,0)");
+  ctx.fillStyle = lg; ctx.fillRect(L - cx, -cy, W, B);
+  // 먼 언덕 (연보라 → 연두)
+  for (const [base, amp, col, f] of [[1.95, 8, "#CDB5E6", 70], [2.25, 6, "#B9D9B0", 52]]) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(L - cx, B - cy);
+    for (let x = L; x <= R + 8; x += 8) ctx.lineTo(x - cx, base * TILE + Math.sin(x / f) * amp + Math.sin(x / 19) * 2 - cy);
+    ctx.lineTo(R - cx, B - cy); ctx.closePath(); ctx.fill();
+  }
+  // 둥근 나무 줄
+  for (let i = 0, x = L - 6; x < R + 20; i++, x += 30 + (i * 13) % 16) {
+    const r = 13 + (i * 7) % 8, y = 2.5 * TILE - (i % 3) * 3;
+    dot(x, y, r, "#6FAF85"); dot(x - r * 0.3, y - r * 0.35, r * 0.55, "#94CFA0");
+    if (i % 2 === 0) { dot(x + r * 0.35, y - r * 0.1, 2.5, MUS_BD_FLOWERS[i % 6]); dot(x - r * 0.45, y + r * 0.2, 2, MUS_BD_FLOWERS[(i + 2) % 6]); }
+  }
+  // 낮은 울타리 덤불 + 꽃밭
+  ctx.fillStyle = "#5E9C74"; ctx.fillRect(L - cx, 2.68 * TILE - cy, W, B - 2.68 * TILE);
+  for (let i = 0; i < W / 7; i++) {
+    const x = L + 3 + i * 7 + (i * 5) % 3, y = 2.78 * TILE + ((i * 7) % 3) * 4;
+    ctx.fillStyle = "#7DBB8E"; ctx.fillRect(x - 1 - cx, y + 2 - cy, 3, 3);
+    ctx.fillStyle = MUS_BD_FLOWERS[(i * 5) % 6]; ctx.fillRect(x - 2 - cx, y - 2 - cy, 4, 4);
+    ctx.fillStyle = "#FFE48A"; ctx.fillRect(x - 0.5 - cx, y - 0.5 - cy, 1.5, 1.5);
+  }
+  // 꽃 덩굴 아치 두 개 (양옆)
+  for (const ax of [4.3 * TILE, 17.7 * TILE]) {
+    const hw = 0.8 * TILE, top = 1.75 * TILE;
+    ctx.strokeStyle = "#FFF7EE"; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(ax - hw - cx, B - cy); ctx.lineTo(ax - hw - cx, top - cy); ctx.arc(ax - cx, top - cy, hw, Math.PI, 0); ctx.lineTo(ax + hw - cx, B - cy); ctx.stroke();
+    ctx.strokeStyle = "#D9C9B8"; ctx.lineWidth = 1.5; ctx.stroke(); // 아치 그늘선
+    for (let k = 0; k <= 22; k++) { // 덩굴 잎과 꽃
+      const a = Math.PI + (k / 22) * Math.PI, px = ax + Math.cos(a) * hw, py = top + Math.sin(a) * hw;
+      dot(px + (k % 2 ? 2 : -2), py + 1, 3.2, k % 3 ? "#7DBB8E" : "#5E9C74");
+      if (k % 2 === 0) dot(px, py - 1, 2.8, MUS_BD_FLOWERS[k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : 4]);
+    }
+    let m = 0;
+    for (const side of [-1, 1]) for (let yy = top + 5; yy < B - 4; yy += 6, m++) {
+      const px = ax + side * hw;
+      dot(px + (m % 2 ? 2.5 : -2.5), yy, 3, m % 3 ? "#7DBB8E" : "#5E9C74");
+      if (m % 2 === 0) dot(px + (m % 4 ? 1 : -1), yy - 2, 2.6, MUS_BD_FLOWERS[[0, 1, 4, 3][m % 4]]);
+    }
+  }
+  // 가운데 하얀 분수 (물줄기가 반짝인다)
+  {
+    const fx = 11 * TILE, fb = 3.02 * TILE;
+    ctx.fillStyle = "rgba(60,90,70,0.35)"; ctx.beginPath(); ctx.ellipse(fx - cx, fb + 2 - cy, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#F4EEE6"; ctx.beginPath(); ctx.ellipse(fx - cx, fb - 6 - cy, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#9ED3E8"; ctx.beginPath(); ctx.ellipse(fx - cx, fb - 8 - cy, 25, 5, 0, 0, Math.PI * 2); ctx.fill(); // 물
+    ctx.fillStyle = "#E2D8CC"; ctx.fillRect(fx - 4 - cx, fb - 26 - cy, 8, 18);                                         // 기둥
+    ctx.fillStyle = "#F4EEE6"; ctx.beginPath(); ctx.ellipse(fx - cx, fb - 26 - cy, 14, 4, 0, 0, Math.PI * 2); ctx.fill(); // 윗 접시
+    ctx.strokeStyle = "#BFE6F4"; ctx.lineWidth = 2;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(fx - cx, fb - 34 - cy); ctx.quadraticCurveTo(fx + sd * 12 - cx, fb - 44 - cy, fx + sd * 20 - cx, fb - 12 - cy); ctx.stroke(); }
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(fx - 1 - cx, fb - 40 - cy, 2, 7);
+    for (let k = 0; k < 4; k++) { // 물방울 반짝
+      const u = REDUCED ? k / 4 : (t * 0.9 + k / 4) % 1, sd = k % 2 ? 1 : -1;
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(fx + sd * (4 + u * 16) - cx, fb - 40 + u * 28 - Math.sin(u * Math.PI) * 6 - cy, 2, 2);
+    }
+  }
+  // 두 아치 사이 꼬마전구 줄 (살짝 처지고, 전구가 은은하게 반짝)
+  {
+    const x0 = 4.3 * TILE + 0.8 * TILE, x1 = 17.7 * TILE - 0.8 * TILE, y0 = 1.78 * TILE, sag = 0.3 * TILE;
+    ctx.strokeStyle = "rgba(80,60,50,0.7)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = x0; x <= x1; x += 6) { const u = (x - x0) / (x1 - x0), y = y0 + Math.sin(u * Math.PI) * sag; x === x0 ? ctx.moveTo(x - cx, y - cy) : ctx.lineTo(x - cx, y - cy); }
+    ctx.stroke();
+    let n = 0;
+    for (let x = x0 + 8; x < x1; x += 18, n++) {
+      const u = (x - x0) / (x1 - x0), y = y0 + Math.sin(u * Math.PI) * sag + 3;
+      const tw = REDUCED ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2 + n * 1.3);
+      ctx.fillStyle = `rgba(255,230,150,${(0.25 + tw * 0.3).toFixed(2)})`; ctx.beginPath(); ctx.arc(x - cx, y - cy, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = n % 3 === 1 ? "#FFD1E0" : "#FFF1B8"; ctx.fillRect(x - 1.5 - cx, y - 1.5 - cy, 3, 3);
+    }
+  }
+  // 천천히 날리는 꽃잎
+  for (let i = 0; i < 12; i++) {
+    const px = L + ((i * 131 + t * (10 + i % 4 * 3)) % W), py = 8 + ((i * 47 + t * (7 + i % 3 * 2)) % (B - 20));
+    ctx.fillStyle = i % 3 ? "#F7A8C8" : "#FFFFFF";
+    ctx.fillRect(px - cx, py - cy, 3, 2); ctx.fillRect(px + 1 - cx, py + 2 - cy, 2, 1);
+  }
+  // 막 아래 그늘 (무대 바닥과 이어지게)
+  const sg = ctx.createLinearGradient(0, B - 14 - cy, 0, B - cy);
+  sg.addColorStop(0, "rgba(60,30,50,0)"); sg.addColorStop(1, "rgba(60,30,50,0.35)");
+  ctx.fillStyle = sg; ctx.fillRect(L - cx, B - 14 - cy, W, 14);
+  ctx.restore();
+  ctx.fillStyle = "rgba(40,20,30,0.55)"; ctx.fillRect(L - cx, B - cy, W, 2); // 막 아랫단
+}
 // 무대 왼쪽 그랜드 피아노 (옆모습, 뚜껑을 연 검은 피아노 + 의자). 가만히 있는 장식
 const MUS_PIANO = { x: 4.3 * TILE, y: 5.0 * TILE }; // 왼쪽 끝(꼬리)과 다리가 닿는 바닥
 const MUS_PIANO_SEAT = { x: MUS_PIANO.x + 175, y: MUS_PIANO.y - 50 }; // 피아노 의자 (여기 앉아서 공연)
@@ -10333,6 +10431,8 @@ function musicHallFrame(now, dt) {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     musDrawRoom();
+    const balletShow = MUS.show && musShowSpot(MUS.show) === "dance";
+    if (balletShow) musDrawBackdrop(); // 발레 공연: 무대 뒤에 꽃 정원 배경막 (피아노는 치운다)
     musDrawPit();
     musDrawSideCurtains();
     musDrawLights();
@@ -10342,8 +10442,10 @@ function musicHallFrame(now, dt) {
     if (perf) items.push({ y: perf.y, draw: () => drawCharacter(perf, false, now) });
     const pianoShow = MUS.show && musShowSpot(MUS.show) === "piano";
     if (MUS.show && k > 0.02 && musShowSpot(MUS.show) === "mic") items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
-    items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano });
-    items.push({ y: MUS_PIANO_SEAT.y - 0.5, draw: musDrawPianoBench }); // 앉은 사람보다 먼저 그린다 (다리와 발이 의자 앞으로 보이게) // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
+    if (!balletShow) {
+      items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano });
+      items.push({ y: MUS_PIANO_SEAT.y - 0.5, draw: musDrawPianoBench });
+    } // 앉은 사람보다 먼저 그린다 (다리와 발이 의자 앞으로 보이게) // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
     // 내가 무대에 서면 커튼 앞에 선다. 다만 공연 전 커튼이 닫혀 있는 동안은 커튼 뒤에서 기다린다 (커튼이 열리면 짠 하고 보인다)
     const meFront = !musMeBehindCurtain() && ((MUS.show && MUS.show.mine) || me.onStage || me.stageMove);
     items.push({ y: meFront ? MUS_STAGE.y - 2 : MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
