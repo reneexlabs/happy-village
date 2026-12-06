@@ -926,13 +926,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   } else if (bread === "bun") {
     el(cx, 9.3, 10 * sx, 7.9, bc.main);        // 동글동글한 단팥빵 (턱선이 보이게)
-    el(cx - 3, 4.5, 5 * sx, 2.5, bc.light);
+    el(back ? cx : cx - 3, 4.5, 5 * sx, 2.5, bc.light); // 뒷모습은 윗면 빛을 가운데로
   } else if (bread === "baguette") {
     el(cx, 9.5, 8.5 * sx, 9, bc.main);
-    el(cx - 2, 4, 4 * sx, 2.5, bc.light);
+    el(back ? cx : cx - 2, 4, 4 * sx, 2.5, bc.light);
   } else { // donut, bagel
     el(cx, 9.5, 11 * sx, 8, bc.main);
-    el(cx - 3, 4.5, 5 * sx, 2.5, bc.light);
+    el(back ? cx : cx - 3, 4.5, 5 * sx, 2.5, bc.light);
   }
   if (side) { // 옆모습: 뒤통수는 둥근 그대로 두고, 뒤쪽 가장자리에 그늘을 넣어 얼굴이 앞(오른쪽)을 보게
     for (let r = 3; r <= 15; r++) {
@@ -972,10 +972,12 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
         if (G[r][cx + c2]) G[r][cx + c2] = bc.dark;
       }
     }
+  } else if (bread === "bagel" && back) { // 뒷모습: 가운데 고리 없이 정수리에 깨만 (얼굴 자리에 무늬가 남지 않게)
+    [[cx - 3, 4], [cx, 3], [cx + 3, 4]].forEach(([c, r]) => { if (G[r]?.[c]) G[r][c] = bc.dark; });
   } else if (bread === "bagel") {
     el(cx, 8.5, 6 * sx, 4, bc.light); // 가운데 고리
     [[cx - 6, 5], [cx, 3], [cx + 6, 5], [cx - 4, 8], [cx + 4, 8]].forEach(([c, r]) => { if (G[r]?.[c]) G[r][c] = bc.dark; }); // 깨
-  } else if (bread === "baguette") {
+  } else if (bread === "baguette" && !back) { // 칼집은 앞에서만 (뒤에서는 금 간 것처럼 보인다)
     for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) {
       const c = cx - 5 + k + i * 3, r = 4 + i * 4 + k;
       if (G[r]?.[c]) G[r][c] = bc.light; // 칼집
@@ -9995,9 +9997,13 @@ function musDrawPit() {
   ctx.fillStyle = "#E0B24A"; ctx.fillRect(X - 16, B - 5, 32, 5); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(X - 16, B - 5, 32, 5);
   ctx.fillStyle = "#1E1A24"; ctx.beginPath(); ctx.ellipse(X, B - 6, 12, 7, 0, Math.PI, 0); ctx.fill(); ctx.stroke(); // 검은 연미복 어깨
   ctx.fillStyle = "#E8B07A"; ctx.beginPath(); ctx.arc(X, B - 15, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();  // 머리 (뒷모습)
-  const sw = playing ? Math.sin(t * 4) * 0.5 : 0;
-  ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(X + 9, B - 10); ctx.lineTo(X + 9 + Math.cos(-0.9 + sw) * 14, B - 10 + Math.sin(-0.9 + sw) * 14); ctx.stroke(); // 지휘봉
+  // 두 손을 어깨 높이로 살짝 들고, 오른손에 짧고 가는 지휘봉 (노래가 나오면 두 손이 박자에 맞춰 작게 오르내린다)
+  const up = playing ? Math.sin(t * 4.2) * 2.5 : 0;
+  const hand = (hx, hy) => { ctx.fillStyle = "#E8B07A"; ctx.fillRect(hx - 2, hy - 2, 4, 4); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1; ctx.strokeRect(hx - 2, hy - 2, 4, 4); };
+  const lx = X - 13, ly = B - 13 - up, rx = X + 13, ry = B - 13 + up;
+  hand(lx, ly); hand(rx, ry);
+  ctx.strokeStyle = "#F4F1E6"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(rx + 1, ry - 1); ctx.lineTo(rx + 5, ry - 7); ctx.stroke(); // 지휘봉 (짧게)
 }
 function musDrawSideCurtains() {
   const cx = cam.x, cy = cam.y, W = MUS_W * TILE;
