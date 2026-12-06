@@ -706,6 +706,7 @@ const spriteCache = {};
 function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const poses = String(pose || "").split(" ");
   const armsUp = poses.includes("up") && dir === "down"; // 발레: 두 팔 위로 (앞모습)
+  const armsOut = poses.includes("out") || (poses.includes("up") && dir !== "down"); // 발레: 두 팔을 옆으로 쭉 (옆모습은 앞으로)
   const tutu = poses.includes("tutu");                    // 공연 의상: 발레복 (튀튀)
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
@@ -785,7 +786,10 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     rc(12, 18, 8, 7, clothes);
     rc(12, 24, 8, 1, clD);       // 옷 아랫단만 살짝 어둡게
     rc(12, 18, 8, 1, clL);       // 어깨선 밝게
-    if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
+    if (armsOut && !play) { // 발레: 앞팔을 앞으로 쭉 뻗는다 (살짝 위로)
+      rc(18, 19, 6, 2, clothes); rc(18, 20, 6, 1, clD);
+      set(24, 18, bc.main); set(24, 19, bc.main); set(25, 18, bc.main); set(25, 19, bc.main); // 손
+    } else if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
       set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 손
     } else { // 앞팔: 몸 앞쪽에 붙어 있고, 몸과 사이에 접힌 줄이 있어서 팔로 보인다
@@ -796,8 +800,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     rc(11, 18, 10, 7, clothes);
     rc(11, 24, 10, 1, clD);      // 옷 아랫단만 살짝 어둡게
     rc(11, 18, 10, 1, clL);      // 어깨선 밝게
-    if (!armsUp) { rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); } // 양팔 (두 팔 위로면 머리를 그린 뒤 따로 그린다)
-    if (!back && !armsUp) {
+    if (!armsUp && !armsOut) { rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); } // 양팔 (두 팔 위로·옆으로면 따로 그린다)
+    if (armsOut) { // 발레: 두 팔을 양옆으로 쭉 (끝이 살짝 위로)
+      rc(5, 19, 6, 2, clothes); rc(21, 19, 6, 2, clothes);
+      rc(5, 20, 6, 1, clD); rc(21, 20, 6, 1, clD);
+      rc(3, 18, 2, 2, bc.main); rc(27, 18, 2, 2, bc.main); // 손
+    }
+    if (!back && !armsUp && !armsOut) {
       set(9, 23, bc.main); set(10, 23, bc.main); set(21, 23, bc.main); set(22, 23, bc.main); // 손
     }
   }
@@ -832,9 +841,9 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   }
 
-  // ---- 발레 튀튀: 허리에 둥글게 퍼진 연분홍 치마 (여러 겹 끝은 물결) ----
+  // ---- 발레 튀튀: 허리에 둥글게 퍼진 하얀 치마 (여러 겹 끝은 물결) ----
   if (tutu) {
-    const T = "#FFE3EE", TL = "#FFFFFF", TD = "#F4A6C3";
+    const T = "#FFFFFF", TL = "#EEF1F8", TD = "#C9CEDF"; // 하얀 튀튀 (끝은 푸른 회색 그림자로 또렷하게)
     if (side) {
       rc(10, 21, 12, 1, T); rc(9, 22, 14, 1, T); rc(10, 23, 12, 1, TD);
       for (let c = 10; c < 22; c += 2) set(c, 23, T);
@@ -843,7 +852,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       rc(9, 21, 14, 1, T); rc(7, 22, 18, 1, T); rc(8, 23, 16, 1, TD);
       for (let c = 8; c < 24; c += 2) set(c, 23, T);
       set(11, 21, TL); set(15, 21, TL); set(19, 21, TL); set(9, 22, TL); set(22, 22, TL);
-      if (!armsUp && !back) { // 팔과 손은 치마 위로
+      if (!armsUp && !armsOut && !back) { // 팔과 손은 치마 위로
         rc(9, 19, 2, 3, clothes); rc(21, 19, 2, 3, clothes);
         set(9, 22, bc.main); set(10, 22, bc.main); set(21, 22, bc.main); set(22, 22, bc.main);
       }
@@ -999,7 +1008,9 @@ const ICON_ONLY = { bdayhat_icon: 1, flowerpin_icon: 1 };
 function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", frame = 0, blink = false, sit = false) {
   const gear = propId && typeof propId === "object" ? propId : { head: propId }; // 머리 소품 하나만 줘도 된다
   propId = keepProp(gear.head); // 없앤 소품은 그리지 않는다 (아직 새로고침하지 않은 친구가 보내도)
-  const capeOn = gear.bag === "cape" || propId === "cape"; // 별 망토는 어깨 칸 (예전 기록은 머리 칸에 있을 수 있다)
+  const costume = /(^| )(tutu|tux)( |$)/.test(gear.pose || ""); // 공연 의상을 입으면 모자·어깨(망토·가방)·신발 소품은 잠깐 벗는다
+  if (costume) propId = null;
+  const capeOn = !costume && (gear.bag === "cape" || propId === "cape"); // 별 망토는 어깨 칸 (예전 기록은 머리 칸에 있을 수 있다)
   if (propId === "cape") propId = null;
   const scale = S / 32;
   const back = dir === "up";
@@ -1007,8 +1018,8 @@ function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", fram
   const squash = sit ? 0.86 : 1;
   const draw = (img, dx, dy) => x.drawImage(img, sx + dx * scale, sy + (dy + 32 * (1 - squash)) * scale, S, S * squash);
   if (capeOn && !back) draw(propSprite(dir === "side" ? "cape_side" : "cape_front"), 0, 6); // 앞에서는 어깨 뒤로 살짝, 옆에서는 등 뒤로만
-  const bagId = capeOn ? null : gearOk(gear.bag, "bag"); // 어깨 칸: 망토면 가방은 없다
-  draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, gearOk(gear.shoe, "shoe"), gear.pose || ""), 0, 0); // 가방·신발은 캐릭터 그림 안에
+  const bagId = capeOn || costume ? null : gearOk(gear.bag, "bag"); // 어깨 칸: 망토면 가방은 없다
+  draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, costume ? null : gearOk(gear.shoe, "shoe"), gear.pose || ""), 0, 0); // 가방·신발은 캐릭터 그림 안에
   if (propId === "scarf") draw(propSprite("scarf"), 0, 0); // 목도리는 앞·뒤 모두 목에 두른다
   else if (propId) {
     const headProp = HEAD_PROPS.includes(propId);
@@ -9470,7 +9481,7 @@ function musUpdateShow(dt) {
     else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); }
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
-    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) { S.phase = "play"; S.t = 0; S.off = 0; }
+    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
   } else if (S.phase === "play") {
     S.off += dt;
     const buf = MUS.bufs[S.song.id];
@@ -9656,7 +9667,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "발레복", "분홍 발레 치마를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "발레복", "하얀 발레 치마를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
@@ -9664,8 +9675,22 @@ function musOpenSpotPicker(song) {
   });
   $("songPick").classList.remove("hidden");
 }
-function musOutfit(S) { const o = S && S.song && S.song.outfit; return o === "tutu" || o === "tux" ? o : ""; }
-function musPoseStr(arms, S) { return [arms ? "up" : "", musOutfit(S)].filter(Boolean).join(" ") || null; }
+// 공연 의상은 커튼이 다 열린 뒤에 입는다 (커튼이 열리기 전에는 원래 옷)
+function musOutfit(S) {
+  const o = S && S.song && S.song.outfit;
+  if (!(o === "tutu" || o === "tux")) return "";
+  return S.phase === "play" || S.phase === "end" || S.phase === "close" ? o : "";
+}
+// 옷이 바뀌는 순간: 공연자 둘레에 반짝이가 퐁 (동작 줄이기면 없이 바로 바뀐다)
+function musCostumeSparkle(S) {
+  if (REDUCED || !S || !musOutfit(S)) return;
+  const P = musSpotXY(musShowSpot(S));
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    MUS.notes.push({ x: P.x + Math.cos(a) * 26, y: P.y - 26 + Math.sin(a) * 22, t: 0, life: 1.1, ch: i % 2 ? "✦" : "✧" });
+  }
+}
+function musPoseStr(arms, S) { return [arms === true ? "up" : arms || "", musOutfit(S)].filter(Boolean).join(" ") || null; }
 // 이 공연은 어디서 하나: 노래마다 정해진 공연자리 (시트 노래 탭. 비어 있으면 마이크)
 const MUS_PIANO_SIT = { faceLeft: true };
 function musShowSpot(S) {
@@ -9678,11 +9703,11 @@ function musDanceMove(S) {
   const t = S.off % 8;
   if (t < 2) { // 빙글 돌기: 0.5초마다 앞 → 옆 → 뒤 → 옆
     const k = Math.floor(t / 0.5);
-    return { x: 0, z: Math.abs(Math.sin((t % 0.5) / 0.5 * Math.PI)) * 3, dir: MUS_SPIN[k], arms: false, moving: false };
+    return { x: 0, z: Math.abs(Math.sin((t % 0.5) / 0.5 * Math.PI)) * 3, dir: MUS_SPIN[k], arms: "out", moving: false };
   }
   if (t < 5) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 걸음마다 살짝 폴짝
     const u = (t - 2) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
-    return { x, z: Math.abs(Math.sin((t - 2) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: false, moving: true };
+    return { x, z: Math.abs(Math.sin((t - 2) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
   }
   if (t < 7) return { x: 0, z: Math.abs(Math.sin((t - 5) / 1 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로
   return { x: 0, z: 0, dir: "down", arms: false, moving: false };
