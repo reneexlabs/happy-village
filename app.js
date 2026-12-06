@@ -170,7 +170,7 @@ const TREES = [
   { c: 28, r: 4,  kind: "P", fruit: 1 }, { c: 3,  r: 12, kind: "P", fruit: 1 },
   { c: 14, r: 12, kind: "P", fruit: 1 }, { c: 31, r: 19, kind: "P", fruit: 1 },
   { c: 4,  r: 24, kind: "P", fruit: 1 }, { c: 29, r: 24, kind: "P", fruit: 1 },
-  { c: 10, r: 31, kind: "B", fruit: 1 }, { c: 20, r: 32, kind: "B", fruit: 1 },
+  { c: 10, r: 31, kind: "B", fruit: 1 }, { c: 21, r: 32, kind: "B", fruit: 1 }, // (긴 식탁 아래 의자 끝에 붙지 않게 한 칸 옆)
   { c: 36, r: 32, kind: "B", fruit: 1 }, { c: 9,  r: 25, kind: "B", fruit: 1 },
   { c: 41, r: 5,  kind: "B", fruit: 1 },
   { c: 5,  r: 31, kind: "P", fruit: 1 }, { c: 27, r: 32, kind: "B", fruit: 1 },
@@ -199,7 +199,7 @@ const MACARON_LIFT = 40; // 마카롱 위에 앉을 때 캐릭터를 올려 그�
 
 // 모두 모이는 긴 식탁: 가운데 큰 테이블, 위·아래 긴 의자에 7명씩 14명이 앉는다
 // 광장에서 떨어진 아래쪽 들판에 둔다 (처음 들어온 화면에는 안 보인다)
-const LONG_TABLE = { c0: 13, r0: 30, w: 7 };
+const LONG_TABLE = { c0: 13, r0: 31, w: 7 }; // 음악당 문 앞 길과 위쪽 긴 의자 사이에 한 줄 띄운다 (문을 누르다 의자에 앉지 않게)
 
 // 바게트 벤치: 마을 3개 + 긴 식탁의 긴 의자 2개 + 전망대 선착장 1개 + 아래쪽 데크의 낚시 자리 6개
 const BENCHES = [
@@ -9722,11 +9722,14 @@ function musLeaveStage(after) { // 무대 옆으로 걸어 들어가서 → 무�
 function musUpdateStageMove(dt) {
   const g = me.stageMove;
   if (!g) return;
-  g.t = Math.min(g.dur, g.t + dt);
+  // 객석 계단을 지날 때는 한 칸씩 디디듯 조금 천천히 (미끄러지듯 내려가지 않게)
+  const onStep = !g.hop && musStepBob(me.y) > 0 && Math.abs(g.ty - g.fy) > 2;
+  g.t = Math.min(g.dur, g.t + dt * (onStep ? 0.55 : 1));
   const k = g.t / g.dur;
   me.x = g.fx + (g.tx - g.fx) * k; me.y = g.fy + (g.ty - g.fy) * k;
   me.moving = k < 1;
-  me.hopZ = REDUCED || !g.hop ? 0 : Math.sin(Math.PI * k) * 7; // 무대에 오르내릴 때만 작게 폴짝
+  me.hopZ = g.hop ? (REDUCED ? 0 : Math.sin(Math.PI * k) * 7) // 무대에 오르내릴 때만 작게 폴짝
+                  : musStepBob(me.y);                         // 걸어갈 때도 계단 턱에서 살짝 올라섰다 내려선다
   faceDir(me, g.tx - g.fx, g.ty - g.fy);
   if (k >= 1) {
     me.stageMove = null; me.hopZ = 0; me.moving = false;
@@ -10123,29 +10126,30 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
       ctx.font = "bold 20px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A5A33"; ctx.fillText(galFitText(b, 330), bx + 180, by + 58);
     }
   }
-  // 공연 안내판
-  const mx = 5 * TILE - cx, my = 0.5 * TILE - cy, mw = 12 * TILE, mh = 2.1 * TILE, X = mx + mw / 2;
+  // 공연 안내판: 천장 가까이 얇게 걸어서 무대가 답답해 보이지 않게 (제목이 두 줄일 때만 조금 길어진다)
+  let TL = null;
+  if (S && S.phase !== "end") TL = musTitleLines("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), 12 * TILE - 40);
+  const two = !!(TL && TL.lines.length > 1);
+  const mx = 5 * TILE - cx, my = 0.1 * TILE - cy, mw = 12 * TILE, mh = S ? (two ? 2.0 : 1.55) * TILE : 1.2 * TILE, X = mx + mw / 2;
   ctx.fillStyle = "#1F2A44"; ctx.fillRect(mx, my, mw, mh);
   ctx.strokeStyle = "#E0B24A"; ctx.lineWidth = 4; ctx.strokeRect(mx + 2, my + 2, mw - 4, mh - 4);
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(mx, my, mw, mh);
   ctx.fillStyle = "#FFE7A3";
   for (let x = mx + 14; x < mx + mw - 8; x += 22) ctx.fillRect(x, my + 6, 4, 4); // 전구 (깜빡이지 않는다)
   if (S && S.phase === "end") {
-    musText("멋진 공연이었어요!", X, my + 34, 22, "#FFF3D6", mw - 40);
-    musText("모두 박수를 보내요", X, my + 62, 16, "#FFD98A", mw - 40);
+    musText("멋진 공연이었어요!", X, my + 27, 22, "#FFF3D6", mw - 40);
+    musText("모두 박수를 보내요", X, my + 50, 16, "#FFD98A", mw - 40);
   } else if (S) {
-    const TL = musTitleLines("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), mw - 40);
-    const two = TL.lines.length > 1;
-    TL.lines.forEach((ln, i) => musText(ln, X, my + (two ? 24 + i * 22 : 32), TL.size, "#FFF3D6", mw - 40));
+    TL.lines.forEach((ln, i) => musText(ln, X, my + (two ? 24 + i * 21 : 26), TL.size, "#FFF3D6", mw - 40));
     // 둘째 줄: 노래가 나오는 동안은 "공연: 닉네임"(4초)과 노래 소개(6초)를 번갈아 보여 준다
     const who = S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요";
     const showDesc = S.phase === "play" && S.song.desc && (S.off % 10) >= (musShowSpot(S) === "dance" ? 6 : 4); // 춤: 이름표가 없으니 "공연: 이름"을 6초 보여 준다
     const line2 = S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : showDesc ? S.song.desc : who;
     ctx.font = "bold 16px 'Malgun Gothic', sans-serif";
     const sz2 = ctx.measureText(line2).width <= mw - 40 ? 16 : 14; // 길면 글자를 조금 줄인다
-    musText(line2, X, my + (two ? 67 : 60), sz2, "#FFD98A", mw - 40);
+    musText(line2, X, my + (two ? 66 : 49), sz2, "#FFD98A", mw - 40);
   } else {
-    musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
+    musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 3, 22, "#FFF3D6", mw - 40);
   }
 }
 // 무대 왼쪽 그랜드 피아노 (옆모습, 뚜껑을 연 검은 피아노 + 의자). 가만히 있는 장식
