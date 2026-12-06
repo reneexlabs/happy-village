@@ -9338,7 +9338,7 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     musText("모두 박수를 보내요", X, my + 62, 16, "#FFD98A", mw - 40);
   } else if (S) {
     musText("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), X, my + 32, 20, "#FFF3D6", mw - 40);
-    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "노래 만든 사람: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
+    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
   } else {
     musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
   }
