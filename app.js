@@ -712,7 +712,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
   const bc = BREAD_COLORS[bread] || BREAD_COLORS.bun;
   const clD = shadeHex(clothes, 0.72), clL = shadeHex(clothes, 1.2);
   const side = dir === "side", back = dir === "up";
-  const cx = side ? 17 : 16;
+  const cx = 16; // 머리 가운데 (옆모습도 몸 위에 바로 얹는다)
   const set = (c, r, col) => { c = Math.round(c); r = Math.round(r); if (c >= 0 && r >= 0 && c < N && r < N) G[r][c] = col; };
   const el = (ecx, ecy, rx, ry, col) => {
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -823,7 +823,12 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
 
   // ---- 머리 (빵, 몸 위에 겹쳐 그림) ----
   if (bread === "loaf") {
-    rc(cx - 11, 2, 4, 4, bc.main); rc(cx + 7, 2, 4, 4, bc.main); // 네모 귀
+    if (side) { // 옆모습: 앞쪽 귀는 얼굴 쪽 모서리에, 뒤쪽 귀는 작게 뒤로 살짝만 보인다
+      rc(cx + 5, 1, 4, 4, bc.main);                               // 앞쪽 귀 (앞모습 귀와 같은 크기)
+      rc(cx - 9, 2, 3, 3, bc.main); rc(cx - 9, 2, 1, 3, bc.dark); // 뒤쪽 귀 (작게, 조금 낮게)
+    } else {
+      rc(cx - 11, 2, 4, 4, bc.main); rc(cx + 7, 2, 4, 4, bc.main); // 네모 귀
+    }
     el(cx, 6.5, 10 * sx, 4, bc.main);
     rc(Math.round(cx - 10 * sx), 6, Math.round(20 * sx), 11, bc.main);
     el(cx, 5.5, 8 * sx, 2.5, bc.light); // 윗면 밝게
@@ -849,9 +854,12 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
     el(cx, 9.5, 11 * sx, 8, bc.main);
     el(cx - 3, 4.5, 5 * sx, 2.5, bc.light);
   }
-  if (side) { // 옆모습: 뒤통수를 평평하게 깎아서 프로필답게
-    for (let r = 0; r <= 17; r++) for (let c = 0; c < cx - 8; c++) G[r][c] = null;
-    for (let r = 3; r <= 15; r++) if (G[r][cx - 8]) G[r][cx - 8] = bc.dark; // 뒤통수 그늘
+  if (side) { // 옆모습: 뒤통수는 둥근 그대로 두고, 뒤쪽 가장자리에 그늘을 넣어 얼굴이 앞(오른쪽)을 보게
+    for (let r = 3; r <= 15; r++) {
+      let c0 = -1;
+      for (let c = 0; c < cx; c++) if (G[r][c]) { c0 = c; break; }
+      if (c0 >= 0) { G[r][c0] = bc.dark; if (r >= 6 && r <= 12 && G[r][c0 + 1]) G[r][c0 + 1] = bc.dark; }
+    }
   }
   // 아래 가장자리 그늘
   for (let c = 0; c < N; c++) for (let r = N - 1; r > 0; r--) {
@@ -908,9 +916,9 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
       set(ec, 9, "#FFFFFF");
     };
     if (side) {
-      drawEye(19);                     // 눈은 얼굴 앞쪽 2/3 지점
-      rc(16, 12, 2, 2, blushC);        // 볼은 뺨 가운데
-      set(22, 13, dark); set(23, 13, dark); // 입은 얼굴 앞 끝
+      drawEye(19);                     // 눈은 얼굴 앞쪽
+      rc(17, 12, 2, 2, blushC);        // 볼은 눈 아래 뒤쪽
+      set(22, 13, dark); set(23, 13, dark); // 입은 얼굴 앞 끝 가까이
     } else {
       drawEye(11); drawEye(18);
       rc(8, 12, 2, 2, blushC); rc(22, 12, 2, 2, blushC);
@@ -9829,6 +9837,16 @@ function musDrawMicStand() {
   ctx.fillStyle = "#4C4250"; ctx.beginPath(); ctx.arc(x - 3, y - 40, 5, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
 }
+// 노래가 나오는 동안 공연하는 캐릭터가 박자에 맞춰 살짝 좌우로 흔들고 통통 (동작 줄이기면 가만히)
+function musSway() {
+  const S = MUS.show;
+  if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0 };
+  const t = performance.now() / 1000, piano = musShowSpot(S) === "piano";
+  return {
+    x: Math.round(Math.sin(t * Math.PI * 2 / 2.0) * (piano ? 1.5 : 2)),
+    z: Math.max(0, Math.sin(t * Math.PI * 2 / 1.0)) * (piano ? 1 : 1.5)
+  };
+}
 function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내 공연이면 null: 내가 직접 선다)
   const S = MUS.show;
   if (!S || S.mine || k <= 0.02) return null;
@@ -9844,7 +9862,9 @@ function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내
   const spot = musShowSpot(S), P = musSpotXY(spot);
   a.x = P.x; a.y = P.y; a.dir = spot === "piano" ? "left" : "down";
   a.musSeat = spot === "piano" ? MUS_PIANO_SIT : null;
-  a.hopZ = musJumpZ(); // 박수를 받을 때만 폴짝 (노래하는 동안에는 가만히 서 있다)
+  const sw = musSway();
+  a.x += sw.x;
+  a.hopZ = musJumpZ() + sw.z; // 노래하는 동안 살짝 흔들흔들, 박수를 받으면 폴짝
   return a;
 }
 function musDrawLights() {
@@ -9886,7 +9906,11 @@ const MUS_NOTE = "객석에 친구가 보이지만, 무대에는 내가 고른 �
 /* ---------- 한 프레임 (음악당 안) ---------- */
 function musicHallFrame(now, dt) {
   musUpdateStageMove(dt);
-  if (me.onStage && !me.stageMove) me.hopZ = musJumpZ(); // 내 공연: 박수를 받으면 폴짝
+  if (me.onStage && !me.stageMove) { // 내 공연: 노래하는 동안 살짝 흔들흔들, 박수를 받으면 폴짝
+    const sw = musSway(), P = musSpotXY(musShowSpot(MUS.show));
+    me.hopZ = musJumpZ() + sw.z;
+    if (MUS.show && MUS.show.mine) me.x = P.x + sw.x;
+  }
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt); // 객석의 친구들
   applySeparation(dt);
