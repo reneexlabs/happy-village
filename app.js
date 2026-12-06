@@ -1065,7 +1065,7 @@ function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", fram
   if (capeOn && !back) draw(propSprite(dir === "side" ? "cape_side" : "cape_front"), 0, 6); // 앞에서는 어깨 뒤로 살짝, 옆에서는 등 뒤로만
   const bagId = capeOn || costume ? null : gearOk(gear.bag, "bag"); // 어깨 칸: 망토면 가방은 없다
   draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, costume ? null : gearOk(gear.shoe, "shoe"), gear.pose || ""), 0, 0); // 가방·신발은 캐릭터 그림 안에
-  if (propId === "scarf") draw(propSprite("scarf"), 0, 0); // 목도리는 앞·뒤 모두 목에 두른다
+  if (propId === "scarf") draw(propSprite(back ? "scarf_back" : "scarf"), 0, 0); // 목도리는 앞·뒤 모두 목에 두른다 (늘어진 끝은 앞에서만)
   else if (propId) {
     const headProp = HEAD_PROPS.includes(propId);
     if (!back || headProp) { // 뒤에서는 머리 소품만 보인다
@@ -1140,7 +1140,7 @@ function propSprite(id) {
     box(6, 1, 3, 1, O); box(5, 2, 1, 1, O); box(9, 2, 1, 1, O);
     box(6, 3, 1, 4, O); box(8, 3, 1, 4, O);
     box(5, 7, 1, 4, O); box(9, 7, 1, 4, O); box(6, 11, 3, 1, O);
-  } else if (isGiftProp(id) || ICON_ONLY[id]) { // 선생님 선물 소품 (아이콘 전용 예전 그림 포함)
+  } else if (isGiftProp(id) || ICON_ONLY[id] || id === "scarf_back") { // 선생님 선물 소품 (아이콘 전용 예전 그림, 목도리 뒷모습 포함)
     drawGiftSprite(x, id);
   } else if (id === "cape" || id === "cape_front" || id === "cape_side") { // 별 망토: 뒤에서는 어깨~다리 위, 앞에서는 어깨~허리, 옆에서는 등 뒤로 (발에 밟히지 않게)
     const g = newGrid();
@@ -1308,10 +1308,12 @@ function drawGiftSprite(x, id) {
     put(7, 3, 6, 1, "#8A5A33"); put(5, 4, 2, 1, "#8A5A33"); put(13, 4, 2, 1, "#8A5A33"); // 둥근 머리를 따라 휜 띠
     put(7, 0, 1, 3, "#C08A52"); put(6, 1, 1, 1, "#C08A52"); put(5, 0, 1, 1, "#C08A52");   // 왼쪽 뿔 (바깥으로 한 갈래)
     put(12, 0, 1, 3, "#C08A52"); put(13, 1, 1, 1, "#C08A52"); put(14, 0, 1, 1, "#C08A52"); // 오른쪽 뿔
-  } else if (id === "scarf") { // 목도리: 빨강·초록 줄무늬, 앞으로 내려온 끝
+  } else if (id === "scarf" || id === "scarf_back") { // 목도리: 빨강·초록 줄무늬, 앞으로 내려온 끝 (뒷모습에서는 끝이 몸 앞이라 안 보인다)
     put(5, 11, 10, 2, "#D9443F"); for (let c = 6; c < 15; c += 3) put(c, 11, 1, 2, "#58B368");
-    put(11, 13, 3, 4, "#D9443F"); put(11, 14, 3, 1, "#58B368");
-    put(11, 17, 1, 1, "#F2EEE8"); put(13, 17, 1, 1, "#F2EEE8");  // 술
+    if (id === "scarf") {
+      put(11, 13, 3, 4, "#D9443F"); put(11, 14, 3, 1, "#58B368");
+      put(11, 17, 1, 1, "#F2EEE8"); put(13, 17, 1, 1, "#F2EEE8");  // 술
+    }
   } else if (id === "bdayhat") { // 생일 고깔모자: 머리 꼭대기에 얹은 작은 고깔, 오른쪽으로 살짝 기울임 (더 위에 그린다)
     put(13, 1, 1, 1, "#7FC6E8");                         // 방울
     put(12, 2, 1, 1, "#F7A8C4");                         // 꼭대기
