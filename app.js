@@ -1,5 +1,5 @@
 /* ============================================================
-   행복만빵 마을 - 1단계 (서버 없이 화면만, 가짜 데이터)
+   소보로섬 마을 - 1단계 (서버 없이 화면만, 가짜 데이터)
    - 마을 지도 / 내 캐릭터 이동 / 시설 카드 / 소품 입기
    ============================================================ */
 "use strict";
@@ -34,22 +34,20 @@ const FACILITIES = [
   { id: "plaza",   name: "마을 사무소", emoji: "🏠", open: true,
     task: "마을에 온 걸 환영해요!\n오늘의 공지를 확인해요.", link: "",
     roof: "#F77C9A", wall: "#FBEFD7", c0: 21, r0: 8 },
-  { id: "cake",    name: "케이크 공방", emoji: "🎂", open: true,
-    task: "첫날 선물 케이크를 만들어요.", link: "",
-    roof: "#F6C244", wall: "#FBEFD7", c0: 7,  r0: 6 },
-  { id: "dessert", name: "디저트 연구소", emoji: "🍮", open: false,
-    task: "디저트 레시피를 연구해요.", link: "",
+  // (케이크 공방은 없앴다. 그 자리는 작은 숲 — 아래 TREES)
+  { id: "dessert", name: "디저트 전시관", emoji: "🍮", open: false,
+    task: "친구들이 개발한 디저트를 구경해요.", link: "",
     roof: "#C9A7E6", wall: "#FBEFD7", c0: 5,  r0: 17 },
   { id: "photo",   name: "마을 미술관", emoji: "🖼️", open: false,
     task: "친구들의 작품을 감상해요.", link: "",
     roof: "#8FBFE8", wall: "#FBEFD7", c0: 36, r0: 6 },
-  { id: "music",   name: "광고음악 제작소", emoji: "🎵", open: false,
-    task: "우리 가게 CM송을 만들어요.", link: "",
+  { id: "music",   name: "마을 음악당", emoji: "🎵", open: false,
+    task: "친구들이 만든 음악을 들어요.", link: "",
     roof: "#FFB35C", wall: "#FBEFD7", c0: 12, r0: 24 },
   { id: "studio",  name: "마을 방송국", emoji: "📺", open: false,
     task: "홍보 영상을 만들어요.", link: "",
     roof: "#9FDCC2", wall: "#FBEFD7", c0: 31, r0: 24 },
-  { id: "cafe",    name: "만빵 제빵소", emoji: "🥐", open: true,
+  { id: "cafe",    name: "마을 제빵소", emoji: "🥐", open: true,
     task: "진저브레드 쿠키를 구워요.", link: "",
     roof: "#C98A6B", wall: "#FBEFD7", c0: 13, r0: 17 },
   { id: "board",   name: "마을 게시판", emoji: "📌", open: true,
@@ -122,7 +120,7 @@ carveH(28, 14, 33);         // 아랫길 (음악 제작소 ~ 방송국)
 carveH(21, 7, 36);          // 중간 아랫길 (연구소 ~ 농장 왼쪽 출입구)
 // 시설 문 앞 길
 carveV(23, 12, 16);         // 마을 사무소
-carveV(9, 10, 16);          // 케이크 공방
+carveV(9, 10, 16);          // 예전 케이크 공방 자리의 작은 숲으로 가는 길
 carveV(38, 10, 16);         // 신메뉴 기획단
 
 // 와플 광장(원 모양)
@@ -173,6 +171,9 @@ const TREES = [
   { c: 5,  r: 31, kind: "P", fruit: 1 }, { c: 27, r: 32, kind: "B", fruit: 1 },
   { c: 16, r: 13, kind: "B", fruit: 1 }, { c: 40, r: 28, kind: "P", fruit: 1 },
   { c: 40, r: 31, kind: "B", fruit: 1 },
+  // 예전 케이크 공방 자리: 열매 없는 작은 숲 (흔들기 없음)
+  { c: 7,  r: 7,  kind: "P", fruit: 0 }, { c: 9,  r: 6,  kind: "P", fruit: 0 }, { c: 11, r: 7,  kind: "P", fruit: 0 },
+  { c: 8,  r: 9,  kind: "B", fruit: 0 }, { c: 10, r: 9,  kind: "B", fruit: 0 },
 ];
 const treeAt = {};      // "c,r" -> 나무 정보
 const fruitSet = new Set(); // 열매 나무 자리
@@ -2238,8 +2239,8 @@ const friends = [
 /* ---------- 마을 설정(시트에서 바꿀 수 있는 값) ---------- */
 const VILLAGE_CFG = {
   missionName: "반죽 촌장",
-  missionLines: ["{닉네임}님, 반가워요!", "오늘 케이크 공방이 문을 열었어요.", "고마운 사람에게 케이크를 선물해 볼래요?"],
-  missionDest: "cake",
+  missionLines: ["{닉네임}님, 반가워요!", "오늘 마을 제빵소가 문을 열었어요.", "진저브레드 쿠키를 구워 볼래요?"],
+  missionDest: "cafe",
   gatherOpen: true,    // 쉬는 시간 여부 (시트의 쉬는시간/쉬는시간표로 정해짐)
   restMin: 20,         // 한 사람이 같은 나무에서 다시 딸 수 있을 때까지(분)
   soundDefault: true,  // 효과음 기본값 (시트의 소리기본)
@@ -3150,7 +3151,7 @@ function clickFacility(f) {
 // 시설 열기: 사무소는 미션 대화, 게시판은 게시판 창, 나머지는 시설 카드
 function openFacility(f, asMission) {
   if (f.id === "plaza") { startMissionDialog(); return; }
-  if (f.id === "cafe") { openBake(); return; } // 만빵 제빵소: 진저브레드 굽기
+  if (f.id === "cafe") { $("bakeTitle").textContent = f.name; openBake(); return; } // 마을 제빵소: 진저브레드 굽기 (창 제목은 시트의 이름)
   if (f.id === "photo") { enterGallery(f); return; } // 마을 미술관: 걸어 다니는 미술관 안으로
   if (f.board) openBoard(f);
   else openFacilityCard(f, asMission);
@@ -4458,7 +4459,7 @@ function pickAnimal(spot) {
 }
 
 /* ============================================================
-   만빵 제빵소 — 진저브레드 쿠키 굽기 체험
+   마을 제빵소 — 진저브레드 쿠키 굽기 체험
    계량 → 반죽 → 모양 → 굽기 → 꾸미기 → 완성. 실패와 시간 제한이 없다.
    저장은 완성했을 때 한 번, 이 컴퓨터에만 (반·학생마다 따로).
    ============================================================ */
@@ -6018,7 +6019,7 @@ function hostTips() {
     if (notFish) tips.push(`아직 못 낚은 물고기가 ${notFish}마리 있어요. 바다에서 낚시해 봐요.`);
   }
   const notBaked = BAKED.find((b) => !me.breads.has(b.id));
-  if (notBaked) tips.push(`아직 ${josaOf(notBaked.name, "을", "를")} 안 구워 봤어요. 만빵 제빵소에 가 봐요.`);
+  if (notBaked) tips.push(`아직 ${josaOf(notBaked.name, "을", "를")} 안 구워 봤어요. ${(FACILITIES.find((x) => x.id === "cafe") || {}).name || "마을 제빵소"}에 가 봐요.`);
   if (me.stamp) tips.push("도감을 다 채웠군요! 정말 대단해요.");
   if (!tips.length) tips.push("오늘도 반가워요! 마을을 둘러봐요.");
   return tips;
@@ -6313,7 +6314,7 @@ function drawPhoto() {
   x.fillText(me.name, W / 2, H - 58);
   x.font = "12px 'Malgun Gothic', sans-serif";
   x.fillStyle = "#8A5A33";
-  x.fillText("행복만빵 마을", W / 2, H - 38);
+  x.fillText("소보로섬 마을", W / 2, H - 38);
 }
 
 $("photoBtn").addEventListener("click", () => { drawPhoto(); $("photo").classList.remove("hidden"); });
@@ -6323,7 +6324,7 @@ $("savePhoto").addEventListener("click", () => {
   $("photoCanvas").toBlob((blob) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `행복만빵_${me.name || "나"}.png`;
+    a.download = `소보로섬_${me.name || "나"}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     showToast("사진을 저장했어요!");
@@ -7938,6 +7939,51 @@ function gbgmFreq(n) {
   const semi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
   return 440 * Math.pow(2, ((Number(m[3]) + 1) * 12 + semi - 69) / 12);
 }
+/* ---------- 음악 소리 다듬기: 오르골 같은 선율 + 하프 같은 부드러운 화음 + 방 안 같은 울림(잔향) ----------
+   - 녹음 파일이 아니라 앱이 악보의 음으로 직접 만드는 소리 (저작권 걱정 없음)
+   - 모든 배경 음악(미술관·캐롤)이 같은 길(musicBus)을 지나간다: 높은 소리를 살짝 깎고 은은하게 울린다 */
+let musicBusNode = null;
+function musicBus() {
+  if (musicBusNode && musicBusNode.context === audioCtx) return musicBusNode;
+  const inp = audioCtx.createGain();
+  const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400; lp.Q.value = 0.5;
+  const conv = audioCtx.createConvolver();
+  const len = Math.floor(audioCtx.sampleRate * 1.8), ir = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  conv.buffer = ir;
+  const wet = audioCtx.createGain(); wet.gain.value = 0.28;
+  inp.connect(lp); lp.connect(audioCtx.destination); lp.connect(conv); conv.connect(wet); wet.connect(audioCtx.destination);
+  musicBusNode = inp;
+  return inp;
+}
+// 악기 한 음. kind: "bell" 오르골 선율 / "harp" 화음 / "bass" 낮은음. st: gbgm 또는 carol (끌 때 모두 멈추려고 기록)
+function musVoice(st, t, n, dur, kind, vol) {
+  const f = gbgmFreq(n);
+  const parts = kind === "bell" ? [[1, 1, "sine"], [2, 0.28, "sine"], [3, 0.08, "sine"], [4.01, 0.05, "sine"]]
+    : kind === "harp" ? [[1, 1, "triangle"], [2, 0.18, "sine"]]
+    : [[1, 1, "sine"], [2, 0.12, "sine"]];
+  const ring = kind === "bell" ? Math.max(dur, 1.1) : kind === "harp" ? Math.max(dur, 0.9) : dur * 1.1; // 오르골·하프는 음이 끝나도 잠깐 울린다
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + (kind === "bass" ? 0.03 : 0.006));
+  g.gain.exponentialRampToValueAtTime(0.0004, t + ring);
+  g.connect(st.master);
+  parts.forEach(([mul, amp, type], idx) => {
+    const o = audioCtx.createOscillator(), a = audioCtx.createGain();
+    o.type = type; o.frequency.value = f * mul; a.gain.value = amp;
+    o.connect(a); a.connect(g);
+    o.start(t); o.stop(t + ring + 0.05);
+    st.notes.push(o);
+    o.onended = () => {
+      const i = st.notes.indexOf(o); if (i >= 0) st.notes.splice(i, 1);
+      try { a.disconnect(); if (idx === 0) g.disconnect(); } catch (e) { /* 무시 */ }
+    };
+  });
+}
+// 낮은음 → 그 마디의 화음 (세 음)
+const CHORD_OF = { G: ["G3", "B3", "D4"], B: ["G3", "B3", "D4"], C: ["C4", "E4", "G4"], A: ["A3", "C4", "E4"], D: ["D4", "F#4", "A4"], "F#": ["D4", "F#4", "A4"], F: ["F3", "A3", "C4"] };
+function chordOf(n) { return CHORD_OF[n.replace(/\d/g, "")] || null; }
+
 function gbgmNote(t, n, dur, type, vol) {
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = type; o.frequency.value = gbgmFreq(n);
@@ -7953,8 +7999,14 @@ function gbgmLoop() {
   if (!gbgm.master) return;
   const t0 = audioCtx.currentTime + 0.1;
   let t = t0;
-  for (const [n, len] of GBGM_MELODY) { gbgmNote(t, n, len * GBGM_EIGHTH, "triangle", GBGM_VOL); t += len * GBGM_EIGHTH; }
-  GBGM_BASS.forEach((n, i) => gbgmNote(t0 + i * 6 * GBGM_EIGHTH, n, 6 * GBGM_EIGHTH, "sine", GBGM_VOL * 0.8));
+  const E = GBGM_EIGHTH;
+  for (const [n, len] of GBGM_MELODY) { musVoice(gbgm, t, n, len * E, "bell", GBGM_VOL); t += len * E; } // 오르골 선율
+  GBGM_BASS.forEach((n, i) => { // 3박자: 1박 낮은음, 2·3박 하프 화음 (아래에서 위로 살짝 굴려서)
+    const b = t0 + i * 6 * E;
+    musVoice(gbgm, b, n, 2 * E, "bass", GBGM_VOL * 0.9);
+    const ch = chordOf(n);
+    if (ch) for (const beat of [2, 4]) ch.forEach((cn, k) => musVoice(gbgm, b + beat * E + k * 0.03, cn, 2 * E, "harp", GBGM_VOL * 0.3));
+  });
   const loopSec = t - t0 + 2 * GBGM_EIGHTH * 3; // 한 바퀴 뒤 잠깐 쉬고 다시
   gbgm.timer = setTimeout(gbgmLoop, (loopSec - 0.3) * 1000);
 }
@@ -7966,7 +8018,7 @@ function gbgmStart() {
     gbgm.master = audioCtx.createGain();
     gbgm.master.gain.setValueAtTime(0, audioCtx.currentTime);
     gbgm.master.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 1.5); // 천천히 커진다
-    gbgm.master.connect(audioCtx.destination);
+    gbgm.master.connect(musicBus()); // 부드럽게 깎고 은은하게 울리는 길로
     gbgmLoop();
   } catch (e) { gbgm.master = null; } // 소리를 쓸 수 없어도 다른 기능은 그대로
 }
@@ -8024,16 +8076,13 @@ function carolLoop() {
   if (!carol.master) return;
   const t0 = audioCtx.currentTime + 0.1;
   let t = t0;
-  for (const [n, len] of CAROL_MELODY) {
-    const d = len * CAROL_Q;
-    carolNote(t, n, d, "triangle", CAROL_VOL);
-    carolNote(t, carolUp(n), Math.min(d, 0.25), "sine", CAROL_VOL * 0.35, 0.25); // 짧은 방울 소리
-    t += d;
-  }
-  CAROL_BASS.forEach((n, i) => { // 쿵(1박) - 짝(3박)
+  for (const [n, len] of CAROL_MELODY) { musVoice(carol, t, n, len * CAROL_Q, "bell", CAROL_VOL); t += len * CAROL_Q; } // 오르골·방울 같은 선율
+  CAROL_BASS.forEach((n, i) => { // 4박자: 1·3박 낮은음(쿵), 2·4박 하프 화음(짝)
     const b = t0 + i * 4 * CAROL_Q;
-    carolNote(b, n, 2 * CAROL_Q, "sine", CAROL_VOL * 0.8);
-    carolNote(b + 2 * CAROL_Q, n, 2 * CAROL_Q, "sine", CAROL_VOL * 0.6);
+    musVoice(carol, b, n, CAROL_Q, "bass", CAROL_VOL * 0.85);
+    musVoice(carol, b + 2 * CAROL_Q, n, CAROL_Q, "bass", CAROL_VOL * 0.7);
+    const ch = chordOf(n);
+    if (ch) for (const beat of [1, 3]) ch.forEach((cn, k) => musVoice(carol, b + beat * CAROL_Q + k * 0.02, cn, CAROL_Q, "harp", CAROL_VOL * 0.28));
   });
   carol.timer = setTimeout(carolLoop, (t - t0 + 2 * CAROL_Q - 0.3) * 1000);
 }
@@ -8044,7 +8093,7 @@ function carolStart() {
     if (audioCtx.state === "suspended") audioCtx.resume();
     carol.master = audioCtx.createGain();
     carol.master.gain.setValueAtTime(0, audioCtx.currentTime);
-    carol.master.connect(audioCtx.destination);
+    carol.master.connect(musicBus());
     carol.applied = 0;
     carolLoop();
   } catch (e) { carol.master = null; }

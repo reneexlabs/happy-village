@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>행복만빵 마을</title>
-  <link rel="stylesheet" href="style.css?v=202612012045" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <title>소보로섬 마을</title>
+  <link rel="stylesheet" href="style.css?v=202612061354" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -16,7 +16,7 @@
     <div class="cloud c4"></div>
     <div class="entry-card" id="entryCard">
       <button id="backBtn" class="back-btn hidden">← 돌아가기</button>
-      <h1 class="logo">행복만빵 마을</h1>
+      <h1 class="logo">소보로섬 마을</h1>
       <p class="entry-sub">오늘도 반가워요</p>
 
       <label class="field-label" for="nickname">닉네임 (예: 딸기빵)</label>
@@ -50,7 +50,7 @@
     <canvas id="game"></canvas>
 
     <!-- 상단 공지 말풍선 -->
-    <div id="notice" class="notice"><span id="noticeText">행복만빵 마을에 온 걸 환영해요!</span></div>
+    <div id="notice" class="notice"><span id="noticeText">소보로섬 마을에 온 걸 환영해요!</span></div>
 
     <!-- 우리 반 바구니 (반목표가 있을 때만 보여요. 누르면 재료별 숫자) -->
     <button id="basketHud" class="basket-hud hidden" title="우리 반 바구니" aria-label="우리 반 바구니">
@@ -130,11 +130,11 @@
     </div>
   </div>
 
-  <!-- ========== 만빵 제빵소 (진저브레드 굽기) ========== -->
+  <!-- ========== 마을 제빵소 (진저브레드 굽기) ========== -->
   <div id="bake" class="modal hidden">
     <div class="card bake-card">
       <button class="close-x" id="closeBake">✕</button>
-      <h2 id="bakeTitle">만빵 제빵소</h2>
+      <h2 id="bakeTitle">마을 제빵소</h2>
       <div id="bakeTiers" class="bake-tiers hidden" aria-label="머랭 케이크 층"></div>
       <p id="bakeMsg" class="bake-msg"></p>
       <canvas id="bakeCanvas" width="360" height="230"></canvas>
@@ -255,6 +255,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=202612012045"></script>
+  <script src="app.js?v=202612061354"></script>
 </body>
 </html>

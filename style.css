@@ -1,5 +1,5 @@
 /* ============================================
-   행복만빵 마을 - 스타일
+   소보로섬 마을 - 스타일
    따뜻한 베이커리 파스텔: 크림, 버터노랑, 딸기분홍, 초코갈색, 민트
    ============================================ */
 
@@ -757,7 +757,7 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .help-tip { display: none; }
 }
 
-/* ---------- 만빵 제빵소 (진저브레드 굽기) ---------- */
+/* ---------- 마을 제빵소 (진저브레드 굽기) ---------- */
 .bake-card { max-width: 480px; }
 .bake-msg { font-size: 24px; font-weight: 700; color: #5B3A1E; margin: 6px 0 10px; line-height: 1.4; word-break: keep-all; }
 #bakeCanvas { display: block; margin: 0 auto; width: 360px; height: 230px; max-width: 100%; image-rendering: pixelated; background: #FFF4E0; border: 3px solid #4A2E14; border-radius: 16px; }
