@@ -1400,6 +1400,15 @@ function uiIcon(name) {
     box(2, 6, 1, 7, O); box(12, 6, 1, 7, O); box(3, 13, 9, 1, O); box(3, 5, 9, 1, O);
     box(12, 8, 2, 3, "#FFF6E6"); box(14, 8, 1, 3, O); box(12, 7, 2, 1, O); box(12, 11, 2, 1, O); // 손잡이
     box(5, 2, 1, 2, "#C9B89B"); box(8, 1, 1, 2, "#C9B89B"); // 김
+  } else if (name === "heart") { // 음악당 박수 (하트)
+    box(2, 3, 4, 2, O); box(10, 3, 4, 2, O); box(1, 5, 14, 4, O); box(2, 9, 12, 2, O); box(4, 11, 8, 2, O); box(6, 13, 4, 2, O);
+    box(3, 4, 3, 2, "#F47C9C"); box(10, 4, 3, 2, "#F47C9C"); box(2, 6, 12, 3, "#F47C9C"); box(3, 9, 10, 2, "#F47C9C"); box(5, 11, 6, 2, "#F47C9C"); box(7, 13, 2, 1, "#F47C9C");
+    box(4, 5, 2, 2, "#FFFFFF");
+  } else if (name === "mic") { // 음악당 무대 (마이크)
+    box(5, 1, 6, 7, O); box(6, 2, 4, 5, "#9A8FA3"); box(7, 3, 1, 3, "#D9D2E0");
+    box(7, 8, 2, 5, O); box(4, 13, 8, 2, O);
+  } else if (name === "note") { // 음악당 노래 고르기 (음표)
+    box(9, 1, 5, 2, O); box(9, 1, 2, 11, O); box(4, 10, 6, 5, O); box(5, 11, 4, 3, "#7E5BA6"); box(11, 2, 2, 1, "#7E5BA6");
   } else if (name === "spark") { // 반짝이는 재료 줍기
     box(7, 2, 2, 12, "#F6C244");
     box(2, 7, 12, 2, "#F6C244");
@@ -2726,6 +2735,7 @@ async function pollState() {
   for (const p of st.players || []) {
     if (!p || p.id === me.id) continue;
     if ((p.sc || "") !== (GAL.on ? HALL().sc : "")) continue; // 마을·미술관·디저트 전시관 친구는 같은 곳에 있을 때만 보인다
+    if (GAL.on && GAL.kind === "music") continue;             // 음악당은 나만의 공연장: 친구는 보이지 않는다
     seen.add(p.id);
     let fr = friends.find((f) => f.id === p.id);
     if (!fr) {
@@ -2798,8 +2808,12 @@ async function pollState() {
   }
 
   // 5) 미술관 안인데 선생님이 작품 시트를 고쳤으면 작품 목록을 다시 받는다
-  const hallVer = GAL.kind === "dessert" ? st.desVer : st.artVer;
-  if (GAL.on && GAL.works && hallVer !== undefined && String(hallVer) !== GAL.ver) galFetchWorks();
+  if (GAL.on && GAL.kind === "music") {
+    if (MUS.songs && st.musVer !== undefined && String(st.musVer) !== MUS.ver) musFetch(); // 선생님이 노래 탭을 고쳤다
+  } else {
+    const hallVer = GAL.kind === "dessert" ? st.desVer : st.artVer;
+    if (GAL.on && GAL.works && hallVer !== undefined && String(hallVer) !== GAL.ver) galFetchWorks();
+  }
 
   firstStateDone = true;
 }
@@ -2818,7 +2832,7 @@ function sendMyPos(force) {
     bread: me.bread, color: me.colorIdx, prop: me.prop || "", bagp: me.bagProp || "", shoe: me.shoeProp || "",
     x: Math.round(me.x), y: Math.round(me.y),
     rod: me.fishing ? 1 : 0, caught: myCaught, // 친구 화면에 낚싯대·찌, 낚은 것 그림
-    sc: GAL.on ? HALL().sc : "", // 어느 공간: "" 마을, "gal" 미술관, "des" 디저트 전시관
+    sc: GAL.on ? HALL().sc : "", // 어느 공간: "" 마을, "gal" 미술관, "des" 디저트 전시관, "mus" 음악당
     boat: me.boat ? 1 : 0,       // 배를 타는 중이면 1 (친구 화면에 배와 함께 보인다)
     dir: me.dir || "down",   // 바라보는 방향 (친구 화면에서 멈춰 있을 때 같은 쪽을 보게)
   });
@@ -2972,7 +2986,7 @@ function sitDown(b) {
   // 빈 자리 중에서 나와 가장 가까운 자리에 앉는다 (친구가 앉은 자리는 비켜 준다)
   let seat = null, best = Infinity;
   for (const s of b.seats) {
-    const taken = friends.some((f) => f.remote && Math.hypot(f.x - s.x, f.y - s.y) < 7);
+    const taken = friends.some((f) => f.remote && Math.hypot(f.x - s.x, f.y - s.y) < 7) || (b.mus && musSeatTaken(s)); // 음악당: NPC 관객 자리는 비켜 앉는다
     if (taken) continue;
     const d = Math.hypot(me.x - s.x, me.y - s.y);
     if (d < best) { best = d; seat = s; }
@@ -3097,6 +3111,7 @@ function activateTarget() { // 버튼 클릭과 스페이스/엔터가 함께 �
   if (nearTarget.type === "galExit") { exitGallery(); return; }          // 미술관: 마을로 가기
   if (nearTarget.type === "art") { openArtView(nearTarget.s.work); return; } // 미술관: 작품 보기
   if (nearTarget.type === "bench") { sitDown(nearTarget.b); return; }
+  if (nearTarget.type === "musStand") { standUp(); return; }              // 음악당: 의자에서 일어나기
   if (nearTarget.type === "npc") { openNpc(nearTarget.n); return; }
   const f = nearTarget.f;
   if (f.open) openFacility(f);
@@ -3273,7 +3288,7 @@ function clickFacility(f) {
 function openFacility(f, asMission) {
   if (f.id === "plaza") { startMissionDialog(); return; }
   if (f.id === "cafe") { $("bakeTitle").textContent = f.name; openBake(); return; } // 마을 제빵소: 진저브레드 굽기 (창 제목은 시트의 이름)
-  if (f.id === "photo" || f.id === "dessert") { enterGallery(f); return; } // 마을 미술관·디저트 전시관: 걸어 다니는 전시관 안으로
+  if (f.id === "photo" || f.id === "dessert" || f.id === "music") { enterGallery(f); return; } // 마을 미술관·디저트 전시관: 걸어 다니는 전시관 안으로
   if (f.board) openBoard(f);
   else openFacilityCard(f, asMission);
 }
@@ -6453,11 +6468,11 @@ $("savePhoto").addEventListener("click", () => {
 });
 
 function closeModals() {
-  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView"].forEach((id) => $(id).classList.add("hidden"));
+  ["facilityCard", "bag", "dex", "board", "photo", "bake", "dialog", "giftCard", "basket", "leaveAsk", "artView", "songPick"].forEach((id) => $(id).classList.add("hidden"));
   dialog = null;
 }
 // 바깥(어두운 부분) 누르면 닫기
-["facilityCard", "bag", "dex", "board", "photo", "bake", "artView"].forEach((id) => {
+["facilityCard", "bag", "dex", "board", "photo", "bake", "artView", "songPick"].forEach((id) => {
   $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.add("hidden"); });
 });
 
@@ -6691,7 +6706,7 @@ function drawDockedBoat(L) {
 }
 
 function moveActor(a, speed, dt) {
-  if (a === me && (me.boat || me.boarding)) return; // 배를 타는 동안·타고 내리는 동안은 updateBoat가 움직인다
+  if (a === me && (me.boat || me.boarding || me.onStage || me.stageMove)) return; // 배·음악당 무대: 따로 움직인다
   // 1) 키/버튼 이동 (내 캐릭터만)
   if (a === me) {
     let vx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -6781,7 +6796,8 @@ function separateBoats(dt, boats) {
   }
 }
 function applySeparation(dt) {
-  const onBoat = (c) => (c === me ? !!(me.boat || me.boarding) : !!c.boat);
+  const onBoat = (c) => (c === me ? !!(me.boat || me.boarding || me.onStage || me.stageMove) : !!c.boat); // 배·무대 위는 밀지 않는다
+  if (me.onStage || me.stageMove) { me.sepX = 0; me.sepY = 0; }
   separateBoats(dt, [me, ...friends].filter((c) => (c === me ? !!me.boat : !!c.boat)));
   if (me.boarding) { me.sepX = 0; me.sepY = 0; }
   const chars = [me, ...friends].filter((c) => !onBoat(c));
@@ -7522,9 +7538,10 @@ function drawMissionArrow(now) {
 // 앉아 있으면 그 벤치를 돌려준다 (뒷모습으로 앉는 의자인지 알 수 있게)
 const BOAT_SEAT = { boat: true };
 function seatedInfo(ch) {
+  if (ch.musSeat) return ch.musSeat; // 음악당 NPC 관객
   if (ch === me ? me.boat : ch.boat) return BOAT_SEAT; // 배에 앉아 있다
   if (ch === me) return me.sitting ? me.sitting.bench : null;
-  if (!ch.remote || GAL.on) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다 (미술관에는 의자가 없다)
+  if (!ch.remote || GAL.on) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다 (전시관에서는 친구가 앉지 않는다)
   for (const b of BENCHES) {
     for (const s of b.seats) {
       if (Math.hypot(ch.x - s.x, ch.y - s.y) < 7) return b;
@@ -7783,7 +7800,7 @@ function drawWalkMarker(now) {
      드라이브 그림을 마을 그림판에 그리면 마을 사진 찍기(저장)가 막히기 때문
    ============================================================ */
 const GAL_SLOT = 4;          // 액자 한 칸 너비(타일)
-const GAL_ROWS = 21;         // 0~4 위쪽 벽, 5~6 줄 울타리, 7~9 위 복도, 10~14 가운데 벽, 15~16 줄 울타리, 17~19 아래 복도, 20 아래쪽 벽(문)
+let GAL_ROWS = 21;           // (음악당은 16줄) 0~4 위쪽 벽, 5~6 줄 울타리, 7~9 위 복도, 10~14 가운데 벽, 15~16 줄 울타리, 17~19 아래 복도, 20 아래쪽 벽(문)
 const GAL_PART = 10;         // 가운데 벽 시작 줄
 const GAL_FLOOR_UP = 7, GAL_FLOOR_DN = 17;
 const GAL_DOOR = { c: 5, w: 2 };   // 아래쪽 벽의 문 (5~6칸, 휴대폰에서 왼쪽 아래 방향 버튼에 가리지 않게)
@@ -7809,6 +7826,13 @@ const HALLS = {
     runner: "#D9789C", runnerDot: "#E895B3", banner: "#D9608A", mat: "#FFFDF8",
     frame: "#E98FAE", frameNear: "#F6B3C9", frameLight: "#F7C3D4", frameLightNear: "#FFE0EA",
   },
+  music: { // 마을 음악당: 걷는 실내는 같고, 방 모양(무대·객석)과 그리기는 따로 (musicHallFrame)
+    sc: "mus", word: "노래", pic: "노래", view: "노래 듣기", noName: "이름 없는 노래", noDesc: "",
+    empty: "곧 멋진 공연이 열려요", decor: "plant", statue: "loaf",
+    wall: { crown: "#4A2E1E", crownL: "#6A4430", gold: "#E0B24A", paint: "#3B2340", paintL: "#45294B", wains: "#6B3A5A", wainsD: "#5A2F4C", base: "#3A2416" },
+    runner: "#B8475E", runnerDot: "#C85A70", banner: "#8C2F45", mat: "#FFF8EC",
+    frame: "#B8864E", frameNear: "#E9B65E", frameLight: "#D3A266", frameLightNear: "#F6D57A",
+  },
 };
 function HALL() { return HALLS[GAL.kind] || HALLS.art; }
 const galCanvas = document.getElementById("galCanvas");
@@ -7818,6 +7842,7 @@ let galSavedFriends = [];    // 마을의 가짜 친구 (온라인이 아닐 때
 
 // 작품 수에 맞춘 방 크기: 한 벽에 K개, 가로 4K+6칸 (작품이 없어도 빈 액자가 보이게 최소 3개)
 function galLayout() {
+  if (GAL.kind === "music") { GAL.K = 0; GAL.cols = MUS_W; GAL.slots = []; return; } // 음악당: 무대 + 객석 (액자 없음)
   const n = GAL.works ? GAL.works.length : 0;
   const K = Math.max(6, Math.ceil(n / 2)); // 기본 12개 (한 벽에 6개), 더 많으면 오른쪽으로 길어진다
   GAL.K = K;
@@ -7840,6 +7865,7 @@ function galLayout() {
 }
 
 function galBlocked(c, r) {
+  if (GAL.kind === "music") return musBlocked(c, r);
   const W = GAL.cols, last = GAL_SLOT * GAL.K + 2; // 가운데 벽·줄 울타리 오른쪽 끝 칸 (마지막 액자 칸까지)
   if (c <= 0 || c >= W - 1 || r <= 4 || r >= GAL_ROWS - 1) return true;
   if ((r === 5 || r === 6 || r === 15 || r === 16) && c >= 3 && c <= last) return true; // 줄 울타리
@@ -7867,6 +7893,7 @@ function artUrls(link) {
 
 // 작품 목록 받기 (들어갈 때 한 번, 또는 선생님이 시트를 고쳤을 때)
 async function galFetchWorks() {
+  if (GAL.kind === "music") return musFetch(); // 음악당: 노래 목록
   if (GAL.loading) return;
   if (!ONLINE()) { GAL.works = []; GAL.failed = false; galLayout(); return; }
   GAL.loading = true;
@@ -7945,15 +7972,16 @@ function enterGallery(f) {
   me.fishing = null; rippleGame = null; catchAnim = null;
   me.path = []; pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
   GAL.back = { x: f.doorX, y: f.doorY + 10 };
-  GAL.kind = f.id === "dessert" ? "dessert" : "art";
-  GAL.hallName = f.name || (GAL.kind === "dessert" ? "디저트 전시관" : "마을 미술관");
+  GAL.kind = f.id === "dessert" ? "dessert" : f.id === "music" ? "music" : "art";
+  GAL_ROWS = GAL.kind === "music" ? MUS_ROWS : 21; // 음악당은 무대와 객석이 한 화면에 보이게 짧다
+  GAL.hallName = f.name || (GAL.kind === "dessert" ? "디저트 전시관" : GAL.kind === "music" ? "마을 음악당" : "마을 미술관");
   Object.assign(GW, HALL().wall);
   GAL_MAT = HALL().mat;
   const kept = GAL.cache[GAL.kind];
   GAL.works = kept ? kept.works : null; GAL.ver = kept ? kept.ver : ""; GAL.failed = false; GAL.loading = false;
   GAL.on = true;
   galLayout();
-  me.x = galDoorX(); me.y = (GAL_FLOOR_DN + 0.5) * TILE; me.dir = "up"; // 문 바로 위, 1번 작품 옆
+  me.x = galDoorX(); me.y = (GAL.kind === "music" ? GAL_ROWS - 2.5 : GAL_FLOOR_DN + 0.5) * TILE; me.dir = "up"; // 문 바로 위, 1번 작품 옆
   // 마을 친구는 안 보이게 (미술관 안 친구만 다음 소식부터 보인다)
   galSavedFriends = friends.filter((fr) => !fr.remote);
   friends.length = 0;
@@ -7968,7 +7996,8 @@ function enterGallery(f) {
   resize();
   galFetchWorks();
   sendMyPos(true);
-  showToast((f.name || "마을 미술관") + "에 들어왔어요.");
+  if (GAL.kind === "music") showToast((f.name || "마을 음악당") + "에 들어왔어요. 오른쪽 위 버튼으로 공연을 시작해요.");
+  else showToast((f.name || "마을 미술관") + "에 들어왔어요.");
 }
 
 function exitGallery() {
@@ -7976,6 +8005,12 @@ function exitGallery() {
   closeModals();
   GAL.on = false;
   gbgmStop(false); // 미술관 음악은 천천히 꺼진다
+  musStopAudio();  // 음악당 노래
+  MUS.show = null;
+  if (me.sitting) standUp();
+  me.onStage = false; me.stageMove = null; me.hopZ = 0;
+  MUS.hearts.length = 0; MUS.notes.length = 0;
+  ["stageBtn", "listenBtn", "clapBtn", "songPick"].forEach((id) => $(id).classList.add("hidden"));
   me.path = []; pendingGal = null;
   me.x = GAL.back ? GAL.back.x : me.x; me.y = GAL.back ? GAL.back.y : me.y; me.dir = "down";
   friends.length = 0;
@@ -7998,6 +8033,12 @@ setBtnIcon($("galExitBtn"), "door", "마을로 가기");
 setBtnIcon($("boatOffBtn"), "door", "내리기");
 $("boatOffBtn").addEventListener("click", endBoat);
 $("galExitBtn").addEventListener("click", exitGallery);
+setBtnIcon($("clapBtn"), "heart", "박수");
+setBtnIcon($("listenBtn"), "note", "친구 노래 듣기");
+$("clapBtn").addEventListener("click", musClap);
+$("stageBtn").addEventListener("click", musStageBtnClick);
+$("listenBtn").addEventListener("click", musOpenPicker);
+$("songPickClose").addEventListener("click", () => $("songPick").classList.add("hidden"));
 
 /* ---------- 친구 걷기 (마을·미술관): 받은 자리까지 곧장 가면 벽·액자·바다·건물을 지나가게 될 때는 길을 찾아 돌아간다 ---------- */
 function galLineClear(x0, y0, x1, y1) {
@@ -8054,6 +8095,8 @@ function updateGalleryButton() {
   const dDoor = Math.hypot(me.x - galDoorX(), me.y - (GAL_ROWS - 1) * TILE);
   if (dDoor <= TILE * ((nearTarget && nearTarget.type === "galExit") ? 2.1 : 1.8)) {
     next = { type: "galExit", x: me.x + 115, topY: me.y + 26 };
+  } else if (GAL.kind === "music") {
+    next = musNearButton(); // 의자 앞: [앉기], 앉아 있으면 [일어나기]
   } else {
     const s = galNearSlot();
     if (s && s.work) next = { type: "art", s, x: me.x + 115, topY: me.y + 26 }; // 캐릭터 오른쪽 옆 (액자·명패·방향 버튼을 가리지 않게)
@@ -8062,10 +8105,12 @@ function updateGalleryButton() {
     if (nearTarget) { nearTarget = null; btn.classList.add("hidden"); }
     return;
   }
-  const changed = !nearTarget || nearTarget.type !== next.type || nearTarget.s !== next.s || btn.classList.contains("hidden");
+  const changed = !nearTarget || nearTarget.type !== next.type || nearTarget.s !== next.s || nearTarget.b !== next.b || btn.classList.contains("hidden");
   nearTarget = next;
   if (changed) {
     if (next.type === "galExit") setBtnIcon(btn, "door", "마을로 가기");
+    else if (next.type === "bench") setBtnIcon(btn, "cup", "앉기");
+    else if (next.type === "musStand") setBtnIcon(btn, "move", "일어나기");
     else setBtnIcon(btn, "frame", HALL().view);
     btn.classList.toggle("gal-exit", next.type === "galExit"); // 마을로 가기는 민트색 (작품 보기와 헷갈리지 않게)
     btn.classList.remove("closed");
@@ -8107,6 +8152,7 @@ function openArtView(w) {
 
 /* ---------- 미술관 안에서 누르기 ---------- */
 function galPointer(wx, wy) {
+  if (GAL.kind === "music") { musPointer(wx, wy); return; }
   // 친구를 눌렀나? → 짧은 인사
   for (const fr of friends) {
     if (Math.abs(wx - dispX(fr)) < 30 && wy > fr.y - 76 && wy < fr.y + 12) { friendBubble(fr); return; }
@@ -8691,7 +8737,7 @@ $("carolBtn").addEventListener("click", () => {
 });
 
 function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다
-  const want = GAL.on && soundEnabled() && !document.hidden;
+  const want = GAL.on && GAL.kind !== "music" && soundEnabled() && !document.hidden; // 음악당은 친구들 노래만
   if (want && !gbgm.master) gbgmStart();
   else if (!want && gbgm.master) gbgmStop(true);
 }
@@ -8807,8 +8853,567 @@ function galWrap(text, maxW, maxLines) {
   return out;
 }
 
+/* ============================================================
+   마을 음악당 (콘서트홀) — 나만의 공연장
+   - 객석에는 NPC 관객들이 늘 앉아 있다. 공연 중에는 들썩이고, 가끔 하트를 보낸다. 끝나면 다 같이 박수
+   - [무대에 올라가기]: 내 노래가 있으면 내 캐릭터가 무대에 올라가 내 노래를 처음부터 부른다 (횟수 제한 없음)
+   - [친구 노래 듣기]: 노래 카드를 골라 객석에서 듣는다. 그 친구 캐릭터가 무대에서 노래한다 (닉네임을 모르면 크림빵 마스코트)
+     맨 위 [차례대로 듣기]는 1번부터 이어서 듣는다
+   - 음악당 안에서는 친구 캐릭터가 보이지 않는다 (각자 자기 공연을 본다). 박수·횟수는 저장하지 않는다
+   ============================================================ */
+const MUS_W = 22;                                    // 방 가로 칸
+const MUS_ROWS = 16;                                 // 0~5 무대, 6 무대 앞, 7·9·11 의자, 8·10·12 통로, 13~14 뒤, 15 아래 벽(문)
+const MUS_VOL = 0.55;
+const MUS_CURTAIN_SEC = 2.5;                         // 커튼이 열리고 닫히는 시간
+const MUS_STAGE = { x: 11 * TILE, y: 4.75 * TILE };  // 무대 가운데 (노래하는 자리)
+const MUS_STAGE_FRONT = 5.3 * TILE;                  // 무대 앞 끝
+const MUS_FLOOR = 6;                                 // 객석 바닥이 시작하는 줄
+const MUS_SEAT_ROWS = [7, 9, 11];
+const MUS_SEAT_BLOCKS = [[3, 9], [12, 18]];          // 가운데 통로(10~11칸)를 사이에 둔 객석 두 덩이
+const MUS_BENCHES = [];
+for (const r of MUS_SEAT_ROWS) for (const [c0, c1] of MUS_SEAT_BLOCKS) {
+  const seats = [];
+  for (let c = c0; c <= c1; c++) seats.push({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
+  MUS_BENCHES.push({ mus: true, c: c0, r, w: c1 - c0 + 1, seats, sitUp: true, exitUp: false }); // 무대를 보고 앉는다 (뒷모습)
+}
+const MUS_MY_SEAT = [0, 6];                          // [친구 노래 듣기]를 고르면 내가 앉는 자리 (첫 줄 가운데 통로 옆)
+// NPC 관객: [의자 줄, 자리, 빵, 색, 소품]
+const MUS_AUD = [
+  [0, 4, "loaf", 4, "chefhat"], [0, 1, "bun", 3, ""], [1, 2, "croissant", 1, "ribbon"], [1, 5, "donut", 5, ""],
+  [2, 2, "baguette", 0, ""], [2, 5, "bagel", 2, ""], [3, 1, "bun", 1, "headphone"], [3, 4, "loaf", 3, ""],
+  [4, 3, "croissant", 4, ""], [5, 2, "donut", 0, "ribbon"], [5, 5, "bun", 5, ""],
+].map(([bi, si, bread, colorIdx, prop], i) => {
+  const b = MUS_BENCHES[bi], s = b.seats[si];
+  return { name: "", bread, colorIdx, prop: keepProp(prop), x: s.x, y: s.y, dir: "up", moving: false, musSeat: b, blinkSeed: 300 + i * 517, ph: i * 1.7 };
+});
+if (MUS_AUD[0]) MUS_AUD[0].clothes = "#8C8CA0"; // 맨 앞 셰프모자 관객은 촌장님 (회색 옷)
+function musSeatTaken(s) { return MUS_AUD.some((a) => Math.abs(a.x - s.x) < 7 && Math.abs(a.y - s.y) < 7); }
+
+const MUS = {
+  songs: null, ver: "", loading: false, failed: false, show: null, n: 0,
+  bufs: {}, loadingId: "", badIds: {}, src: null, gain: null, playKey: "", t0: 0, off0: 0,
+  hearts: [], notes: [], noteAt: 0, audAt: 0, actor: null,
+};
+
+function musBlocked(c, r) {
+  if (c <= 0 || c >= MUS_W - 1 || r < MUS_FLOOR || r >= GAL_ROWS - 1) return true;        // 벽·무대
+  if (r === MUS_FLOOR && (c === 1 || c === MUS_W - 2)) return true;                         // 무대 앞 양쪽 스피커
+  if (MUS_SEAT_ROWS.includes(r)) for (const [c0, c1] of MUS_SEAT_BLOCKS) if (c >= c0 && c <= c1) return true; // 의자
+  return false;
+}
+
+async function musFetch() {
+  if (MUS.loading) return;
+  if (!ONLINE()) { MUS.songs = MUS.songs || []; MUS.failed = false; return; }
+  MUS.loading = true;
+  const res = await apiGet({ action: "art", class: CLASS, kind: "music" });
+  MUS.loading = false;
+  if (!res || !res.ok || !Array.isArray(res.songs)) { if (!MUS.songs) MUS.failed = true; return; }
+  MUS.failed = false;
+  MUS.ver = String(res.ver || "");
+  MUS.songs = res.songs.filter((s) => s && s.id).slice(0, 40).map((s) => ({
+    id: String(s.id), title: String(s.title || "").trim(), nick: String(s.nick || "").trim(),
+    ch: s.ch && typeof s.ch === "object" ? s.ch : null,
+  }));
+}
+function musMySongs() { return (MUS.songs || []).filter((s) => s.nick && s.nick === me.name); }
+
+/* ---------- 노래 받기 (지금 곡·다음 곡만 둔다) ---------- */
+function musB64ToBuf(b64) {
+  const bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+  for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+async function musLoad(id) {
+  if (!id || MUS.bufs[id] || MUS.loadingId) return;
+  if (MUS.badIds[id] && Date.now() - MUS.badIds[id] < 30000) return;
+  MUS.loadingId = id;
+  try {
+    const res = await apiGet({ action: "song", class: CLASS, id });
+    if (!res || !res.ok || !res.b64) throw new Error("song");
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ab = musB64ToBuf(res.b64);
+    MUS.bufs[id] = await new Promise((ok, no) => audioCtx.decodeAudioData(ab, ok, no));
+    delete MUS.badIds[id];
+  } catch (e) {
+    MUS.badIds[id] = Date.now();
+  } finally { MUS.loadingId = ""; }
+}
+
+/* ---------- 소리 ---------- */
+function musStopAudio() {
+  const s = MUS.src, g = MUS.gain;
+  MUS.src = null; MUS.gain = null; MUS.playKey = "";
+  if (!s) return;
+  try { const t = audioCtx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.25); } catch (e) { /* 무시 */ }
+  setTimeout(() => {
+    try { s.onended = null; s.stop(); } catch (e) { /* 무시 */ }
+    try { s.disconnect(); g.disconnect(); } catch (e) { /* 무시 */ }
+  }, 300);
+}
+// 공연 중이면 노래를 공연 시간(off)에 맞춰 튼다. 소리를 껐다 켜도 그 자리부터
+function musUpdateAudio() {
+  const S = MUS.show;
+  const want = GAL.on && GAL.kind === "music" && soundEnabled() && !document.hidden && S && S.phase === "play";
+  if (!want) { if (MUS.src) musStopAudio(); return; }
+  const buf = MUS.bufs[S.song.id];
+  if (!buf) return;
+  if (!audioCtx || audioCtx.state !== "running") { try { audioCtx && audioCtx.resume(); } catch (e) { /* 무시 */ } return; }
+  const key = S.song.id + "#" + S.n;
+  if (MUS.src && MUS.playKey === key) {
+    const at = audioCtx.currentTime - MUS.t0 + MUS.off0;
+    if (Math.abs(at - S.off) < 1.5) return; // 잘 맞게 나오는 중
+  }
+  if (MUS.src) musStopAudio();
+  if (S.off >= buf.duration - 0.3) return;
+  try {
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+    const t0 = audioCtx.currentTime + 0.05;
+    src.buffer = buf;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(MUS_VOL, t0 + (S.off < 0.5 ? 0.15 : 0.6));
+    src.connect(g); g.connect(audioCtx.destination);
+    src.start(t0, S.off);
+    MUS.src = src; MUS.gain = g; MUS.playKey = key; MUS.t0 = t0; MUS.off0 = S.off;
+  } catch (e) { MUS.src = null; }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) musStopAudio(); });
+
+/* ---------- 공연 시작·진행·끝 ----------
+   phase: load(노래 받는 중, 커튼 닫힘) → open(커튼 열림) → play(노래) → end(박수) → close(커튼 닫힘) */
+function musStartShow(song, mine, queueIdx) {
+  if (!song) return;
+  closeModals();
+  musStopAudio();
+  MUS.n++;
+  MUS.show = { song, mine: !!mine, phase: "load", t: 0, off: 0, n: MUS.n, queue: queueIdx === undefined ? -1 : queueIdx };
+  for (const k of Object.keys(MUS.bufs)) if (k !== song.id) delete MUS.bufs[k]; // 휴대폰 메모리: 지금 곡만
+  if (mine) musMoveMe(MUS_STAGE.x, MUS_STAGE.y, () => { me.onStage = true; me.dir = "down"; });
+  else if (!me.sitting) { // 첫 줄 가운데에 앉는다
+    const b = MUS_BENCHES[MUS_MY_SEAT[0]], s = b.seats[MUS_MY_SEAT[1]];
+    musMoveMe(s.x, s.y + 40, () => { sitDown(b); });
+  }
+  if (!soundEnabled()) showToast("오른쪽 위 스피커를 켜면 노래가 들려요.");
+}
+function musStopShow(msg) {
+  const S = MUS.show;
+  if (!S) return;
+  musStopAudio();
+  if (S.phase === "play" || S.phase === "open" || S.phase === "end") { S.phase = "close"; S.t = 0; S.queue = -1; }
+  else { MUS.show = null; if (me.onStage) musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }); }
+  if (msg) showToast(msg);
+}
+function musUpdateShow(dt) {
+  const S = MUS.show;
+  if (!S) return;
+  S.t += dt;
+  if (S.phase === "load") {
+    if (MUS.bufs[S.song.id]) { S.phase = "open"; S.t = 0; }
+    else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }); }
+    else musLoad(S.song.id);
+  } else if (S.phase === "open") {
+    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) { S.phase = "play"; S.t = 0; S.off = 0; }
+  } else if (S.phase === "play") {
+    S.off += dt;
+    const buf = MUS.bufs[S.song.id];
+    if (buf && S.queue >= 0 && buf.duration - S.off < 60) { // 차례대로 듣기: 다음 곡을 미리 받는다
+      const L = MUS.songs || [], nx = L[(S.queue + 1) % L.length];
+      if (nx && nx.id !== S.song.id) musLoad(nx.id);
+    }
+    if (!buf || S.off >= buf.duration) {
+      S.phase = "end"; S.t = 0;
+      musStopAudio();
+      musSpawnHearts(10, null);                 // 다 같이 박수
+      for (const a of MUS_AUD) musSpawnHearts(1, a);
+    }
+  } else if (S.phase === "end") {
+    if (S.t >= 3.5) { S.phase = "close"; S.t = 0; }
+  } else if (S.phase === "close") {
+    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) {
+      const L = MUS.songs || [], next = S.queue >= 0 && L.length ? L[(S.queue + 1) % L.length] : null;
+      MUS.show = null;
+      if (me.onStage) musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; });
+      if (next && S.queue + 1 < L.length) musStartShow(next, false, S.queue + 1); // 마지막 곡까지 듣고 멈춘다
+    }
+  }
+}
+function musCurtain() { // 0 닫힘 ~ 1 열림
+  const S = MUS.show;
+  if (!S || S.phase === "load") return 0;
+  if (S.phase === "play" || S.phase === "end") return 1;
+  const k = Math.min(1, S.t / (REDUCED ? 0.3 : MUS_CURTAIN_SEC));
+  return S.phase === "open" ? (REDUCED ? 1 : k) : (REDUCED ? 0 : 1 - k);
+}
+
+/* ---------- 내 캐릭터: 무대·자리로 폴짝 이동 ---------- */
+function musMoveMe(tx, ty, after) {
+  if (me.sitting) standUp();
+  me.path = []; pendingGal = null;
+  keys.left = keys.right = keys.up = keys.down = false;
+  me.onStage = false;
+  me.stageMove = { fx: me.x, fy: me.y, tx, ty, t: 0, after, dur: Math.max(0.5, Math.min(2, Math.hypot(tx - me.x, ty - me.y) / PLAYER_SPEED)) };
+}
+function musUpdateStageMove(dt) {
+  const g = me.stageMove;
+  if (!g) return;
+  g.t = Math.min(g.dur, g.t + dt);
+  const k = g.t / g.dur;
+  me.x = g.fx + (g.tx - g.fx) * k; me.y = g.fy + (g.ty - g.fy) * k;
+  me.moving = k < 1;
+  me.hopZ = REDUCED ? 0 : Math.sin(Math.PI * k) * 12; // 폴짝 (객석 위를 건너뛴다)
+  faceDir(me, g.tx - g.fx, g.ty - g.fy);
+  if (k >= 1) {
+    me.stageMove = null; me.hopZ = 0; me.moving = false;
+    if (g.after) g.after();
+  }
+}
+
+/* ---------- 하트 ---------- */
+const MUS_HEART_COLORS = ["#F7A8C8", "#F47C9C", "#FFB3A7", "#E9A6E8"];
+function musSpawnHearts(n, from) { // from: 관객(그 머리 위에서) / null: 무대 앞
+  for (let i = 0; i < n && MUS.hearts.length < 50; i++) {
+    MUS.hearts.push({
+      x: from ? from.x + (Math.random() * 10 - 5) : (6.5 + Math.random() * 9) * TILE,
+      y: from ? from.y - 46 : MUS_STAGE_FRONT + 10,
+      t: 0, life: 2.2 + Math.random() * 0.8, ph: Math.random() * 6.28,
+      col: MUS_HEART_COLORS[Math.floor(Math.random() * MUS_HEART_COLORS.length)],
+    });
+  }
+}
+function musClap() { musSpawnHearts(2, me.sitting ? me : null); }
+const MUS_HEART_PIX = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+function musDrawHeart(x, y, s, col) {
+  const w = 7 * s, h = 6 * s, x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
+  ctx.fillStyle = OUTLINE;
+  MUS_HEART_PIX.forEach((row, r) => { for (let c = 0; c < 7; c++) if (row[c] === "X") ctx.fillRect(x0 + c * s - 1, y0 + r * s - 1, s + 2, s + 2); });
+  ctx.fillStyle = col;
+  MUS_HEART_PIX.forEach((row, r) => { for (let c = 0; c < 7; c++) if (row[c] === "X") ctx.fillRect(x0 + c * s, y0 + r * s, s, s); });
+  ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fillRect(x0 + s, y0 + s, s, s);
+}
+
+/* ---------- 노래 고르기 창 ---------- */
+function musOpenPicker() {
+  const L = MUS.songs || [];
+  if (!L.length) { showToast("아직 노래가 없어요. 곧 올라올 거예요."); return; }
+  closeModals();
+  const list = $("songPickList");
+  list.innerHTML = "";
+  const all = document.createElement("button");
+  all.className = "song-card song-card-all";
+  all.innerHTML = '<span class="song-all-ico">▶</span><span class="song-text"><b>차례대로 듣기</b><small>1번 노래부터 이어서 들어요</small></span>';
+  all.addEventListener("click", () => musStartShow(L[0], false, 0));
+  list.appendChild(all);
+  L.forEach((s) => {
+    const b = document.createElement("button");
+    b.className = "song-card";
+    const cv = document.createElement("canvas");
+    cv.width = 56; cv.height = 56; cv.className = "song-face";
+    const c = s.ch;
+    try { drawMini(cv, c ? c.bread : "bun", COLORS[c ? Math.max(0, Math.min(5, Number(c.color) || 0)) : 4].hex, c ? keepProp(c.prop) : null); } catch (e) { /* 그림이 없어도 카드는 보인다 */ }
+    const tx = document.createElement("span");
+    tx.className = "song-text";
+    const t1 = document.createElement("b"); t1.textContent = s.title || "제목 없는 노래";
+    const t2 = document.createElement("small"); t2.textContent = (s.nick || "") + (s.nick && s.nick === me.name ? " · 내 노래" : "");
+    tx.appendChild(t1); tx.appendChild(t2);
+    b.appendChild(cv); b.appendChild(tx);
+    b.addEventListener("click", () => musStartShow(s, false));
+    list.appendChild(b);
+  });
+  list.scrollTop = 0;
+  $("songPick").classList.remove("hidden");
+}
+
+/* ---------- 버튼 ---------- */
+function musUpdateButtons() {
+  const S = MUS.show, sb = $("stageBtn"), lb = $("listenBtn");
+  const ready = MUS.songs && MUS.songs.length;
+  let label = "", icon = "mic";
+  if (S && S.phase !== "close") label = S.mine ? "공연 그만하기" : "그만 듣기";
+  else if (!S && ready && musMySongs().length && !me.stageMove) label = "무대에 올라가기";
+  if (label) {
+    if (sb.dataset.label !== label) { sb.dataset.label = label; setBtnIcon(sb, icon, label); }
+    sb.classList.remove("hidden");
+  } else sb.classList.add("hidden");
+  lb.classList.toggle("hidden", !(ready && !S && !me.stageMove));
+  $("clapBtn").classList.toggle("hidden", !(S && (S.phase === "play" || S.phase === "end")));
+}
+function musStageBtnClick() {
+  if (MUS.show) { musStopShow(MUS.show.mine ? "공연을 마쳤어요." : ""); return; }
+  const mine = musMySongs();
+  if (mine.length) musStartShow(mine[0], true);
+}
+
+/* ---------- 문·의자 앞 버튼, 누르기 ---------- */
+function musSeatAt(c, r) {
+  for (const b of MUS_BENCHES) if (r === b.r && c >= b.c && c < b.c + b.w) return b;
+  return null;
+}
+function musNearButton() {
+  if (me.onStage || me.stageMove) return null;
+  if (me.sitting) return { type: "musStand", x: me.x + 115, topY: me.y + 26 };
+  const c = Math.floor(me.x / TILE), r = Math.floor(me.y / TILE);
+  const b = musSeatAt(c, r - 1) || musSeatAt(c, r + 1);
+  if (b && b.seats.some((s) => !musSeatTaken(s))) return { type: "bench", b, x: me.x + 115, topY: me.y + 26 };
+  return null;
+}
+function musPointer(wx, wy) {
+  if (me.onStage || me.stageMove) return; // 무대 위에서는 오른쪽 위 버튼으로 내려온다
+  const c = Math.floor(wx / TILE), r = Math.floor(wy / TILE);
+  const b = musSeatAt(c, r);
+  if (b) { // 의자를 눌렀다: 의자 뒤 통로까지 걸어가서 앉는다
+    if (me.sitting && me.sitting.bench === b) return;
+    const sx = (c + 0.5) * TILE, sy = (r + 1.5) * TILE;
+    if (Math.hypot(me.x - sx, me.y - sy) < TILE * 0.8 && !me.sitting) { sitDown(b); return; }
+    if (me.sitting) standUp();
+    walkTo(c, r + 1, null);
+    pendingGal = () => sitDown(b);
+    return;
+  }
+  const dx0 = GAL_DOOR.c * TILE, dx1 = (GAL_DOOR.c + GAL_DOOR.w) * TILE;
+  if (wx >= dx0 - 10 && wx <= dx1 + 10 && wy >= (GAL_ROWS - 1.6) * TILE) {
+    if (Math.hypot(me.x - galDoorX(), me.y - (GAL_ROWS - 1) * TILE) <= TILE * 2.1) { exitGallery(); return; }
+    walkTo(GAL_DOOR.c, GAL_ROWS - 2, null);
+    pendingGal = exitGallery;
+    return;
+  }
+  if (me.sitting) standUp();
+  walkTo(c, Math.max(MUS_FLOOR, r), null);
+}
+
+/* ---------- 그리기 ---------- */
+function musText(t, x, y, size, col, maxW) {
+  ctx.font = "bold " + size + "px 'Malgun Gothic', sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const s = maxW ? galFitText(t, maxW) : t;
+  ctx.fillStyle = "rgba(40,20,10,0.55)"; ctx.fillText(s, x + 1, y + 2);
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function musDrawRoom() {
+  const W = MUS_W * TILE, H = GAL_ROWS * TILE, cx = cam.x, cy = cam.y, F = MUS_FLOOR * TILE;
+  ctx.fillStyle = "#2A1B2E"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#6B3A5A"; ctx.fillRect(TILE - cx, F - cy, W - 2 * TILE, H - TILE - F);   // 객석 카펫
+  ctx.fillStyle = "#7A4769";
+  for (let r = MUS_FLOOR; r < GAL_ROWS - 1; r++) for (let c = 1; c < MUS_W - 1; c++) if ((r + c) % 2 === 0) ctx.fillRect((c + 0.5) * TILE - 3 - cx, (r + 0.5) * TILE - 3 - cy, 6, 6);
+  ctx.fillStyle = "#B8475E"; ctx.fillRect(10 * TILE + 6 - cx, F - cy, 2 * TILE - 12, H - TILE - F); // 가운데 통로
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(10 * TILE + 6 - cx, F - cy, 3, H - TILE - F); ctx.fillRect(12 * TILE - 9 - cx, F - cy, 3, H - TILE - F);
+  ctx.fillStyle = "#3B2340"; ctx.fillRect(TILE - cx, 0 - cy, W - 2 * TILE, 1.6 * TILE);         // 무대 뒤 벽
+  ctx.fillStyle = "#C98E55"; ctx.fillRect(TILE - cx, 1.6 * TILE - cy, W - 2 * TILE, MUS_STAGE_FRONT - 1.6 * TILE); // 무대 바닥
+  ctx.fillStyle = "#B57A45";
+  for (let y = 1.6 * TILE + 18; y < MUS_STAGE_FRONT; y += 18) ctx.fillRect(TILE - cx, y - cy, W - 2 * TILE, 2);
+  ctx.fillStyle = "#5E3A22"; ctx.fillRect(TILE - cx, MUS_STAGE_FRONT - cy, W - 2 * TILE, F - MUS_STAGE_FRONT); // 무대 앞면
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(TILE - cx, MUS_STAGE_FRONT - cy, W - 2 * TILE, 4);
+  ctx.fillStyle = OUTLINE; ctx.fillRect(TILE - cx, F - 2 - cy, W - 2 * TILE, 2);
+  ctx.fillStyle = "#4A2E1E";                                                                     // 양옆·아래 벽
+  ctx.fillRect(0 - cx, 0 - cy, TILE, H); ctx.fillRect(W - TILE - cx, 0 - cy, TILE, H); ctx.fillRect(0 - cx, H - TILE - cy, W, TILE);
+  ctx.fillStyle = "#E0B24A";
+  ctx.fillRect(TILE - 4 - cx, 0 - cy, 4, H - TILE); ctx.fillRect(W - TILE - cx, 0 - cy, 4, H - TILE); ctx.fillRect(TILE - cx, H - TILE - cy, W - 2 * TILE, 4);
+  const dx = GAL_DOOR.c * TILE - cx, dy = H - TILE - cy, dw = GAL_DOOR.w * TILE;                // 문
+  ctx.fillStyle = "#BFE3F2"; ctx.fillRect(dx + 4, dy, dw - 8, TILE);
+  ctx.fillStyle = "#87B864"; ctx.fillRect(dx + 4, dy + TILE * 0.55, dw - 8, TILE * 0.45);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3; ctx.strokeRect(dx + 4, dy, dw - 8, TILE);
+  ctx.fillStyle = "#9FDCC2"; ctx.fillRect(dx + 8, dy - 22, dw - 16, 18);
+  ctx.fillStyle = "#5B3A1E";
+  const ax = dx + dw / 2, ay = dy - 13;
+  ctx.beginPath(); ctx.moveTo(ax - 8, ay - 4); ctx.lineTo(ax + 8, ay - 4); ctx.lineTo(ax, ay + 5); ctx.closePath(); ctx.fill();
+}
+function musDrawSideCurtains() {
+  const cx = cam.x, cy = cam.y, W = MUS_W * TILE;
+  for (const [x0, x1] of [[TILE, 3 * TILE], [19 * TILE, W - TILE]]) {
+    ctx.fillStyle = "#8C2F45"; ctx.fillRect(x0 - cx, 0 - cy, x1 - x0, MUS_STAGE_FRONT);
+    ctx.fillStyle = "#74253A";
+    for (let x = x0 + 8; x < x1; x += 16) ctx.fillRect(x - cx, 0 - cy, 5, MUS_STAGE_FRONT);
+    ctx.fillStyle = "#E0B24A"; ctx.fillRect(x0 - cx, 3.2 * TILE - cy, x1 - x0, 6);
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x0 - cx, 0 - cy, x1 - x0, MUS_STAGE_FRONT);
+  }
+  ctx.fillStyle = "#8C2F45"; ctx.fillRect(TILE - cx, 0 - cy, W - 2 * TILE, 18);
+  ctx.fillStyle = "#74253A";
+  for (let x = TILE + 20; x < W - TILE; x += 40) { ctx.beginPath(); ctx.arc(x - cx, 18 - cy, 20, 0, Math.PI); ctx.fill(); }
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(TILE - cx, 14 - cy, W - 2 * TILE, 3);
+}
+function musDrawSpeaker(c) {
+  const x = (c + 0.5) * TILE - cam.x, y = (MUS_FLOOR + 1) * TILE - 2 - cam.y;
+  ctx.fillStyle = "rgba(20,10,20,0.3)"; ctx.beginPath(); ctx.ellipse(x, y, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#2E2430"; ctx.fillRect(x - 17, y - 62, 34, 60);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 17, y - 62, 34, 60);
+  for (const [yy, rr] of [[-46, 8], [-20, 11]]) {
+    ctx.fillStyle = "#5C5060"; ctx.beginPath(); ctx.arc(x, y + yy, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1E171F"; ctx.beginPath(); ctx.arc(x, y + yy, rr * 0.45, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function musDrawSeat(s, part) { // "seat": 앉는 면 / "back": 등받이 (앉은 사람 허리 아래를 가린다)
+  const x = s.x - cam.x, y = s.y - cam.y;
+  if (x < -40 || x > canvas.width + 40 || y < -60 || y > canvas.height + 60) return;
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+  if (part === "seat") { ctx.fillStyle = "#7E2E44"; ctx.fillRect(x - 15, y - 4, 30, 12); ctx.strokeRect(x - 15, y - 4, 30, 12); return; }
+  ctx.fillStyle = "#A33A55"; ctx.fillRect(x - 17, y + 6, 34, 22);
+  ctx.fillStyle = "#B8475E"; ctx.fillRect(x - 14, y + 9, 28, 4);
+  ctx.strokeRect(x - 17, y + 6, 34, 22);
+  ctx.fillStyle = "#4A2E1E"; ctx.fillRect(x - 17, y + 28, 4, 6); ctx.fillRect(x + 13, y + 28, 4, 6);
+}
+function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨 위 공연 안내판
+  const S = MUS.show, cx = cam.x, cy = cam.y, L = 3 * TILE, R = 19 * TILE, top = 18, bot = MUS_STAGE_FRONT;
+  const hw = (R - L) / 2 * (1 - k);
+  if (hw > 1) {
+    for (const [x0, x1] of [[L, L + hw], [R - hw, R]]) {
+      ctx.fillStyle = "#A33A55"; ctx.fillRect(x0 - cx, top - cy, x1 - x0, bot - top);
+      ctx.fillStyle = "#8C2F45";
+      for (let x = x0 + 10; x < x1 - 2; x += 18) ctx.fillRect(x - cx, top - cy, 6, bot - top);
+      ctx.fillStyle = "#E0B24A"; ctx.fillRect(x0 - cx, bot - 8 - cy, x1 - x0, 6);
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x0 - cx, top - cy, x1 - x0, bot - top);
+    }
+  }
+  if (k < 0.35) {
+    let a, b;
+    if (MUS.failed) { a = "노래 목록을 불러오지 못했어요"; b = "잠시 뒤에 다시 와 봐요."; }
+    else if (!MUS.songs) { a = "공연을 준비하고 있어요"; b = "잠깐만 기다려요."; }
+    else if (!MUS.songs.length) { a = "곧 멋진 공연이 열려요"; b = "노래가 올라오면 공연해요."; }
+    else if (S && S.phase === "load") { a = "노래를 불러오고 있어요"; b = "잠깐만 기다려요."; }
+    else if (S && S.phase === "close") { a = "들어 줘서 고마워요!"; b = "다른 노래도 들어 봐요."; }
+    else if (musMySongs().length) { a = "무대에 올라가 볼까요?"; b = "친구 노래도 들을 수 있어요."; }
+    else { a = "어떤 노래를 들을까요?"; b = "친구 노래를 골라 들어요."; }
+    const bx = 11 * TILE - 180 - cx, by = 2.65 * TILE + 2 - cy;
+    ctx.fillStyle = "#FFF6E6"; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(bx, by, 360, 82, 16); ctx.fill(); ctx.stroke();
+    ctx.font = "bold 22px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#5B3A1E"; ctx.fillText(galFitText(a, 330), bx + 180, by + 27);
+    ctx.font = "bold 20px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A5A33"; ctx.fillText(galFitText(b, 330), bx + 180, by + 58);
+  }
+  // 공연 안내판
+  const mx = 5 * TILE - cx, my = 0.5 * TILE - cy, mw = 12 * TILE, mh = 2.1 * TILE, X = mx + mw / 2;
+  ctx.fillStyle = "#1F2A44"; ctx.fillRect(mx, my, mw, mh);
+  ctx.strokeStyle = "#E0B24A"; ctx.lineWidth = 4; ctx.strokeRect(mx + 2, my + 2, mw - 4, mh - 4);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(mx, my, mw, mh);
+  ctx.fillStyle = "#FFE7A3";
+  for (let x = mx + 14; x < mx + mw - 8; x += 22) ctx.fillRect(x, my + 6, 4, 4); // 전구 (깜빡이지 않는다)
+  if (S && S.phase === "end") {
+    musText("멋진 공연이었어요!", X, my + 34, 22, "#FFF3D6", mw - 40);
+    musText("모두 박수를 보내요", X, my + 62, 16, "#FFD98A", mw - 40);
+  } else if (S) {
+    musText("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), X, my + 32, 20, "#FFF3D6", mw - 40);
+    musText(S.song.nick ? "노래 만든 사람: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
+  } else {
+    musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
+  }
+}
+function musDrawMicStand() {
+  const x = MUS_STAGE.x + 22 - cam.x, y = MUS_STAGE.y + 6 - cam.y;
+  ctx.fillStyle = "rgba(40,20,10,0.25)"; ctx.beginPath(); ctx.ellipse(x, y + 2, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3A3036"; ctx.fillRect(x - 8, y - 2, 16, 3); ctx.fillRect(x - 1.5, y - 46, 3, 44);
+  ctx.fillStyle = "#4C4250"; ctx.beginPath(); ctx.arc(x - 3, y - 50, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+}
+function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내 공연이면 null: 내가 직접 선다)
+  const S = MUS.show;
+  if (!S || S.mine || k <= 0.02) return null;
+  const a = MUS.actor || (MUS.actor = { blinkSeed: 777, x: MUS_STAGE.x, y: MUS_STAGE.y, dir: "down", moving: false });
+  const c = S.song.ch;
+  a.name = S.song.nick || "마스코트";
+  a.mascot = !c;
+  a.bread = c ? (BREADS.some((b) => b.id === c.bread) ? c.bread : "bun") : "bun";
+  a.colorIdx = c ? Math.max(0, Math.min(5, Number(c.color) || 0)) : 4; // 마스코트는 크림색
+  a.prop = c ? keepProp(c.prop) : null;
+  a.bagProp = c ? gearOk(c.bagp, "bag") : null;
+  a.shoeProp = c ? gearOk(c.shoe, "shoe") : null;
+  a.x = MUS_STAGE.x; a.y = MUS_STAGE.y; a.dir = "down";
+  a.hopZ = REDUCED || S.phase !== "play" ? 0 : Math.abs(Math.sin(now / 380)) * 3; // 노래하며 살짝 통통
+  return a;
+}
+function musDrawLights() {
+  const S = MUS.show;
+  if (!S || (S.phase !== "play" && S.phase !== "end")) return;
+  const x = MUS_STAGE.x - cam.x, y = MUS_STAGE.y + 6 - cam.y;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.4);
+  const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 110);
+  g.addColorStop(0, "rgba(255,240,190,0.55)"); g.addColorStop(1, "rgba(255,240,190,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 110, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function musUpdateFx(dt, now) {
+  for (let i = MUS.hearts.length - 1; i >= 0; i--) { const h = MUS.hearts[i]; h.t += dt; h.y -= 55 * dt; if (h.t >= h.life) MUS.hearts.splice(i, 1); }
+  for (let i = MUS.notes.length - 1; i >= 0; i--) { const n = MUS.notes[i]; n.t += dt; n.y -= 28 * dt; if (n.t >= n.life) MUS.notes.splice(i, 1); }
+  const S = MUS.show, playing = S && S.phase === "play";
+  // NPC 관객: 공연 중에는 박자에 맞춰 살짝 들썩이고, 가끔 한 명씩 하트를 보낸다
+  for (const a of MUS_AUD) a.hopZ = playing && !REDUCED ? Math.max(0, Math.sin(now / 280 + a.ph)) * 2.5 : 0;
+  if (playing && now - MUS.audAt > 2200) { MUS.audAt = now; musSpawnHearts(1, MUS_AUD[Math.floor(Math.random() * MUS_AUD.length)]); }
+  if (!REDUCED && playing && now - MUS.noteAt > 1300) { // 스피커에서 음표
+    MUS.noteAt = now;
+    const left = (Math.floor(now / 1300) % 2) === 0;
+    MUS.notes.push({ x: (left ? 1.5 : MUS_W - 1.5) * TILE + (Math.random() * 12 - 6), y: (MUS_FLOOR - 0.6) * TILE, t: 0, life: 3, ch: Math.random() < 0.5 ? "♪" : "♫" });
+  }
+}
+function musDrawFx() {
+  for (const n of MUS.notes) {
+    const a = n.t > n.life * 0.6 ? 1 - (n.t - n.life * 0.6) / (n.life * 0.4) : Math.min(1, n.t / 0.4);
+    ctx.globalAlpha = Math.max(0, a); musText(n.ch, n.x - cam.x, n.y - cam.y, 24, "#FFE7A3"); ctx.globalAlpha = 1;
+  }
+  for (const h of MUS.hearts) {
+    const a = h.t > h.life * 0.6 ? 1 - (h.t - h.life * 0.6) / (h.life * 0.4) : 1;
+    ctx.globalAlpha = Math.max(0, a); musDrawHeart(h.x + Math.sin(h.ph + h.t * 2) * 8 - cam.x, h.y - cam.y, 3, h.col); ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- 한 프레임 (음악당 안) ---------- */
+function musicHallFrame(now, dt) {
+  musUpdateStageMove(dt);
+  moveActor(me, PLAYER_SPEED, dt);
+  applySeparation(dt);
+
+  const W = MUS_W * TILE, H = GAL_ROWS * TILE;
+  // 카메라: 나와 무대가 함께 보이게 (나는 늘 화면 안)
+  cam.x = Math.round((me.x + MUS_STAGE.x) / 2 - canvas.width / 2);
+  cam.y = Math.round((me.y + MUS_STAGE.y - 40) / 2 - canvas.height / 2);
+  cam.x = Math.max(me.x - canvas.width + 70, Math.min(me.x - 70, cam.x));
+  cam.y = Math.max(me.y - canvas.height + 60, Math.min(me.y - 110, cam.y));
+  cam.x = Math.max(0, Math.min(W - canvas.width, cam.x));
+  cam.y = Math.max(0, Math.min(H - canvas.height, cam.y));
+  if (W < canvas.width) cam.x = (W - canvas.width) / 2;
+  if (H < canvas.height) cam.y = canvas.width <= 480 ? -Math.min(canvas.height - H, 150) : (H - canvas.height) / 2; // 휴대폰: 위쪽 버튼 아래로 내려서 간판이 보이게
+
+  musUpdateShow(dt);
+  const k = musCurtain();
+  updateGalleryButton();
+  musUpdateButtons();
+  updatePartyBgm();
+  updateGalleryMusic();
+  updateCarol();
+  musUpdateAudio();
+  musUpdateFx(dt, now);
+
+  const mainCtx = ctx;
+  mainCtx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx = galCtx;
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    musDrawRoom();
+    musDrawSideCurtains();
+    musDrawLights();
+    drawWalkMarker(now);
+    const items = [];
+    const perf = musPerformer(k, now);
+    if (perf) items.push({ y: perf.y, draw: () => drawCharacter(perf, false, now) });
+    if (MUS.show && k > 0.02) items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
+    items.push({ y: MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
+    items.push({ y: (MUS_FLOOR + 1) * TILE - 2, draw: () => { musDrawSpeaker(1); musDrawSpeaker(MUS_W - 2); } });
+    for (const b of MUS_BENCHES) for (const s of b.seats) {
+      items.push({ y: s.y - 1, draw: () => musDrawSeat(s, "seat") });
+      items.push({ y: s.y + 12, draw: () => musDrawSeat(s, "back") });
+    }
+    for (const a of MUS_AUD) items.push({ y: a.y, draw: () => drawCharacter(a, false, now) });
+    items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+    if (perf && perf.mascot) musText("♪", perf.x + 22 - cam.x, perf.y - 78 - cam.y, 24, "#FFE7A3"); // 마스코트 머리 위 음표
+    musDrawFx();
+    layoutAndDrawLabels(dt);
+    drawBubbles(now);
+  } finally {
+    ctx = mainCtx;
+  }
+}
+
 /* ---------- 한 프레임 (loop가 미술관 안일 때 부른다) ---------- */
 function galleryFrame(now, dt) {
+  if (GAL.kind === "music") { musicHallFrame(now, dt); return; } // 마을 음악당 (콘서트홀)
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt);
   applySeparation(dt);

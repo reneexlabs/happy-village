@@ -1111,3 +1111,30 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   background: rgba(255, 248, 236, 0.92); border: 2px solid var(--choco);
   border-radius: 12px; padding: 4px 12px; white-space: nowrap; pointer-events: none;
 }
+
+/* 마을 음악당: 오른쪽 위 [마을로 가기] 아래에 [무대에 올라가기]·[친구 노래 듣기], 오른쪽 아래 [박수] */
+.leave-btn.mus-stage-btn { top: 162px; background: #FFE7A3; }
+.leave-btn.mus-listen-btn { top: 238px; background: #E3D7F5; }
+.leave-btn.mus-stage-btn.hidden + .leave-btn.mus-listen-btn { top: 162px; }
+.leave-btn.mus-clap-btn { top: auto; bottom: 28px; background: #FFE0EA; }
+@media (max-width: 480px) {
+  .leave-btn.mus-stage-btn { top: 170px; }
+  .leave-btn.mus-listen-btn { top: 246px; }
+  .leave-btn.mus-stage-btn.hidden + .leave-btn.mus-listen-btn { top: 170px; }
+}
+/* 노래 고르기 창: 큰 카드 (얼굴 + 제목 + 닉네임) */
+.song-pick-card { max-width: 520px; width: 92vw; }
+.song-pick-card h2 { font-size: 26px; margin: 0 0 12px; color: #5B3A1E; }
+.song-pick-list { display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; padding: 2px 4px 6px; }
+.song-card {
+  display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 14px; text-align: left;
+  font-family: inherit; color: #5B3A1E; background: #FFF9EC; border: 3px solid #4A2E14; border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(91, 58, 30, 0.25); cursor: pointer;
+}
+.song-card:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(91, 58, 30, 0.25); }
+.song-card-all { background: #E3D7F5; }
+.song-face { width: 56px; height: 56px; image-rendering: pixelated; flex: none; }
+.song-all-ico { width: 56px; height: 56px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 30px; color: #7E5BA6; }
+.song-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.song-text b { font-size: 22px; line-height: 1.25; word-break: keep-all; }
+.song-text small { font-size: 22px; color: #8A5A33; }
