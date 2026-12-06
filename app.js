@@ -8382,7 +8382,9 @@ $("boatOffBtn").addEventListener("click", endBoat);
 $("galExitBtn").addEventListener("click", exitGallery);
 setBtnIcon($("clapBtn"), "heart", "박수");
 setBtnIcon($("jumpBtn"), "jump", "점프");
-$("jumpBtn").addEventListener("click", doJump);
+// 점프는 손가락이 닿는 순간 뛴다 (화살표 버튼을 누른 채 다른 손가락으로 눌러도 된다. 두 손가락일 때는 click이 오지 않는 휴대폰이 있다)
+$("jumpBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); doJump(); });
+$("jumpBtn").addEventListener("click", (e) => { if (e.detail === 0) doJump(); }); // 키보드로 버튼을 눌렀을 때만 (손가락·마우스는 위에서 이미 뛰었다)
 setBtnIcon($("listenBtn"), "note", "친구 노래 듣기");
 $("clapBtn").addEventListener("click", musClap);
 $("stageBtn").addEventListener("click", musStageBtnClick);
