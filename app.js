@@ -2940,7 +2940,7 @@ async function pollState() {
   for (const p of st.players || []) {
     if (!p || p.id === me.id) continue;
     if ((p.sc || "") !== (GAL.on ? HALL().sc : "")) continue; // 마을·미술관·디저트 전시관 친구는 같은 곳에 있을 때만 보인다
-    if (GAL.on && GAL.kind === "music") continue;             // 음악당은 나만의 공연장: 친구는 보이지 않는다
+    if (GAL.on && GAL.kind === "music" && Number(p.y) < MUS_FLOOR * TILE) continue; // 음악당: 객석 친구는 보이고, 무대 위 친구는 안 보인다 (무대는 각자 자기 공연)
     seen.add(p.id);
     let fr = friends.find((f) => f.id === p.id);
     if (!fr) {
@@ -6827,11 +6827,12 @@ function updateBoat(dt) {
 }
 // 배 그림: 옆에서 본 나무 노 젓는 배 (뱃머리가 가는 쪽). part: "back" 배 안쪽(사람 뒤) / "front" 뱃전·노·물살(사람 앞)
 // face: 1 오른쪽으로 감, -1 왼쪽으로 감. 사람보다 크게 그려서 앉은 사람의 아래쪽이 배 안에 가려진다
-function drawBoatPart(x, y, part, face, rowing) {
+function drawBoatPart(x, y, part, face, rowing, sx) {
   const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / (rowing ? 420 : 650)) * (rowing ? 2 : 1)); // 살짝 출렁 (가는 배는 조금 더)
   y += bob;
   ctx.save();
   ctx.translate(x, y);
+  if (sx !== undefined && sx !== 1) ctx.scale(sx, 1); // 방향을 바꿀 때 천천히 도는 모습
   if (face < 0) ctx.scale(-1, 1);
   if (part === "back") {
     ctx.fillStyle = "#6E4A2C";                                   // 배 안쪽 (사람 뒤로 보이는 반대편 뱃전)
@@ -6893,10 +6894,11 @@ function boatHullPathV(up) {
   }
   ctx.closePath();
 }
-function drawBoatPartV(x, y, part, up, rowing) {
+function drawBoatPartV(x, y, part, up, rowing, sx) {
   const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / 420) * 2);
   ctx.save();
   ctx.translate(x, y + bob);
+  if (sx !== undefined && sx !== 1) ctx.scale(sx, 1); // 방향을 바꿀 때 천천히 도는 모습
   if (part === "back") { // 배 전체 바닥과 안쪽 (사람 뒤)
     if (rowing) { // 물결: 뱃머리 앞, 고물 뒤
       ctx.fillStyle = "rgba(255,255,255,0.7)";
@@ -6947,6 +6949,9 @@ function boatHeading(ch) {
   }
   ch._bpx = px; ch._bpy = py;
   const ax = Math.abs(ch._bvx || 0), ay = Math.abs(ch._bvy || 0);
+  // 선착장 가까이(2칸 반 안)에서는 매어 둔 배처럼 옆모습으로 (세로 배의 뱃머리가 선착장 나무판에 박혀 보이지 않게)
+  ch._nearDock = LANDINGS.some((L) => Math.hypot(px - L.boat.x, py - L.boat.y) < TILE * 2.5);
+  if (ch._nearDock) { ch._boatV = null; return null; }
   if (ay > ax * 1.3 && ay > 0.15) ch._boatV = ch._bvy > 0 ? "down" : "up";
   else if (ax > ay * 1.3 && ax > 0.15) ch._boatV = null;
   return ch._boatV || null;
@@ -7836,8 +7841,10 @@ function seatedInfo(ch) {
   if (ch.musSeat) return ch.musSeat; // 음악당 NPC 관객
   if (ch === me ? me.boat : ch.boat) return ch._boatV === "up" ? BOAT_SEAT_UP : BOAT_SEAT; // 배에 앉아 있다
   if (ch === me) return me.sitting ? me.sitting.bench : null;
-  if (!ch.remote || GAL.on) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다 (전시관에서는 친구가 앉지 않는다)
-  for (const b of BENCHES) {
+  if (!ch.remote) return null; // 사무소 캐릭터·가짜 친구는 앉지 않는다
+  const benches = !GAL.on ? BENCHES : GAL.kind === "music" ? MUS_BENCHES : null; // 전시관에서는 친구가 앉지 않는다. 음악당은 객석 의자
+  if (!benches) return null;
+  for (const b of benches) {
     for (const s of b.seats) {
       if (Math.hypot(ch.x - s.x, ch.y - s.y) < 7) return b;
     }
@@ -7915,12 +7922,31 @@ function drawCharacter(ch, isMe, now) {
   }
 
   const boatY = dispY(ch) - cam.y + 16; // 배를 조금 낮게: 사람의 어깨·몸이 보이고 발은 배 안에 가려진다
-  const boatFace = ch.dir === "left" ? -1 : 1;                      // 뱃머리는 가는 쪽
-  const boatV = sitting && sitting.boat ? boatHeading(ch) : (ch._bpx = undefined, ch._boatV = null); // 위아래로 가면 앞·뒤 모습
-  if (sitting && sitting.boat) { if (boatV) drawBoatPartV(x, boatY, "back", boatV === "up", true); else drawBoatPart(x, boatY, "back", boatFace, true); } // 배 안쪽 (사람 뒤)
+  const boatV = sitting && sitting.boat ? boatHeading(ch) : (ch._bpx = undefined, ch._boatV = null, ch._nearDock = false); // 위아래로 가면 앞·뒤 모습
+  // 뱃머리는 가는 쪽. 선착장에 세로로 들어오고 나갈 때는 매어 둔 배와 같은 쪽(왼쪽)을 본다 (내리는 순간 배가 홱 돌지 않게)
+  const dockSide = sitting && sitting.boat && ch._nearDock && Math.abs(ch._bvx || 0) < 0.3;
+  const boatFace = dockSide ? -1 : ch.dir === "left" ? -1 : 1;
+  // 배 모습(왼쪽·오른쪽·앞·뒤)이 바뀔 때는 홱 바뀌지 않고 0.5초 동안 천천히 돈다 (동작 줄이기면 바로 바뀐다)
+  let bView = null, bSx = 1;
+  if (sitting && sitting.boat) {
+    const want = boatV || (boatFace < 0 ? "L" : "R");
+    if (!ch._bview || REDUCED) { ch._bview = want; ch._bturn = null; }
+    else if (want !== ch._bview && (!ch._bturn || ch._bturn.to !== want)) ch._bturn = { from: ch._bview, to: want, t0: now };
+    else if (want === ch._bview) ch._bturn = null;
+    bView = ch._bview;
+    if (ch._bturn) {
+      const k = (now - ch._bturn.t0) / 500;
+      const side = v => v === "L" || v === "R";
+      if (k >= 1) { ch._bview = bView = ch._bturn.to; ch._bturn = null; }
+      else if (k < 0.5) { bView = ch._bturn.from; const m = side(bView) ? 0.45 : 0.8; bSx = 1 - (1 - m) * (k / 0.5); }
+      else { bView = ch._bturn.to; const m = side(bView) ? 0.45 : 0.8; bSx = m + (1 - m) * ((k - 0.5) / 0.5); }
+    }
+  } else { ch._bview = null; ch._bturn = null; }
+  const drawBoatAt = part => bView === "L" || bView === "R" ? drawBoatPart(x, boatY, part, bView === "L" ? -1 : 1, true, bSx) : drawBoatPartV(x, boatY, part, bView === "up", true, bSx);
+  if (bView) drawBoatAt("back"); // 배 안쪽 (사람 뒤)
 
   // 방향·걸음·깜빡임
-  const dir = sitting && sitting.boat && !boatV ? (ch.dir === "left" ? "left" : "right") // 옆으로 가는 배: 가는 쪽을 본다
+  const dir = bView ? ({ L: "left", R: "right", up: "up", down: "down" })[bView] // 배: 지금 보이는 배 모습 쪽을 본다
     : sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
   const sDir = (dir === "left" || dir === "right") ? "side" : dir;
   const frame = moving ? 1 + (Math.floor(now / 160) % 2) : 0;
@@ -7931,7 +7957,7 @@ function drawCharacter(ch, isMe, now) {
   if (dir === "left") { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // 왼쪽은 오른쪽을 뒤집는다
   drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp }, sx, sy, S, sDir, frame, blink, sitting);
   ctx.restore();
-  if (sitting && sitting.boat) { if (boatV) drawBoatPartV(x, boatY, "front", boatV === "up", true); else drawBoatPart(x, boatY, "front", boatFace, true); } // 앞 뱃전·노 젓기 (허리 아래를 가린다)
+  if (bView) drawBoatAt("front"); // 앞 뱃전·노 젓기 (허리 아래를 가린다)
 
   // 낚시 자리에서 던졌으면 아래(바다 쪽)로 드리운 낚싯대와 찌
   if (isMe && (me.fishing || catchAnim) && sitting && sitting.fishing) {
@@ -9162,7 +9188,7 @@ function galWrap(text, maxW, maxLines) {
    - [무대에 올라가기]: 내 노래가 있으면 내 캐릭터가 무대에 올라가 내 노래를 처음부터 부른다 (횟수 제한 없음)
    - [친구 노래 듣기]: 노래 카드를 골라 객석에서 듣는다. 그 친구 캐릭터가 무대에서 노래한다 (닉네임을 모르면 크림빵 마스코트)
      맨 위 [차례대로 듣기]는 1번부터 이어서 듣는다
-   - 음악당 안에서는 친구 캐릭터가 보이지 않는다 (각자 자기 공연을 본다). 박수·횟수는 저장하지 않는다
+   - 객석에 있는 친구 캐릭터는 보인다 (앉으면 뒷모습). 무대는 각자 자기 공연이라 무대 위 친구는 보이지 않는다. 박수·횟수는 저장하지 않는다
    ============================================================ */
 const MUS_W = 22;                                    // 방 가로 칸
 const MUS_ROWS = 16;                                 // 0~5 무대, 6 무대 앞, 7·9·11 의자, 8·10·12 통로, 13~14 뒤, 15 아래 벽(문)
@@ -9191,6 +9217,17 @@ const MUS_AUD = [
 });
 if (MUS_AUD[0]) MUS_AUD[0].clothes = "#8C8CA0"; // 맨 앞 셰프모자 관객은 촌장님 (회색 옷)
 function musSeatTaken(s) { return MUS_AUD.some((a) => Math.abs(a.x - s.x) < 7 && Math.abs(a.y - s.y) < 7); }
+// [친구 노래 듣기]로 앉을 자리: 첫 줄 가운데에서 가장 가까운 빈자리 (NPC 관객·객석 친구 자리는 뺀다)
+function musFreeSeat() {
+  const b0 = MUS_BENCHES[MUS_MY_SEAT[0]], s0 = b0.seats[MUS_MY_SEAT[1]];
+  let best = null, bd = Infinity;
+  for (const b of MUS_BENCHES) for (const s of b.seats) {
+    if (musSeatTaken(s) || friends.some((f) => f.remote && Math.hypot(f.x - s.x, f.y - s.y) < 7)) continue;
+    const d = Math.hypot(s.x - s0.x, (s.y - s0.y) * 1.5); // 앞줄을 조금 더 좋아한다
+    if (d < bd) { bd = d; best = { b, s }; }
+  }
+  return best || { b: b0, s: s0 };
+}
 
 const MUS = {
   songs: null, ver: "", loading: false, failed: false, show: null, n: 0,
@@ -9295,8 +9332,8 @@ function musStartShow(song, mine, queueIdx) {
     me.onStage = true; me.dir = "down";
     if (!MUS.show || MUS.show.n !== n) musLeaveStage(); // 걸어오는 사이 공연이 끝났다 → 무대에 갇히지 않게 내려온다
   });
-  else if (!me.sitting) { // 첫 줄 가운데에 앉는다
-    const b = MUS_BENCHES[MUS_MY_SEAT[0]], s = b.seats[MUS_MY_SEAT[1]];
+  else if (!me.sitting) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (관객·친구가 앉은 자리는 비켜 앉는다)
+    const { b, s } = musFreeSeat();
     musWalkTo(s.x, s.y + 40, () => { sitDown(b); });
   }
   if (!soundEnabled()) showToast("오른쪽 위 스피커를 켜면 노래가 들려요.");
@@ -9702,6 +9739,7 @@ function musicHallFrame(now, dt) {
   musUpdateStageMove(dt);
   if (me.onStage && !me.stageMove) me.hopZ = musJumpZ(); // 내 공연: 박수를 받으면 폴짝
   moveActor(me, PLAYER_SPEED, dt);
+  updateFriends(now, dt); // 객석의 친구들
   applySeparation(dt);
 
   const W = MUS_W * TILE, H = GAL_ROWS * TILE;
@@ -9750,6 +9788,7 @@ function musicHallFrame(now, dt) {
       items.push({ y: s.y + 12, draw: () => musDrawSeat(s, "back") });
     }
     for (const a of MUS_AUD) items.push({ y: a.y, draw: () => drawCharacter(a, false, now) });
+    for (const fr of friends) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) }); // 객석의 친구들
     items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
