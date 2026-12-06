@@ -574,6 +574,43 @@ function seaBoatFade(x, y) {
   }
   return f;
 }
+// 배가 지나간 자리에 동그란 물결이 생겨 천천히 퍼지며 사라진다 (나와 친구 배 모두. 동작 줄이기면 만들지 않는다)
+const WAKES = [];
+const WAKE_LIFE = 1.8, WAKE_EVERY = 0.18;
+function updateWakes(dt) {
+  if (!(dt > 0)) return;
+  for (let i = WAKES.length - 1; i >= 0; i--) { WAKES[i].t += dt; if (WAKES[i].t >= WAKE_LIFE) WAKES.splice(i, 1); }
+  if (REDUCED || GAL.on) return;
+  for (const c of [me, ...friends]) if (!(c === me ? me.boat : c.boat)) c._wkX = undefined; // 내리면 다음에 탈 때 처음부터
+  const boats = [];
+  if (me.boat) boats.push(me);
+  for (const fr of friends) if (fr.boat) boats.push(fr);
+  for (const b of boats) {
+    const x = dispX(b), y = dispY(b) + 26; // 물에 닿는 줄
+    if (b._wkX === undefined) { b._wkX = x; b._wkY = y; b._wkT = 0; }
+    b._wkT += dt;
+    const moved = Math.hypot(x - b._wkX, y - b._wkY);
+    if (moved > 6 && b._wkT >= WAKE_EVERY) {
+      const ux = (x - b._wkX) / moved;
+      if (Math.abs(ux) > 0.5) WAKES.push({ x: x - Math.sign(ux) * 46, y, t: 0, b });   // 옆으로 갈 때: 고물 뒤에 남는다
+      else { b._wkSide = -(b._wkSide || 1); WAKES.push({ x: x + b._wkSide * 50, y, t: 0, b }); } // 위아래로 갈 때: 배 양옆에서 번갈아
+      b._wkX = x; b._wkY = y; b._wkT = 0;
+      if (WAKES.length > 80) WAKES.shift();
+    }
+  }
+}
+function drawWakes() {
+  for (const w of WAKES) {
+    // 물결 높이는 배가 떠 있는 물 높이에 맞춘다 (위아래로 갈 때 사람 머리 위로 쌓이지 않게)
+    const onB = w.b && (w.b === me ? me.boat : w.b.boat);
+    const wy = onB ? dispY(w.b) + 26 : w.y;
+    const k = Math.max(0, Math.min(1, w.t / WAKE_LIFE)), x = w.x - cam.x, y = wy - cam.y;
+    if (x < -60 || x > canvas.width + 60 || y < -30 || y > canvas.height + 30) continue;
+    ctx.strokeStyle = "rgba(255,255,255," + (0.85 * (1 - k)).toFixed(3) + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, y, 10 + 34 * k, 3 + 9 * k, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
 function drawSeaAnimals() {
   const t = Date.now();
   const onScreen = (wx, wy, m) => wx - cam.x > -m && wx - cam.x < canvas.width + m && wy - cam.y > -m && wy - cam.y < canvas.height + m;
@@ -6557,8 +6594,8 @@ function updateBoat(dt) {
 }
 // 배 그림: 옆에서 본 나무 노 젓는 배 (뱃머리가 가는 쪽). part: "back" 배 안쪽(사람 뒤) / "front" 뱃전·노·물살(사람 앞)
 // face: 1 오른쪽으로 감, -1 왼쪽으로 감. 사람보다 크게 그려서 앉은 사람의 아래쪽이 배 안에 가려진다
-function drawBoatPart(x, y, part, face) {
-  const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / 650) * 1); // 아주 살짝 출렁 (깜빡임 없음)
+function drawBoatPart(x, y, part, face, rowing) {
+  const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / (rowing ? 420 : 650)) * (rowing ? 2 : 1)); // 살짝 출렁 (가는 배는 조금 더)
   y += bob;
   ctx.save();
   ctx.translate(x, y);
@@ -6569,9 +6606,13 @@ function drawBoatPart(x, y, part, face) {
     ctx.restore();
     return;
   }
-  // 물살 (배 뒤쪽, 움직이지 않는 하얀 줄)
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
-  ctx.fillRect(-74, 6, 16, 2); ctx.fillRect(-64, 11, 22, 2); ctx.fillRect(-80, 14, 10, 2);
+  if (rowing) { // 뱃머리가 물을 가르는 하얀 물결 (천천히 커졌다 작아진다. 깜빡이지 않는다)
+    const sw = REDUCED ? 0 : Math.sin(performance.now() / 380);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath(); ctx.ellipse(50, 10, 14 + sw * 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.beginPath(); ctx.ellipse(-46, 12, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
+  }
   // 몸통: 뒤(왼쪽)는 반듯, 뱃머리(오른쪽)는 위로 솟고 뾰족
   ctx.beginPath();
   ctx.moveTo(-52, -18);           // 고물 위
@@ -6589,11 +6630,19 @@ function drawBoatPart(x, y, part, face) {
   ctx.moveTo(-52, -18); ctx.lineTo(48, -20); ctx.lineTo(62, -30); ctx.quadraticCurveTo(56, 4, 34, 10); ctx.lineTo(-38, 10); ctx.quadraticCurveTo(-52, 6, -52, -18);
   ctx.stroke();
   ctx.fillStyle = "#F6C244"; ctx.fillRect(30, -12, 6, 6); ctx.strokeRect(30, -12, 6, 6);   // 뱃머리 노란 동그라미 장식
-  // 노: 뱃전에서 물속으로 비스듬히
+  // 노: 뱃전에서 물속으로 비스듬히. 가는 배는 천천히 앞뒤로 젓는다 (고물 쪽에서 — 얼굴을 가리지 않게)
+  const row = rowing && !REDUCED ? Math.sin(performance.now() / 450) : 0;
+  ctx.save();
+  ctx.translate(-26, -20); ctx.rotate(row * 0.35);
   ctx.strokeStyle = "#7A4E2A"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-26, -20); ctx.lineTo(-44, 14); ctx.stroke();   // 고물 쪽에서 (얼굴을 가리지 않게)
-  ctx.fillStyle = "#C08A52"; ctx.beginPath(); ctx.ellipse(-46, 17, 4, 8, 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, 34); ctx.stroke();
+  ctx.fillStyle = "#C08A52"; ctx.beginPath(); ctx.ellipse(-20, 37, 4, 8, 0.5, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.restore();
+  if (rowing && row < -0.6) { // 노가 물을 밀 때 작은 물방울
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillRect(-58, 22, 3, 3); ctx.fillRect(-52, 26, 2, 2); ctx.fillRect(-62, 27, 2, 2);
+  }
   ctx.restore();
 }
 // "소보로섬 선착장" 나무 팻말: 다리 2개 + 나무 판자
@@ -7543,7 +7592,7 @@ function drawCharacter(ch, isMe, now) {
 
   const boatY = dispY(ch) - cam.y + 16; // 배를 조금 낮게: 사람의 어깨·몸이 보이고 발은 배 안에 가려진다
   const boatFace = ch.dir === "left" ? -1 : 1;                      // 뱃머리는 가는 쪽
-  if (sitting && sitting.boat) drawBoatPart(x, boatY, "back", boatFace); // 배 안쪽 (사람 뒤)
+  if (sitting && sitting.boat) drawBoatPart(x, boatY, "back", boatFace, true); // 배 안쪽 (사람 뒤)
 
   // 방향·걸음·깜빡임
   const dir = sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
@@ -7556,7 +7605,7 @@ function drawCharacter(ch, isMe, now) {
   if (dir === "left") { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // 왼쪽은 오른쪽을 뒤집는다
   drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp }, sx, sy, S, sDir, frame, blink, sitting);
   ctx.restore();
-  if (sitting && sitting.boat) drawBoatPart(x, boatY, "front", boatFace); // 앞 뱃전 (허리 아래를 가린다)
+  if (sitting && sitting.boat) drawBoatPart(x, boatY, "front", boatFace, true); // 앞 뱃전·노 젓기 (허리 아래를 가린다)
 
   // 낚시 자리에서 던졌으면 아래(바다 쪽)로 드리운 낚싯대와 찌
   if (isMe && (me.fishing || catchAnim) && sitting && sitting.fishing) {
@@ -8788,6 +8837,7 @@ function loop(now) {
   if (GAL.on) { galleryFrame(now, dt); return; } // 마을 미술관 안
 
   updateBoat(dt);          // 배를 타고 있으면 뱃길을 따라간다
+  updateWakes(dt);         // 배 뒤 물결
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt);
   applySeparation(dt); // 겹치면 살짝 밀려나기
@@ -8813,6 +8863,7 @@ function loop(now) {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawGround(now);
+  drawWakes();      // 배가 지나간 물결 (바닥 바로 위)
   drawSeaAnimals(); // 바다 동물 (바닥 바로 위)
   drawShells();
   drawGroundSpots(now);
