@@ -145,6 +145,9 @@ const SHORE = { sandTop: 34, deckRow: 36, seaTop: 37, deckC0: 8, deckC1: 37 };
 for (let r = SHORE.sandTop; r <= SHORE.deckRow; r++) for (let c = 2; c <= 43; c++) ground[r][c] = 5;
 for (let c = SHORE.deckC0; c <= SHORE.deckC1; c++) ground[SHORE.deckRow][c] = 6; // 데크 (걸을 수 있음)
 for (let r = SHORE.seaTop; r < ROWS; r++) for (let c = 0; c < COLS; c++) { ground[r][c] = 3; blocked[r][c] = true; }
+// 왼쪽 아래 내리는 선착장: 배를 타는 중 [내리기]를 누르면 가까운 선착장(오른쪽 / 왼쪽 아래)에 내린다
+const PIER_B = { c0: 3, c1: 4, r0: 37, r1: 38 };
+for (let r = PIER_B.r0; r <= PIER_B.r1; r++) for (let c = PIER_B.c0; c <= PIER_B.c1; c++) { ground[r][c] = 6; blocked[r][c] = false; }
 
 // 가장자리 숲 (위·왼쪽만, 오른쪽과 아래는 바다)
 const borderTrees = [];
@@ -2969,8 +2972,9 @@ function updateEnterButton() {
     nearTarget = me.boat ? { type: "boatOff" } : null; nearFacility = null;
     return;
   }
-  if (!me.sitting && Math.hypot(me.x - BOAT_STAND.x, me.y - BOAT_STAND.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6)) {
-    const next = me.boat ? { type: "boatOff", label: "내리기" } : { type: "boat", label: "배 타기" };
+  const landK = nearestLanding(me.x, me.y), landS = LANDINGS[landK].stand;
+  if (!me.sitting && Math.hypot(me.x - landS.x, me.y - landS.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6)) {
+    const next = me.boat ? { type: "boatOff", label: "내리기" } : { type: "boat", label: "배 타기", k: landK };
     if (!nearTarget || nearTarget.type !== next.type || btn.classList.contains("hidden")) {
       setBtnIcon(btn, me.boat ? "door" : "rod", next.label);
       btn.classList.remove("closed", "gal-exit"); btn.classList.remove("hidden");
@@ -3050,7 +3054,7 @@ function updateEnterButton() {
 
 function activateTarget() { // 버튼 클릭과 스페이스/엔터가 함께 쓴다
   if (!nearTarget) return;
-  if (nearTarget.type === "boat") { startBoat(); return; }               // 배 타기
+  if (nearTarget.type === "boat") { startBoat(nearTarget.k || 0); return; } // 배 타기 (건너편 선착장으로)
   if (nearTarget.type === "boatOff") { endBoat(); return; }              // 배에서 내리기
   if (nearTarget.type === "xmas") { toggleXmasLights(); return; }        // 크리스마스 전등 켜기·끄기
   if (nearTarget.type === "galExit") { exitGallery(); return; }          // 미술관: 마을로 가기
@@ -6448,52 +6452,72 @@ function faceDir(a, dx, dy) { // 움직이는 방향으로 바라본다 (멈추�
   else a.dir = dy >= 0 ? "down" : "up";
 }
 
-/* ---------- 배 타기: 오른쪽 선착장 끝에 매어 둔 배를 타고 섬 둘레 바다를 한 바퀴 (약 30초) ----------
-   - 배는 하나만 보이지만 여러 명이 동시에 탈 수 있다 (탄 사람마다 자기 배가 바다로 나간다)
-   - 친구 화면에서도 보인다: 위치를 보낼 때 boat:1을 함께 보낸다
-   - 타는 동안 [내리기]를 누르면 바로 선착장으로 돌아온다. 낚시·줍기·건물은 쉰다 */
-const BOAT_DOCK = { x: 46.0 * TILE, y: 17.4 * TILE };   // 매어 둔 배 (선착장 바로 아래 바다)
-const BOAT_STAND = { x: 45.5 * TILE, y: 15.5 * TILE };  // 내리면 서는 곳 (선착장 위)
-const BOAT_SPEED = 90;                                   // 초당 px (천천히: 한 바퀴 약 1분)
-// 뱃길: 섬 둘레 바다를 한 바퀴. 아래쪽 바다는 낚시 데크(36줄)와 낚싯줄·찌에서 떨어진 39.9줄·40.9줄로 지나간다
-// (돌고래·상어는 배가 가까이 오면 살며시 물속으로 들어가서 부딪히지 않는다 — seaBoatFade)
-const BOAT_ROUTE = [[46.0, 17.4], [46.6, 24], [46.4, 33], [45.6, 39.2], [38, 39.9], [20, 39.9], [6, 39.9], [4, 40.4],
-  [6, 40.9], [20, 40.9], [38, 40.9], [46.2, 40.4], [46.9, 33], [46.9, 24], [46.0, 17.4]].map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
-const BOAT_LEN = (() => { let L = 0; for (let i = 1; i < BOAT_ROUTE.length; i++) L += Math.hypot(BOAT_ROUTE[i].x - BOAT_ROUTE[i - 1].x, BOAT_ROUTE[i].y - BOAT_ROUTE[i - 1].y); return L; })();
-function boatPointAt(d) {
-  for (let i = 1; i < BOAT_ROUTE.length; i++) {
-    const a = BOAT_ROUTE[i - 1], b = BOAT_ROUTE[i], seg = Math.hypot(b.x - a.x, b.y - a.y);
+/* ---------- 배 타기: 선착장 두 곳(오른쪽 / 왼쪽 아래)을 오간다 ----------
+   - 한쪽 선착장에서 타면 건너편 선착장으로 가서 내린다 (돌아오지 않는다. 약 30초)
+   - 여러 명이 동시에 탈 수 있다 (탄 사람마다 자기 배). 친구 화면에서도 보인다: 위치를 보낼 때 boat:1
+   - 타는 동안 [내리기]를 누르면 뱃길로 가까운 선착장까지 저어 가서 내린다. 낚시·줍기·건물은 쉰다 */
+const BOAT_SPEED = 90;                                   // 초당 px (천천히)
+const LANDINGS = [
+  { name: "오른쪽 선착장", boat: { x: 46.0 * TILE, y: 17.4 * TILE }, stand: { x: 45.5 * TILE, y: 15.5 * TILE }, dir: "left", pierY: 17 },
+  { name: "왼쪽 아래 선착장", boat: { x: 4.0 * TILE, y: 39.6 * TILE }, stand: { x: 4.0 * TILE, y: 38.3 * TILE }, dir: "up", pierY: 39 },
+];
+const BOAT_DOCK = LANDINGS[0].boat, BOAT_STAND = LANDINGS[0].stand;
+// 뱃길: 아래쪽 바다는 낚시 데크(36줄)와 낚싯줄·찌에서 떨어진 줄로 지나간다. 가는 길 39.9줄, 오는 길 40.9줄 (엇갈려 지나간다)
+// (돌고래·상어·갈매기는 배가 가까이 오면 살며시 비켜서 부딪히지 않는다 — seaBoatFade)
+function makeBoatRoute(pts) {
+  const P = pts.map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
+  let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+  return { pts: P, len: L };
+}
+const BOAT_ROUTES = [
+  makeBoatRoute([[46.0, 17.4], [46.6, 24], [46.4, 33], [45.6, 39.2], [38, 39.9], [20, 39.9], [7, 39.9], [4.0, 39.6]]),   // 오른쪽 → 왼쪽 아래
+  makeBoatRoute([[4.0, 39.6], [7, 40.9], [20, 40.9], [38, 40.9], [46.2, 40.4], [46.9, 33], [46.9, 24], [46.0, 17.4]]),  // 왼쪽 아래 → 오른쪽
+];
+function boatPointAt(route, d) {
+  const R = route.pts;
+  for (let i = 1; i < R.length; i++) {
+    const a = R[i - 1], b = R[i], seg = Math.hypot(b.x - a.x, b.y - a.y);
     if (d <= seg) return { x: a.x + (b.x - a.x) * d / seg, y: a.y + (b.y - a.y) * d / seg, dx: b.x - a.x };
     d -= seg;
   }
-  const e = BOAT_ROUTE[BOAT_ROUTE.length - 1]; return { x: e.x, y: e.y, dx: 0 };
+  const e = R[R.length - 1]; return { x: e.x, y: e.y, dx: 0 };
+}
+function nearestLanding(x, y) {
+  let best = 0, bd = Infinity;
+  LANDINGS.forEach((L, i) => { const d = Math.hypot(x - L.stand.x, y - L.stand.y); if (d < bd) { bd = d; best = i; } });
+  return best;
 }
 // 걸어서 타고 내리기 (약 0.6초). after: "boat" 배에 앉는다 / "land" 선착장에 선다
 function beginBoarding(tx, ty, after) {
   me.boarding = { fx: me.x, fy: me.y, tx, ty, t: 0, dur: 0.6, after };
 }
-function startBoat() {
+function startBoat(k) {
   if (me.boat || me.boarding) return;
+  k = k || 0;
   if (me.sitting) standUp();
   me.fishing = null; me.path = [];
   pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
   $("leaveBtn").classList.add("hidden");
-  beginBoarding(BOAT_DOCK.x, BOAT_DOCK.y, "boat");   // 선착장에서 배로 걸어 내려간다
-  showToast("배를 타고 섬을 한 바퀴 돌아요.");
+  beginBoarding(LANDINGS[k].boat.x, LANDINGS[k].boat.y, "boat"); // 선착장에서 배로 걸어 내려간다
+  me.boarding.from = k;
+  showToast(LANDINGS[1 - k].name + "으로 가요.");
 }
-// [내리기]: 그 자리에서 사라지지 않고, 가까운 쪽으로 배를 빨리 저어 선착장에 돌아온 뒤 내린다
+// [내리기]: 그 자리에서 사라지지 않고, 뱃길로 가까운 선착장까지 빨리 저어 간 뒤 내린다
 function endBoat() {
   if (!me.boat || me.boat.back) return;
-  me.boat.back = me.boat.d < BOAT_LEN / 2 ? -1 : 1;  // -1: 왔던 길로 되돌아감, 1: 남은 길로 계속
+  const toEnd = me.boat.route.len - me.boat.d;
+  me.boat.back = toEnd <= me.boat.d ? 1 : -1;       // 1: 건너편으로 계속, -1: 탄 곳으로 되돌아감
   $("boatOffBtn").classList.add("hidden");
-  showToast("선착장으로 돌아가요.");
+  showToast("가까운 선착장으로 가요.");
 }
-function arriveDock() {
+function arriveDock(k) {
+  const L = LANDINGS[k];
   me.boat = null;
-  me.x = BOAT_DOCK.x; me.y = BOAT_DOCK.y;
+  me.x = L.boat.x; me.y = L.boat.y;
   $("boatOffBtn").classList.add("hidden");
-  beginBoarding(BOAT_STAND.x, BOAT_STAND.y, "land");  // 배에서 선착장으로 걸어 올라간다
+  beginBoarding(L.stand.x, L.stand.y, "land");        // 배에서 선착장으로 걸어 올라간다
+  me.boarding.landDir = L.dir;
   sendMyPos(true);
 }
 function updateBoat(dt) {
@@ -6508,11 +6532,11 @@ function updateBoat(dt) {
     if (k >= 1) {
       me.boarding = null; me.moving = false;
       if (g.after === "boat") {
-        me.boat = { d: 0, back: 0 };
+        me.boat = { d: 0, back: 0, from: g.from, route: BOAT_ROUTES[g.from] };
         me.dir = "left";
         $("boatOffBtn").classList.remove("hidden"); // 오른쪽 위 [나가기] 자리에 [내리기]
       } else {
-        me.dir = "left";
+        me.dir = g.landDir || "left";
         if (!GAL.on) $("leaveBtn").classList.remove("hidden");
       }
       sendMyPos(true);
@@ -6520,11 +6544,13 @@ function updateBoat(dt) {
     return;
   }
   if (!me.boat) return;
-  const sp = me.boat.back ? BOAT_SPEED * 2 : BOAT_SPEED;
-  const step = (me.boat.back === -1 ? -1 : 1) * sp * dt;
-  me.boat.d += step;
-  if (me.boat.d >= BOAT_LEN || me.boat.d <= 0) { arriveDock(); return; }
-  const p = boatPointAt(me.boat.d);
+  const B = me.boat;
+  const sp = B.back ? BOAT_SPEED * 2 : BOAT_SPEED;
+  const step = (B.back === -1 ? -1 : 1) * sp * dt;
+  B.d += step;
+  if (B.d >= B.route.len) { arriveDock(1 - B.from); return; } // 건너편 선착장 도착
+  if (B.d <= 0) { arriveDock(B.from); return; }               // 탄 곳으로 되돌아옴
+  const p = boatPointAt(B.route, B.d);
   me.x = p.x; me.y = p.y; me.moving = false;
   const vx = p.dx * Math.sign(step);
   if (Math.abs(vx) > 1) me.dir = vx > 0 ? "right" : "left";
@@ -6594,15 +6620,15 @@ function drawDockSign() {
 }
 
 // 선착장에 매어 둔 빈 배 + 밧줄
-function drawDockedBoat() {
-  if (me.boat) return;                                                       // 매어 둔 배를 내가 타고 나갔다
-  if (friends.some((fr) => fr.boat && Math.hypot(fr.x - BOAT_DOCK.x, fr.y - BOAT_DOCK.y) < TILE * 3)) return; // 친구가 막 타거나 내리는 중
-  const x = BOAT_DOCK.x - cam.x, y = BOAT_DOCK.y - cam.y + 16;               // 탄 배와 같은 높이 (탈 때 배가 들썩이지 않게)
+function drawDockedBoat(L) {
+  if (me.boat) return;                                                       // 내가 배를 타는 중: 내 배 한 척만 보인다
+  if (friends.some((fr) => fr.boat && Math.hypot(fr.x - L.boat.x, fr.y - L.boat.y) < TILE * 3)) return; // 친구가 막 타거나 내리는 중
+  const x = L.boat.x - cam.x, y = L.boat.y - cam.y + 16;                     // 탄 배와 같은 높이 (탈 때 배가 들썩이지 않게)
   if (x < -80 || x > canvas.width + 80 || y < -60 || y > canvas.height + 60) return;
   drawBoatPart(x, y, "back", -1);  // 매어 둔 배는 뱃머리가 왼쪽(마을 쪽)
   drawBoatPart(x, y, "front", -1);
   ctx.strokeStyle = "#C9A77E"; ctx.lineWidth = 2;                                                   // 밧줄
-  ctx.beginPath(); ctx.moveTo(x + 44, y - 16); ctx.quadraticCurveTo(x + 30, y - 34, x + 20, (17 * TILE) - cam.y - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 44, y - 16); ctx.quadraticCurveTo(x + 30, y - 34, x + 20, (L.pierY * TILE) - cam.y - 4); ctx.stroke();
 }
 
 function moveActor(a, speed, dt) {
@@ -7754,7 +7780,7 @@ function galLayout() {
 }
 
 function galBlocked(c, r) {
-  const W = GAL.cols, last = GAL_SLOT * GAL.K + 1;
+  const W = GAL.cols, last = GAL_SLOT * GAL.K + 2; // 가운데 벽·줄 울타리 오른쪽 끝 칸 (마지막 액자 칸까지)
   if (c <= 0 || c >= W - 1 || r <= 4 || r >= GAL_ROWS - 1) return true;
   if ((r === 5 || r === 6 || r === 15 || r === 16) && c >= 3 && c <= last) return true; // 줄 울타리
   if (r >= GAL_PART && r <= GAL_PART + 4 && c >= 3 && c <= last) return true;          // 가운데 벽
@@ -8261,7 +8287,7 @@ function drawGalleryRoom(now) {
 
 function drawGalleryRope(row) { // 액자 앞 줄 울타리: 금색 기둥 + 남색 줄
   const y = (row + 0.55) * TILE - cam.y;
-  const x0 = 3 * TILE, x1 = (GAL_SLOT * GAL.K + 2) * TILE;
+  const x0 = 3 * TILE, x1 = (GAL_SLOT * GAL.K + 3) * TILE;
   ctx.strokeStyle = "#3F5E8F"; ctx.lineWidth = 4;
   ctx.beginPath();
   for (let x = x0; x < x1; x += 2 * TILE) {
@@ -8281,7 +8307,7 @@ function drawGalleryRope(row) { // 액자 앞 줄 울타리: 금색 기둥 + 남
 }
 
 function drawGalleryPartition(now) { // 가운데 벽 + 액자 + 아래 복도 줄 울타리
-  const x0 = 3 * TILE - 8, x1 = (GAL_SLOT * GAL.K + 2) * TILE + 8;
+  const x0 = 3 * TILE - 8, x1 = (GAL_SLOT * GAL.K + 3) * TILE + 8;
   drawGalleryWall(GAL_PART * TILE, x0, x1);
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
   ctx.strokeRect(x0 - cam.x, GAL_PART * TILE - cam.y, x1 - x0, 200);
@@ -8593,7 +8619,7 @@ function drawGalleryNotice() {
     : !GAL.works ? [josaOf(H.word, "을", "를") + " 불러오고 있어요."]
     : [H.empty];
   // 안내판은 화면 안에 다 보이게: 화면보다 넓지 않게, 내 캐릭터 쪽으로 (가운데 벽 밖으로는 안 나가게)
-  const left = 3 * TILE + 10, right = (GAL_SLOT * GAL.K + 2) * TILE - 10;
+  const left = 3 * TILE + 10, right = (GAL_SLOT * GAL.K + 3) * TILE - 10;
   const visL = Math.max(left - cam.x, 16), visR = Math.min(right - cam.x, canvas.width - 16); // 화면에 보이는 가운데 벽
   const w = Math.max(160, Math.min(420, visR - visL)), h = 110;
   const cx = (visL + visR) / 2;
@@ -8819,7 +8845,7 @@ function loop(now) {
   }
   collectSprouts(items, now); // 쉬는 중 새싹 (캐릭터 뒤에 깔린다)
   for (const npc of activeNpcs()) items.push({ y: npc.y, draw: () => drawCharacter(npc, false, now) });
-  items.push({ y: BOAT_DOCK.y - 1, draw: drawDockedBoat }); // 선착장에 매어 둔 배
+  for (const L of LANDINGS) items.push({ y: L.boat.y - 1, draw: () => drawDockedBoat(L) }); // 선착장마다 매어 둔 배
   items.push({ y: (DOCK_SIGN.r + 1) * TILE - 4, draw: drawDockSign }); // "소보로섬 선착장" 팻말
   for (const fr of friends) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) });
   items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
