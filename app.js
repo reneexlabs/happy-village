@@ -3516,10 +3516,16 @@ canvas.addEventListener("pointerup", (e) => {
     }
   }
 
+  // 건물 문 바로 앞을 눌렀으면 그 건물로 간다 (문 앞에 긴 의자가 있어도 의자에 앉지 않게. 예: 음악당 앞 식탁 의자)
+  for (const f of FACILITIES) {
+    if (f.board) continue;
+    if (Math.abs(wx - f.doorX) <= TILE * 1.2 && wy >= f.doorR * TILE - 4 && wy <= (f.doorR + 1) * TILE + 6) { clickFacility(f); return; }
+  }
+
   // 벤치를 눌렀나?
   for (const b of BENCHES) {
     const bx = b.c * TILE, by = b.r * TILE, bw = b.w * TILE;
-    if (wx >= bx - 8 && wx <= bx + bw + 8 && wy >= by - 26 && wy <= by + TILE) {
+    if (wx >= bx - 8 && wx <= bx + bw + 8 && wy >= by - (b.long ? 8 : 26) && wy <= by + TILE) { // 긴 의자는 위쪽 판정을 좁게
       if (benchDist(b) < TILE * 2.2) sitDown(b);
       else {
         // 누른 곳과 가까운 칸 앞으로 걸어가서 앉는다
@@ -8175,7 +8181,8 @@ function layoutAndDrawLabels(dt) {
   for (const ch of chars) {
     if (ch === me && musMeBehindCurtain()) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
     if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && me.musSeat) continue; // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
-    if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && Math.hypot(dispX(ch) - MUS_PIANO_SEAT.x, dispY(ch) - MUS_PIANO_SEAT.y) < 24) continue; // 친구가 피아노 의자에 앉아 공연할 때도 같다
+    if (ch === me && GAL.on && GAL.kind === "music" && musCurtain() <= 0.02 && me.y < MUS_STAGE.y - 2) continue; // 닫힌 커튼 뒤를 걸어가는 동안: 몸은 커튼에 가려지니 이름표도 숨긴다 (이름표만 떠다니지 않게)
+    if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && dispY(ch) < MUS_STAGE.y - 2) continue; // 친구가 커튼 뒤·피아노 의자에 있을 때도 같다
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
     // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
@@ -9543,10 +9550,9 @@ function musStartShow(song, mine, queueIdx) {
   for (const k of Object.keys(MUS.bufs)) if (k !== song.id) delete MUS.bufs[k]; // 휴대폰 메모리: 지금 곡만
   const n = MUS.n;
   const spot = mine ? musShowSpot(MUS.show) : "mic", P = musSpotXY(spot);
-  if (mine) musWalkTo(P.x, P.y, () => {
-    me.onStage = true; me.dir = spot === "piano" ? "left" : "down";
-    if (spot === "piano") me.musSeat = MUS_PIANO_SIT; // 피아노 의자에 앉는다
-    if (!MUS.show || MUS.show.n !== n) musLeaveStage(); // 걸어오는 사이 공연이 끝났다 → 무대에 갇히지 않게 내려온다
+  if (mine) musWalkTo(MUS_AISLE_X, (MUS_FLOOR + 0.5) * TILE, () => { // 먼저 무대 바로 앞까지 걸어가서 커튼이 열리기를 기다린다
+    me.dir = "up";
+    if (MUS.show && MUS.show.n === n) MUS.show.atFront = true;
   });
   else if (!me.sitting) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (관객·친구가 앉은 자리는 비켜 앉는다)
     const { b, s } = musFreeSeat();
@@ -9571,7 +9577,19 @@ function musUpdateShow(dt) {
     else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); }
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
-    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
+    if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) {
+      if (!S.mine) { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
+      else if (S.atFront && !S.entering) { // 내 공연: 커튼이 다 열린 다음 무대로 걸어 올라가서 → 자리에 서면 옷이 바뀌고 노래 시작
+        S.entering = true;
+        const spot = musShowSpot(S), P = musSpotXY(spot);
+        musWalkTo(P.x, P.y, () => {
+          me.onStage = true; me.dir = spot === "piano" ? "left" : "down";
+          if (spot === "piano") me.musSeat = MUS_PIANO_SIT; // 피아노 의자에 앉는다
+          if (MUS.show === S && S.phase === "open") { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
+          else musLeaveStage(); // 걸어가는 사이 공연을 그만뒀다 → 무대에 갇히지 않게 내려온다
+        });
+      }
+    }
   } else if (S.phase === "play") {
     S.off += dt;
     const buf = MUS.bufs[S.song.id];
@@ -9632,18 +9650,17 @@ function musWalkTo(tx, ty, after) {
     y = ay; pts.push([x, y]);
   }
   if (toStage && Math.abs(x - MUS_AISLE_X) > 2) { x = MUS_AISLE_X; pts.push([x, y]); }
-  // 무대로 갈 때: 무대 앞까지 걸어가서 → 무대 끝으로 작게 폴짝 → 무대 위를 걸어서 자리로 (멀리 날아가지 않게)
-  const hopAt = toStage ? pts.length : -1;
+  // 무대로 갈 때: 무대 앞까지 걸어가서 → 무대 끝으로 올라서고 → 무대 위를 걸어서 자리로 (날아가지 않게)
   if (toStage) { y = MUS_STAGE_FRONT - 8; pts.push([x, y]); }
   const step = (i) => {
     if (i >= pts.length) { musMoveMe(tx, ty, after, false); return; }
-    musMoveMe(pts[i][0], pts[i][1], () => step(i + 1), i === hopAt);
+    musMoveMe(pts[i][0], pts[i][1], () => step(i + 1), false); // 무대에도 걸어서 올라간다 (뛰지 않는다)
   };
   step(0);
 }
 // 무대에서 내려오기 (가운데 통로 앞으로 폴짝)
 function musLeaveStage() { // 무대 앞 끝까지 걸어가서 → 작게 폴짝 내려온다
-  musMoveMe(MUS_STAGE.x, MUS_STAGE_FRONT - 8, () => musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }), false);
+  musMoveMe(MUS_STAGE.x, MUS_STAGE_FRONT - 8, () => musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }, false), false);
 }
 function musUpdateStageMove(dt) {
   const g = me.stageMove;
