@@ -710,6 +710,8 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const tutu = poses.includes("tutu");                    // 공연 의상: 발레복 (튀튀)
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
+  const balletM = poses.includes("balletm");              // 공연 의상: 남자 발레복 (흰 윗옷 + 금색 허리띠 + 남색 바지)
+  if (balletM) clothes = "#F4F6FB";
   const play = !!(sit && sit.faceLeft) && dir === "side"; // 피아노 의자: 팔을 앞(건반)으로 뻗는다
   const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-", pose || ""].join("_");
   if (spriteCache[key]) return spriteCache[key];
@@ -731,7 +733,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const sx = side ? 0.9 : 1; // 옆모습은 머리를 살짝 좁게
 
   // ---- 다리 (frame: 0 멈춤 / 1·2 번갈아) ----
-  const legCol = clD, shoe = "#8A5A33";
+  const legCol = balletM ? "#34416B" : clD, shoe = balletM ? "#EFE2D0" : "#8A5A33"; // 남자 발레복: 남색 바지 + 연한 발레 신발
   if (sit) {
     if (!back) { // 앞으로 접은 다리 (뒤에서는 몸에 가려 안 보인다)
       rc(12, 23, 3, 3, legCol); rc(17, 23, 3, 3, legCol);
@@ -841,6 +843,11 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   }
 
+  // ---- 남자 발레복: 허리에 금색 띠 ----
+  if (balletM) {
+    if (side) rc(12, 23, 8, 1, "#E0B24A");
+    else { rc(11, 23, 10, 1, "#E0B24A"); if (!back) set(15, 23, "#B8862E"), set(16, 23, "#B8862E"); }
+  }
   // ---- 발레 튀튀: 허리에 둥글게 퍼진 하얀 치마 (여러 겹 끝은 물결) ----
   if (tutu) {
     const T = "#FFFFFF", TL = "#EEF1F8", TD = "#C9CEDF"; // 하얀 튀튀 (끝은 푸른 회색 그림자로 또렷하게)
@@ -1006,7 +1013,7 @@ const ICON_ONLY = { bdayhat_icon: 1, flowerpin_icon: 1 };
 function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", frame = 0, blink = false, sit = false) {
   const gear = propId && typeof propId === "object" ? propId : { head: propId }; // 머리 소품 하나만 줘도 된다
   propId = keepProp(gear.head); // 없앤 소품은 그리지 않는다 (아직 새로고침하지 않은 친구가 보내도)
-  const costume = /(^| )(tutu|tux)( |$)/.test(gear.pose || ""); // 공연 의상을 입으면 모자·어깨(망토·가방)·신발 소품은 잠깐 벗는다
+  const costume = /(^| )(tutu|tux|balletm)( |$)/.test(gear.pose || ""); // 공연 의상을 입으면 모자·어깨(망토·가방)·신발 소품은 잠깐 벗는다
   if (costume) propId = null;
   const capeOn = !costume && (gear.bag === "cape" || propId === "cape"); // 별 망토는 어깨 칸 (예전 기록은 머리 칸에 있을 수 있다)
   if (propId === "cape") propId = null;
@@ -9312,6 +9319,27 @@ function musSongGain(buf) {
   musGainOf.set(buf, g);
   return g;
 }
+// 노래 파일에서 실제로 소리가 나는 구간 [시작 초, 끝 초] (앞뒤 조용한 부분은 빼고). 춤은 이 구간에서만 춘다
+const musSpanOf = new WeakMap();
+function musSoundSpan(buf) {
+  let sp = musSpanOf.get(buf);
+  if (sp) return sp;
+  const d = buf.getChannelData(0), W = 1024, n = Math.floor(d.length / W);
+  const lv = new Float32Array(n);
+  let pk = 0;
+  for (let w = 0; w < n; w++) {
+    let a = 0;
+    for (let i = w * W; i < (w + 1) * W; i += 4) a += d[i] < 0 ? -d[i] : d[i];
+    lv[w] = a / (W / 4); if (lv[w] > pk) pk = lv[w];
+  }
+  const thr = pk * 0.08; // 가장 큰 소리의 8%보다 커야 "소리가 난다"
+  let a = 0, b = n - 1;
+  while (a < n && lv[a] < thr) a++;
+  while (b > a && lv[b] < thr) b--;
+  sp = [a * W / buf.sampleRate, (b + 1) * W / buf.sampleRate];
+  musSpanOf.set(buf, sp);
+  return sp;
+}
 const MUS_CURTAIN_SEC = 2.5;                         // 커튼이 열리고 닫히는 시간
 const MUS_STAGE = { x: 11 * TILE, y: 4.75 * TILE };  // 무대 가운데 (노래하는 자리)
 const MUS_STAGE_FRONT = 5.3 * TILE;                  // 무대 앞 끝
@@ -9374,7 +9402,7 @@ async function musFetch() {
     id: String(s.id), title: String(s.title || "").trim(), nick: String(s.nick || "").trim(),
     desc: String(s.desc || "").trim(), // 노래 소개 (음악 출처 등). 노래가 나오는 동안 화면 아래에 보여 준다
     spot: s.spot === "piano" || s.spot === "dance" ? s.spot : "mic", // 공연자리 (노래마다: 피아노 / 마이크 / 춤)
-    outfit: s.outfit === "tutu" || s.outfit === "tux" ? s.outfit : "", // 공연의상 (노래마다: 원래 옷 / 발레복 / 턱시도)
+    outfit: ["tutu", "balletm", "tux"].includes(s.outfit) ? s.outfit : "", // 공연의상 (노래마다: 원래 옷 / 여자 발레복 / 남자 발레복 / 턱시도)
     ch: s.ch && typeof s.ch === "object" ? s.ch : null,
   }));
 }
@@ -9670,7 +9698,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "발레복", "하얀 발레 치마를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
@@ -9679,9 +9707,10 @@ function musOpenSpotPicker(song) {
   $("songPick").classList.remove("hidden");
 }
 // 공연 의상은 커튼이 다 열린 뒤에 입는다 (커튼이 열리기 전에는 원래 옷)
+const MUS_OUTFITS = ["tutu", "balletm", "tux"]; // 여자 발레복 / 남자 발레복 / 턱시도
 function musOutfit(S) {
   const o = S && S.song && S.song.outfit;
-  if (!(o === "tutu" || o === "tux")) return "";
+  if (!MUS_OUTFITS.includes(o)) return "";
   return S.phase === "play" || S.phase === "end" || S.phase === "close" ? o : "";
 }
 // 옷이 바뀌는 순간: 공연자 둘레에 반짝이가 퐁 (동작 줄이기면 없이 바로 바뀐다)
@@ -9703,7 +9732,9 @@ function musShowSpot(S) {
 const MUS_SPIN = ["down", "right", "up", "left"];
 function musDanceMove(S) {
   if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0, dir: "down", arms: false, moving: false };
-  const t = S.off % 8;
+  const buf = MUS.bufs[S.song.id], sp = buf ? musSoundSpan(buf) : [0, Infinity];
+  if (S.off < sp[0] || S.off > sp[1]) return { x: 0, z: 0, dir: "down", arms: false, moving: false }; // 소리가 나기 전·끝난 뒤에는 가만히
+  const t = (S.off - sp[0]) % 8;
   if (t < 2) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
     const u = t % 1, k = Math.floor(u / 0.25);
     return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
@@ -9886,7 +9917,13 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     const TL = musTitleLines("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), mw - 40);
     const two = TL.lines.length > 1;
     TL.lines.forEach((ln, i) => musText(ln, X, my + (two ? 24 + i * 22 : 32), TL.size, "#FFF3D6", mw - 40));
-    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요", X, my + (two ? 67 : 60), 16, "#FFD98A", mw - 40);
+    // 둘째 줄: 노래가 나오는 동안은 "공연: 닉네임"(4초)과 노래 소개(6초)를 번갈아 보여 준다
+    const who = S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요";
+    const showDesc = S.phase === "play" && S.song.desc && (S.off % 10) >= 4;
+    const line2 = S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : showDesc ? S.song.desc : who;
+    ctx.font = "bold 16px 'Malgun Gothic', sans-serif";
+    const sz2 = ctx.measureText(line2).width <= mw - 40 ? 16 : 14; // 길면 글자를 조금 줄인다
+    musText(line2, X, my + (two ? 67 : 60), sz2, "#FFD98A", mw - 40);
   } else {
     musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
   }
@@ -10052,7 +10089,7 @@ function musicHallFrame(now, dt) {
   musUpdateShow(dt);
   // 노래가 나오는 동안은 아래 안내 자리에 노래 소개(음악 출처)를 보여 준다. 소개가 없거나 공연이 없으면 음악당 안내
   const Sh = MUS.show;
-  updateStickyToast(Sh && Sh.song.desc && Sh.phase !== "end" ? Sh.song.desc : MUS_NOTE);
+  updateStickyToast(Sh && Sh.song.desc && Sh.phase === "play" ? Sh.song.desc : MUS_NOTE); // 노래가 나오기 시작할 때 소개를 아래에도 한 번 보여 준다
   const k = musCurtain();
   updateGalleryButton();
   musUpdateButtons();
