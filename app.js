@@ -3010,7 +3010,7 @@ function updateEnterButton() {
     return;
   }
   const landK = nearestLanding(me.x, me.y), landS = LANDINGS[landK].stand;
-  if (!me.sitting && Math.hypot(me.x - landS.x, me.y - landS.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 2.0 : 1.6)) {
+  if (!me.sitting && Math.hypot(me.x - landS.x, me.y - landS.y) <= TILE * ((nearTarget && nearTarget.type === "boat") ? 3.0 : 2.6)) {
     const next = me.boat ? { type: "boatOff", label: "내리기" } : { type: "boat", label: "배 타기", k: landK };
     if (!nearTarget || nearTarget.type !== next.type || btn.classList.contains("hidden")) {
       setBtnIcon(btn, me.boat ? "door" : "rod", next.label);
@@ -6495,8 +6495,9 @@ function faceDir(a, dx, dy) { // 움직이는 방향으로 바라본다 (멈추�
    - 타는 동안 [내리기]를 누르면 뱃길로 가까운 선착장까지 저어 가서 내린다. 낚시·줍기·건물은 쉰다 */
 const BOAT_SPEED = 90;                                   // 초당 px (천천히)
 const LANDINGS = [
-  { name: "오른쪽 선착장", boat: { x: 46.0 * TILE, y: 17.4 * TILE }, stand: { x: 45.5 * TILE, y: 15.5 * TILE }, dir: "left", pierY: 17 },
-  { name: "왼쪽 아래 선착장", boat: { x: 4.0 * TILE, y: 39.6 * TILE }, stand: { x: 4.0 * TILE, y: 38.3 * TILE }, dir: "up", pierY: 39 },
+  // stand: 선착장 끝 (배 바로 위). 여기서 배로 폴짝 뛰어 타고, 내릴 때도 여기로 폴짝 올라온다 (바다 위를 걷지 않게)
+  { name: "오른쪽 선착장", boat: { x: 46.0 * TILE, y: 17.4 * TILE }, stand: { x: 45.9 * TILE, y: 16.6 * TILE }, dir: "up", pierY: 17 },
+  { name: "왼쪽 아래 선착장", boat: { x: 4.0 * TILE, y: 39.6 * TILE }, stand: { x: 4.0 * TILE, y: 38.6 * TILE }, dir: "up", pierY: 39 },
 ];
 const BOAT_DOCK = LANDINGS[0].boat, BOAT_STAND = LANDINGS[0].stand;
 // 뱃길: 아래쪽 바다는 낚시 데크(36줄)와 낚싯줄·찌에서 떨어진 줄로 지나간다. 가는 길 39.9줄, 오는 길 40.9줄 (엇갈려 지나간다)
@@ -6524,9 +6525,10 @@ function nearestLanding(x, y) {
   LANDINGS.forEach((L, i) => { const d = Math.hypot(x - L.stand.x, y - L.stand.y); if (d < bd) { bd = d; best = i; } });
   return best;
 }
-// 걸어서 타고 내리기 (약 0.6초). after: "boat" 배에 앉는다 / "land" 선착장에 선다
-function beginBoarding(tx, ty, after) {
-  me.boarding = { fx: me.x, fy: me.y, tx, ty, t: 0, dur: 0.6, after };
+// 타고 내리기: 선착장 끝까지 걸어간 뒤 배로 폴짝 / 배에서 선착장 끝으로 폴짝 (바다 위를 걷지 않는다)
+// segs: [{ tx, ty, dur, hop }] 차례로. after: "boat" 배에 앉는다 / "land" 선착장에 선다
+function beginBoarding(segs, after) {
+  me.boarding = { segs, i: 0, fx: me.x, fy: me.y, t: 0, after };
 }
 function startBoat(k) {
   if (me.boat || me.boarding) return;
@@ -6536,7 +6538,12 @@ function startBoat(k) {
   pendingFacility = null; pendingNpc = null; pendingBench = null; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
   $("leaveBtn").classList.add("hidden");
-  beginBoarding(LANDINGS[k].boat.x, LANDINGS[k].boat.y, "boat"); // 선착장에서 배로 걸어 내려간다
+  const L = LANDINGS[k];
+  const walk = Math.hypot(me.x - L.stand.x, me.y - L.stand.y);
+  beginBoarding([
+    { tx: L.stand.x, ty: L.stand.y, dur: Math.min(0.8, walk / PLAYER_SPEED), hop: false }, // 선착장 끝까지 걷기
+    { tx: L.boat.x, ty: L.boat.y, dur: 0.4, hop: true },                                     // 배로 폴짝
+  ], "boat");
   me.boarding.from = k;
   showToast(LANDINGS[1 - k].name + "으로 가요.");
 }
@@ -6553,20 +6560,23 @@ function arriveDock(k) {
   me.boat = null;
   me.x = L.boat.x; me.y = L.boat.y;
   $("boatOffBtn").classList.add("hidden");
-  beginBoarding(L.stand.x, L.stand.y, "land");        // 배에서 선착장으로 걸어 올라간다
+  beginBoarding([{ tx: L.stand.x, ty: L.stand.y, dur: 0.4, hop: true }], "land"); // 배에서 선착장 끝으로 폴짝
   me.boarding.landDir = L.dir;
   sendMyPos(true);
 }
 function updateBoat(dt) {
   if (me.boarding) {
-    const g = me.boarding;
-    g.t = Math.min(g.dur, g.t + dt);
-    const k = g.t / g.dur;
-    me.x = g.fx + (g.tx - g.fx) * k; me.y = g.fy + (g.ty - g.fy) * k;
-    me.moving = k < 1;
-    const dx = g.tx - g.fx, dy = g.ty - g.fy;
-    me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    const g = me.boarding, sg = g.segs[g.i];
+    g.t = Math.min(sg.dur, g.t + dt);
+    const k = sg.dur > 0 ? g.t / sg.dur : 1;
+    me.x = g.fx + (sg.tx - g.fx) * k; me.y = g.fy + (sg.ty - g.fy) * k;
+    me.hopZ = sg.hop ? Math.sin(Math.PI * k) * 22 : 0;  // 폴짝 (위로 살짝 떴다가 내려온다)
+    me.moving = !sg.hop && k < 1;
+    const dx = sg.tx - g.fx, dy = sg.ty - g.fy;
+    if (Math.abs(dx) + Math.abs(dy) > 1) me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    if (k >= 1 && g.i < g.segs.length - 1) { g.i++; g.fx = me.x; g.fy = me.y; g.t = 0; return; } // 다음 동작
     if (k >= 1) {
+      me.hopZ = 0;
       me.boarding = null; me.moving = false;
       if (g.after === "boat") {
         me.boat = { d: 0, back: 0, from: g.from, route: BOAT_ROUTES[g.from] };
@@ -7574,6 +7584,7 @@ function drawCharacter(ch, isMe, now) {
     const t = 1 - (ch.hopUntil - now) / 300;
     hop = Math.sin(t * Math.PI) * 10;
   }
+  if (ch.hopZ) hop += ch.hopZ; // 배에 타고 내릴 때 폴짝
 
   const x = dispX(ch) - cam.x;
   // 앉으면 엉덩이가 의자 면에 닿게 가라앉힌다 (다리가 의자 앞면에 늘어진다)
@@ -8555,15 +8566,27 @@ function carolNote(t, n, dur, type, vol, decay) {
   o.onended = () => { const i = carol.notes.indexOf(o); if (i >= 0) carol.notes.splice(i, 1); try { g.disconnect(); } catch (e) { /* 무시 */ } };
 }
 function carolUp(n) { const m = n.match(/^([A-G]#?)(\d)$/); return m[1] + (Number(m[2]) + 1); } // 한 옥타브 위 (방울 소리)
-// 실제 연주 녹음: 「징글벨」 — 미 공군 미드아메리카 군악대(Starlifter and Roots in Blue) 2020년, 퍼블릭 도메인 (위키미디어 공용)
-const CAROL_FILE = "music/carol_jinglebells.mp3", CAROL_FILE_VOL = 0.5;
+// 실제 연주 녹음: 「Jingle Bells (90bpm)」 — Kevin MacLeod (incompetech.com), CC BY 3.0 (위키미디어 공용). 느리고 방울 소리가 들리는 연주
+// CC BY라서 캐롤이 나오는 동안 버튼 아래에 "음악: Kevin MacLeod (CC BY 3.0)"을 보여 준다 (#carolCredit)
+const CAROL_FILE = "music/carol_jinglebells_slow.mp3", CAROL_FILE_VOL = 0.5;
+// 캐롤 파일(3MB)은 트리 가까이 오면 미리 받아 둔다 → [캐롤 듣기]를 누르면 바로 나온다
+let carolBytes = null;
+function carolPrefetch() {
+  if (!carolBytes) carolBytes = fetch(CAROL_FILE).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })
+    .catch((e) => { carolBytes = null; throw e; });
+  return carolBytes;
+}
 async function carolAudio() {
+  const gen = carol.gen; // 받는 사이에 껐다 켜면 예전 것은 틀지 않는다 (캐롤이 두 겹으로 나오지 않게)
   try {
     if (!musicBufs[CAROL_FILE]) {
-      const res = await fetch(CAROL_FILE);
-      musicBufs[CAROL_FILE] = await audioCtx.decodeAudioData(await res.arrayBuffer());
+      if (!carol.toldWait) { carol.toldWait = true; showToast("징글벨을 준비하고 있어요. 잠깐만 기다려요."); }
+      const bytes = await carolPrefetch();
+      // 예전 사파리도 되게: 콜백 방식으로 풀기 (원본은 남겨 둔다)
+      musicBufs[CAROL_FILE] = await new Promise((ok, no) => audioCtx.decodeAudioData(bytes.slice(0), ok, no));
+      if (carol.master) showToast("징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
     }
-    if (!carol.master) return; // 받는 사이에 껐으면 틀지 않는다
+    if (!carol.master || gen !== carol.gen || carol.notes.length) return; // 받는 사이에 껐거나, 이미 나오고 있으면 틀지 않는다
     const buf = musicBufs[CAROL_FILE], src = audioCtx.createBufferSource(), g = audioCtx.createGain();
     const t0 = audioCtx.currentTime + 0.05, end = t0 + buf.duration;
     src.buffer = buf;
@@ -8577,7 +8600,9 @@ async function carolAudio() {
       if (carol.master) carol.timer = setTimeout(carolLoop, 1500); // 끝나면 잠깐 쉬고 다시
     };
     carol.notes.push(src);
-  } catch (e) { /* 음악을 못 받아도 다른 기능은 그대로 */ }
+  } catch (e) { // 음악을 못 받으면 알려 주고 버튼을 [캐롤 듣기]로 되돌린다 (다른 기능은 그대로)
+    if (carol.master) { carol.wanted = false; carolStop(); showToast("징글벨을 불러오지 못했어요. 다시 눌러 봐요."); }
+  }
 }
 function carolLoop() {
   if (!carol.master) return;
@@ -8599,6 +8624,7 @@ function carolStart() {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
+    carol.gen = (carol.gen || 0) + 1;
     carol.master = audioCtx.createGain();
     carol.master.gain.setValueAtTime(0, audioCtx.currentTime);
     carol.master.connect(audioCtx.destination); // 녹음은 그대로
@@ -8634,8 +8660,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { car
 function updateCarolBtn() {
   const btn = $("carolBtn");
   const d = XMAS ? Math.hypot(me.x - (XMAS_TREE.c + 0.5) * TILE, me.y - (XMAS_TREE.r + 1) * TILE) : Infinity;
+  if (d <= TILE * 7 && !carolBytes && !musicBufs[CAROL_FILE]) carolPrefetch().catch(() => {}); // 트리 가까이 오면 미리 받아 둔다
   const show = !GAL.on && !me.sitting && d <= TILE * (btn.classList.contains("hidden") ? 2.4 : 2.8);
-  if (!show) { if (!btn.classList.contains("hidden")) btn.classList.add("hidden"); return; }
+  const cr = $("carolCredit");
+  if (!show) { if (!btn.classList.contains("hidden")) btn.classList.add("hidden"); if (!cr.classList.contains("hidden")) cr.classList.add("hidden"); return; }
+  cr.classList.toggle("hidden", !carol.wanted); // 캐롤이 나오는 동안 음악 만든 사람 이름
   const label = carol.wanted ? "캐롤 끄기" : "캐롤 듣기";
   if (btn.dataset.label !== label || btn.classList.contains("hidden")) {
     btn.dataset.label = label;
@@ -8644,6 +8673,10 @@ function updateCarolBtn() {
   }
   btn.style.left = ((XMAS_TREE.c + 0.5) * TILE - cam.x) + "px";
   btn.style.top = Math.min(canvas.height - 76, me.y + 44 - cam.y) + "px"; // 캐릭터 발밑 (트리 위 [전등] 버튼과 겹치지 않게)
+  cr.style.left = btn.style.left;
+  let crTop = btn.offsetTop + btn.offsetHeight + 6;             // 버튼 바로 아래
+  if (crTop + 36 > canvas.height) crTop = btn.offsetTop - 40;      // 화면 아래 끝이면 버튼 위에
+  cr.style.top = crTop + "px";
 }
 $("carolBtn").addEventListener("click", () => {
   if (carol.wanted) { carol.wanted = false; carolStop(); showToast("캐롤을 껐어요."); return; }
@@ -8652,7 +8685,9 @@ $("carolBtn").addEventListener("click", () => {
   if (wasOff) { soundPref = true; updateSoundBtn(); }
   wakeAudio(); // 누르는 그 순간에 소리 장치를 깨운다 (휴대폰)
   carol.wanted = true;
-  showToast(wasOff ? "소리를 켰어요. 징글벨이 나와요." : "징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
+  carol.toldWait = false;
+  if (musicBufs[CAROL_FILE]) showToast(wasOff ? "소리를 켰어요. 징글벨이 나와요." : "징글벨이 나와요. 트리에서 멀어지면 꺼져요.");
+  else if (wasOff) showToast("소리를 켰어요.");
 });
 
 function updateGalleryMusic() { // 매 프레임: 소리가 켜져 있고 화면이 보이면 음악, 아니면 바로 끈다

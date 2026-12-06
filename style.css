@@ -1103,3 +1103,11 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .cloud.c3 { animation-duration: 110s; animation-delay: -15s; }
   .cloud.c4 { animation-duration: 88s;  animation-delay: -48s; }
 }
+
+/* 캐롤 음악 만든 사람 (CC BY 표시): [캐롤 끄기] 버튼 바로 아래 */
+.carol-credit {
+  position: absolute; transform: translate(-50%, 0); z-index: 10;
+  font-size: 18px; font-weight: 700; color: var(--choco);
+  background: rgba(255, 248, 236, 0.92); border: 2px solid var(--choco);
+  border-radius: 12px; padding: 4px 12px; white-space: nowrap; pointer-events: none;
+}
