@@ -1088,8 +1088,8 @@ const GIFTS = [
   { id: "gradcap",   name: "졸업 학사모",   emoji: "🎓", head: true, ko: ["졸업학사모", "학사모"] },
   // 눈꽃털모자 3색 (시트 드롭다운 이름: "눈꽃털모자(초록)" 등). id는 영어·숫자만 (시트 "선물" 칸에 그대로 저장)
   { id: "snowhatg",  name: "눈꽃털모자(초록)", emoji: "🧶", head: true, ko: ["눈꽃털모자(초록)", "눈꽃털모자초록", "초록털모자"] },
-  { id: "snowhato",  name: "눈꽃털모자(주황)", emoji: "🧶", head: true, ko: ["눈꽃털모자(주황)", "눈꽃털모자주황", "주황털모자"] },
-  { id: "snowhatk",  name: "눈꽃털모자(검정)", emoji: "🧶", head: true, ko: ["눈꽃털모자(검정)", "눈꽃털모자검정", "검정털모자"] },
+  { id: "snowhatgy", name: "눈꽃털모자(회색)", emoji: "🧶", head: true, ko: ["눈꽃털모자(회색)", "눈꽃털모자회색", "회색털모자"] },
+  { id: "snowhatr",  name: "눈꽃털모자(빨강)", emoji: "🧶", head: true, ko: ["눈꽃털모자(빨강)", "눈꽃털모자빨강", "빨강털모자", "빨간털모자"] },
 ];
 // 소품함·이름표가 함께 쓰도록 기존 소품 목록 뒤에 붙인다 (선물은 시트 O/X로 잠기지 않는다)
 for (const g of GIFTS) PROPS.push({ id: g.id, name: g.name, emoji: g.emoji, unlocked: true, gift: true });
@@ -1106,11 +1106,11 @@ function parseGifts(text) {
   return new Set(String(text || "").split(",").map((s) => s.trim()).filter(isGiftProp));
 }
 
-// 눈꽃털모자 색 (검정은 테두리와 섞이지 않게 아주 짙은 회색)
+// 눈꽃털모자 색: 세이지 초록 · 회색 · 딸기 빨강 (털방울은 모두 크림색)
 const SNOWHAT = {
-  snowhatg: { main: "#4E9A55", light: "#6FBF77", dark: "#2F6B3A", rib: "#3F844A", pom: "#FFFFFF", dot: "#DFF3E2" },
-  snowhato: { main: "#F08A3C", light: "#F7A96B", dark: "#C0602A", rib: "#D9733A", pom: "#FFF3D6", dot: "#FFE6CF" },
-  snowhatk: { main: "#3A3A42", light: "#55555E", dark: "#26262C", rib: "#33333A", pom: "#FFFFFF", dot: "#C9C9D2" },
+  snowhatg:  { main: "#6F9E7A", light: "#8DB897", dark: "#4E7A5A", rib: "#5F8C6A", pom: "#FFF8EC", dot: "#E6F1E6" },
+  snowhatgy: { main: "#9C9AA3", light: "#B7B5BE", dark: "#77757F", rib: "#8A8892", pom: "#FFF8EC", dot: "#EEEDF2" },
+  snowhatr:  { main: "#C95B5E", light: "#DC7E7F", dark: "#9C4146", rib: "#B34E53", pom: "#FFF8EC", dot: "#F6DCDC" },
 };
 // 선물 소품 도트 그림 (20x20, 캐릭터 위에 겹쳐 그림. 머리 소품은 -3칸 위로 올려 그려진다)
 function drawGiftSprite(x, id) {
