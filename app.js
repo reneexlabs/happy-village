@@ -8181,7 +8181,7 @@ function layoutAndDrawLabels(dt) {
   for (const ch of chars) {
     ch._lbl = null; // 숨기는 이름표는 지난 자리에 남아 그려지지 않게 먼저 비운다
     if (ch === me && musMeBehindCurtain()) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
-    if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && me.musSeat) continue; // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
+    if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && (me.musSeat || (MUS.show && MUS.show.mine && musShowSpot(MUS.show) === "dance"))) continue; // 춤출 때도 숨긴다 (점프·회전에 이름표가 흔들리지 않게) // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
     if (ch === me && GAL.on && GAL.kind === "music" && musCurtain() <= 0.02 && me.y < MUS_STAGE.y - 2) continue; // 닫힌 커튼 뒤를 걸어가는 동안: 몸은 커튼에 가려지니 이름표도 숨긴다 (이름표만 떠다니지 않게)
     if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && dispY(ch) < MUS_STAGE.y - 2) continue; // 친구가 커튼 뒤·피아노 의자에 있을 때도 같다
     const prop = PROPS.find((p) => p.id === ch.prop);
@@ -10007,7 +10007,7 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     TL.lines.forEach((ln, i) => musText(ln, X, my + (two ? 24 + i * 22 : 32), TL.size, "#FFF3D6", mw - 40));
     // 둘째 줄: 노래가 나오는 동안은 "공연: 닉네임"(4초)과 노래 소개(6초)를 번갈아 보여 준다
     const who = S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요";
-    const showDesc = S.phase === "play" && S.song.desc && (S.off % 10) >= 4;
+    const showDesc = S.phase === "play" && S.song.desc && (S.off % 10) >= (musShowSpot(S) === "dance" ? 6 : 4); // 춤: 이름표가 없으니 "공연: 이름"을 6초 보여 준다
     const line2 = S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : showDesc ? S.song.desc : who;
     ctx.font = "bold 16px 'Malgun Gothic', sans-serif";
     const sz2 = ctx.measureText(line2).width <= mw - 40 ? 16 : 14; // 길면 글자를 조금 줄인다
