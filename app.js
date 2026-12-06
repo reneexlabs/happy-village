@@ -9221,6 +9221,24 @@ function galWrap(text, maxW, maxLines) {
 const MUS_W = 22;                                    // 방 가로 칸
 const MUS_ROWS = 16;                                 // 0~5 무대, 6 무대 앞, 7·9·11 의자, 8·10·12 통로, 13~14 뒤, 15 아래 벽(문)
 const MUS_VOL = 0.55;
+// 노래마다 녹음 크기가 달라서, 평균 소리를 재서 비슷한 크기로 맞춘다 (곡·연주는 그대로)
+const MUS_TARGET_RMS = 0.078; // 미술관 미뉴에트를 0.55로 틀 때쯤의 크기
+const musGainOf = new WeakMap();
+function musSongGain(buf) {
+  let g = musGainOf.get(buf);
+  if (g !== undefined) return g;
+  let pk = 0, ss = 0, n = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i += 3) { const v = d[i] < 0 ? -d[i] : d[i]; if (v > pk) pk = v; ss += v * v; n++; }
+  }
+  const rms = n ? Math.sqrt(ss / n) : 0;
+  g = rms > 0.0005 ? MUS_TARGET_RMS / rms : MUS_VOL;
+  if (pk > 0) g = Math.min(g, 0.95 / pk); // 너무 커서 소리가 깨지지 않게
+  g = Math.max(0.2, Math.min(6, g));
+  musGainOf.set(buf, g);
+  return g;
+}
 const MUS_CURTAIN_SEC = 2.5;                         // 커튼이 열리고 닫히는 시간
 const MUS_STAGE = { x: 11 * TILE, y: 4.75 * TILE };  // 무대 가운데 (노래하는 자리)
 const MUS_STAGE_FRONT = 5.3 * TILE;                  // 무대 앞 끝
@@ -9303,6 +9321,7 @@ async function musLoad(id) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const ab = musB64ToBuf(res.b64);
     MUS.bufs[id] = await new Promise((ok, no) => audioCtx.decodeAudioData(ab, ok, no));
+    musSongGain(MUS.bufs[id]);
     delete MUS.badIds[id];
   } catch (e) {
     MUS.badIds[id] = Date.now();
@@ -9339,7 +9358,7 @@ function musUpdateAudio() {
     const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
     const t0 = audioCtx.currentTime + 0.05;
     src.buffer = buf;
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(MUS_VOL, t0 + (S.off < 0.5 ? 0.15 : 0.6));
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(musSongGain(buf), t0 + (S.off < 0.5 ? 0.15 : 0.6));
     src.connect(g); g.connect(audioCtx.destination);
     src.start(t0, S.off);
     MUS.src = src; MUS.gain = g; MUS.playKey = key; MUS.t0 = t0; MUS.off0 = S.off;
