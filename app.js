@@ -703,9 +703,14 @@ const SHOE_STYLES = {
 };
 const spriteCache = {};
 // bag: 백팩·크로스백 / shoe: 신발 소품 (캐릭터 그림 안에 함께 그려서 걸음·앉기·춤을 그대로 따라간다)
-function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
+function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
+  const poses = String(pose || "").split(" ");
+  const armsUp = poses.includes("up") && dir === "down"; // 발레: 두 팔 위로 (앞모습)
+  const tutu = poses.includes("tutu");                    // 공연 의상: 발레복 (튀튀)
+  const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
+  if (tux) clothes = "#2F2F3B";
   const play = !!(sit && sit.faceLeft) && dir === "side"; // 피아노 의자: 팔을 앞(건반)으로 뻗는다
-  const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-"].join("_");
+  const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-", pose || ""].join("_");
   if (spriteCache[key]) return spriteCache[key];
 
   const N = 32;
@@ -791,8 +796,8 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
     rc(11, 18, 10, 7, clothes);
     rc(11, 24, 10, 1, clD);      // 옷 아랫단만 살짝 어둡게
     rc(11, 18, 10, 1, clL);      // 어깨선 밝게
-    rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); // 양팔
-    if (!back) {
+    if (!armsUp) { rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); } // 양팔 (두 팔 위로면 머리를 그린 뒤 따로 그린다)
+    if (!back && !armsUp) {
       set(9, 23, bc.main); set(10, 23, bc.main); set(21, 23, bc.main); set(22, 23, bc.main); // 손
     }
   }
@@ -827,6 +832,23 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
     }
   }
 
+  // ---- 발레 튀튀: 허리에 둥글게 퍼진 연분홍 치마 (여러 겹 끝은 물결) ----
+  if (tutu) {
+    const T = "#FFE3EE", TL = "#FFFFFF", TD = "#F4A6C3";
+    if (side) {
+      rc(10, 21, 12, 1, T); rc(9, 22, 14, 1, T); rc(10, 23, 12, 1, TD);
+      for (let c = 10; c < 22; c += 2) set(c, 23, T);
+      set(12, 21, TL); set(16, 21, TL); set(19, 22, TL);
+    } else {
+      rc(9, 21, 14, 1, T); rc(7, 22, 18, 1, T); rc(8, 23, 16, 1, TD);
+      for (let c = 8; c < 24; c += 2) set(c, 23, T);
+      set(11, 21, TL); set(15, 21, TL); set(19, 21, TL); set(9, 22, TL); set(22, 22, TL);
+      if (!armsUp && !back) { // 팔과 손은 치마 위로
+        rc(9, 19, 2, 3, clothes); rc(21, 19, 2, 3, clothes);
+        set(9, 22, bc.main); set(10, 22, bc.main); set(21, 22, bc.main); set(22, 22, bc.main);
+      }
+    }
+  }
   // ---- 머리 (빵, 몸 위에 겹쳐 그림) ----
   if (bread === "loaf") {
     if (side) { // 옆모습: 앞쪽 귀는 얼굴 쪽 모서리에, 뒤쪽 귀는 작게 뒤로 살짝만 보인다
@@ -932,6 +954,27 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
     }
   }
 
+  // ---- 발레: 두 팔을 머리 위로 (앞모습만). 머리 양옆으로 팔이 올라가고 손이 머리 위에서 가까워진다 ----
+  if (tux && !back) { // 턱시도: 흰 셔츠 앞판 + 목에 빨간 나비넥타이
+    const W = "#FFFFFF", R = "#D63A55", RD = "#A3243C";
+    if (side) {
+      rc(19, 18, 1, 5, W);                                   // 셔츠 앞자락
+      set(20, 18, R); set(20, 19, R); set(21, 18, R); set(21, 19, RD); // 나비넥타이 (옆에서 본 모양)
+    } else {
+      rc(14, 19, 4, 2, W); rc(15, 21, 2, 2, W);              // 셔츠 앞판 (V자 옷깃 사이)
+      rc(12, 18, 3, 2, R); rc(17, 18, 3, 2, R);              // 나비넥타이 양 날개
+      set(12, 19, RD); set(19, 19, RD);
+      rc(15, 18, 2, 2, RD);                                  // 가운데 매듭
+    }
+  }
+  if (armsUp) { // 어깨에서 바깥 위로 V자로 쭉 뻗은 두 팔 + 손
+    for (let i = 0; i <= 8; i++) {
+      const r = 19 - i, cl = Math.round(10 - i * 0.75), cr = Math.round(21 + i * 0.75);
+      set(cl, r, clothes); set(cl - 1, r, clothes);
+      set(cr, r, clothes); set(cr + 1, r, clothes);
+    }
+    rc(3, 8, 2, 2, bc.main); rc(27, 8, 2, 2, bc.main);
+  }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
   cv.width = N; cv.height = N;
@@ -965,7 +1008,7 @@ function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", fram
   const draw = (img, dx, dy) => x.drawImage(img, sx + dx * scale, sy + (dy + 32 * (1 - squash)) * scale, S, S * squash);
   if (capeOn && !back) draw(propSprite(dir === "side" ? "cape_side" : "cape_front"), 0, 6); // 앞에서는 어깨 뒤로 살짝, 옆에서는 등 뒤로만
   const bagId = capeOn ? null : gearOk(gear.bag, "bag"); // 어깨 칸: 망토면 가방은 없다
-  draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, gearOk(gear.shoe, "shoe")), 0, 0); // 가방·신발은 캐릭터 그림 안에
+  draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, gearOk(gear.shoe, "shoe"), gear.pose || ""), 0, 0); // 가방·신발은 캐릭터 그림 안에
   if (propId === "scarf") draw(propSprite("scarf"), 0, 0); // 목도리는 앞·뒤 모두 목에 두른다
   else if (propId) {
     const headProp = HEAD_PROPS.includes(propId);
@@ -7992,7 +8035,7 @@ function drawCharacter(ch, isMe, now) {
   const sx = x - S / 2, sy = y - S + 10;
   ctx.save();
   if (dir === "left") { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // 왼쪽은 오른쪽을 뒤집는다
-  drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp }, sx, sy, S, sDir, frame, blink, sitting);
+  drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp, pose: ch.pose }, sx, sy, S, sDir, frame, blink, sitting);
   ctx.restore();
   if (bView) drawBoatAt("front"); // 앞 뱃전·노 젓기 (허리 아래를 가린다)
 
@@ -8041,6 +8084,11 @@ function layoutAndDrawLabels(dt) {
   // 우리 반 바구니 표시(왼쪽 위) 자리는 이름표가 피해 간다
   const hudR = basketHudRect();
   if (hudR) placed.push(hudR);
+  // 음악당: 무대에서 공연하는 캐릭터 몸은 객석 이름표가 가리지 않게 피해 간다
+  if (GAL.on && GAL.kind === "music" && MUS.actor && MUS.show && !MUS.show.mine && musCurtain() > 0.02) {
+    const a = MUS.actor;
+    placed.push({ x: a.x - cam.x - CHAR_SIZE * 0.4, y: a.y - cam.y - CHAR_SIZE + 4, w: CHAR_SIZE * 0.8, h: CHAR_SIZE + 8 });
+  }
   // 상어 "부캉이" 이름표: 등지느러미 위. 학생 이름표가 이 자리를 피해 간다
   let sharkLbl = null;
   if (seaShark && !GAL.on && (seaShark.fade == null || seaShark.fade > 0.5)) { // 물속에 들어가 있으면 이름표도 숨긴다
@@ -8372,7 +8420,7 @@ function exitGallery() {
   musStopAudio();  // 음악당 노래
   MUS.show = null;
   if (me.sitting) standUp();
-  me.onStage = false; me.stageMove = null; me.hopZ = 0; me.musSeat = null;
+  me.onStage = false; me.stageMove = null; me.hopZ = 0; me.musSeat = null; me.pose = null;
   MUS.hearts.length = 0; MUS.notes.length = 0;
   ["stageBtn", "listenBtn", "clapBtn", "songPick"].forEach((id) => $(id).classList.add("hidden"));
   me.path = []; pendingGal = null;
@@ -9315,7 +9363,8 @@ async function musFetch() {
   MUS.songs = res.songs.filter((s) => s && s.id).slice(0, 40).map((s) => ({
     id: String(s.id), title: String(s.title || "").trim(), nick: String(s.nick || "").trim(),
     desc: String(s.desc || "").trim(), // 노래 소개 (음악 출처 등). 노래가 나오는 동안 화면 아래에 보여 준다
-    spot: s.spot === "piano" ? "piano" : "mic", // 공연자리 (노래마다: 피아노 / 마이크)
+    spot: s.spot === "piano" || s.spot === "dance" ? s.spot : "mic", // 공연자리 (노래마다: 피아노 / 마이크 / 춤)
+    outfit: s.outfit === "tutu" || s.outfit === "tux" ? s.outfit : "", // 공연의상 (노래마다: 원래 옷 / 발레복 / 턱시도)
     ch: s.ch && typeof s.ch === "object" ? s.ch : null,
   }));
 }
@@ -9459,7 +9508,7 @@ function musMoveMe(tx, ty, after, hop = true) {
   if (me.sitting) standUp();
   me.path = []; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
-  me.onStage = false; me.musSeat = null;
+  me.onStage = false; me.musSeat = null; me.pose = null;
   const d = Math.hypot(tx - me.x, ty - me.y);
   me.stageMove = { fx: me.x, fy: me.y, tx, ty, t: 0, after, hop, dur: hop ? Math.max(0.5, Math.min(2, d / PLAYER_SPEED)) : Math.max(0.15, d / PLAYER_SPEED) };
 }
@@ -9590,29 +9639,53 @@ function musStageBtnClick() {
   const mine = musMySongs();
   if (mine.length) musOpenSpotPicker(mine[0]);
 }
-// 무대에 올라가기 전에 고른다: 마이크 앞에 서기 / 피아노 치기. 고른 자리는 시트에 저장해서 친구가 내 노래를 들을 때도 그 자리에서 공연한다
-function musOpenSpotPicker(song) {
-  closeModals();
-  $("songPickTitle").textContent = "어떻게 공연할까요?";
+// 무대에 올라가기 전에 고른다: ① 공연자리 (마이크 / 피아노 / 춤) ② 공연 의상 (원래 옷 / 발레복)
+// 고른 것은 시트 노래 탭에 저장해서, 친구가 내 노래를 들을 때도 같은 자리·같은 옷으로 공연한다
+function musPickList(title, opts, onPick) {
+  $("songPickTitle").textContent = title;
   const list = $("songPickList");
   list.innerHTML = "";
-  [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"]].forEach(([spot, ico, t, sub]) => {
+  opts.forEach(([val, ico, t, sub]) => {
     const b = document.createElement("button");
     b.className = "song-card";
     b.innerHTML = '<span class="song-all-ico">' + ico + '</span><span class="song-text"><b>' + t + '</b><small>' + sub + '</small></span>';
-    b.addEventListener("click", () => {
-      song.spot = spot; // 이 노래의 공연자리 (시트 노래 탭에도 저장 → 친구가 이 노래를 들을 때도 같은 자리)
-      if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot });
+    b.addEventListener("click", () => onPick(val));
+    list.appendChild(b);
+  });
+}
+function musOpenSpotPicker(song) {
+  closeModals();
+  musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "발레복", "분홍 발레 치마를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
+      song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
+      if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
     });
-    list.appendChild(b);
   });
   $("songPick").classList.remove("hidden");
 }
+function musOutfit(S) { const o = S && S.song && S.song.outfit; return o === "tutu" || o === "tux" ? o : ""; }
+function musPoseStr(arms, S) { return [arms ? "up" : "", musOutfit(S)].filter(Boolean).join(" ") || null; }
 // 이 공연은 어디서 하나: 노래마다 정해진 공연자리 (시트 노래 탭. 비어 있으면 마이크)
 const MUS_PIANO_SIT = { faceLeft: true };
 function musShowSpot(S) {
-  return S && S.song.spot === "piano" ? "piano" : "mic";
+  return S && (S.song.spot === "piano" || S.song.spot === "dance") ? S.song.spot : "mic";
+}
+// 발레 (춤): 노래 시간에 맞춰 8초마다 되풀이. 빙글 돌기(2초) → 까치발 옆걸음(3초) → 두 팔 위로(2초) → 쉬기(1초)
+const MUS_SPIN = ["down", "right", "up", "left"];
+function musDanceMove(S) {
+  if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+  const t = S.off % 8;
+  if (t < 2) { // 빙글 돌기: 0.5초마다 앞 → 옆 → 뒤 → 옆
+    const k = Math.floor(t / 0.5);
+    return { x: 0, z: Math.abs(Math.sin((t % 0.5) / 0.5 * Math.PI)) * 3, dir: MUS_SPIN[k], arms: false, moving: false };
+  }
+  if (t < 5) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 걸음마다 살짝 폴짝
+    const u = (t - 2) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
+    return { x, z: Math.abs(Math.sin((t - 2) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: false, moving: true };
+  }
+  if (t < 7) return { x: 0, z: Math.abs(Math.sin((t - 5) / 1 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로
+  return { x: 0, z: 0, dir: "down", arms: false, moving: false };
 }
 function musSpotXY(spot) { return spot === "piano" ? MUS_PIANO_SEAT : MUS_STAGE; }
 
@@ -9868,9 +9941,15 @@ function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내
   const spot = musShowSpot(S), P = musSpotXY(spot);
   a.x = P.x; a.y = P.y; a.dir = spot === "piano" ? "left" : "down";
   a.musSeat = spot === "piano" ? MUS_PIANO_SIT : null;
-  const sw = musSway();
-  a.x += sw.x;
-  a.hopZ = musJumpZ() + sw.z; // 노래하는 동안 살짝 흔들흔들, 박수를 받으면 폴짝
+  if (spot === "dance") { // 발레
+    const dm = musDanceMove(S);
+    a.x += dm.x; a.dir = dm.dir; a.pose = musPoseStr(dm.arms, S); a.moving = dm.moving;
+    a.hopZ = musJumpZ() + dm.z;
+  } else {
+    const sw = musSway();
+    a.x += sw.x; a.pose = musPoseStr(false, S); a.moving = false;
+    a.hopZ = musJumpZ() + sw.z; // 노래하는 동안 살짝 흔들흔들, 박수를 받으면 폴짝
+  }
   return a;
 }
 function musDrawLights() {
@@ -9913,9 +9992,16 @@ const MUS_NOTE = "객석에 친구가 보이지만, 무대에는 내가 고른 �
 function musicHallFrame(now, dt) {
   musUpdateStageMove(dt);
   if (me.onStage && !me.stageMove) { // 내 공연: 노래하는 동안 살짝 흔들흔들, 박수를 받으면 폴짝
-    const sw = musSway(), P = musSpotXY(musShowSpot(MUS.show));
-    me.hopZ = musJumpZ() + sw.z;
-    if (MUS.show && MUS.show.mine) me.x = P.x + sw.x;
+    const spot = musShowSpot(MUS.show), P = musSpotXY(spot);
+    if (MUS.show && MUS.show.mine && spot === "dance") { // 내 공연: 발레
+      const dm = musDanceMove(MUS.show);
+      me.x = P.x + dm.x; me.dir = dm.dir; me.pose = musPoseStr(dm.arms, MUS.show); me.moving = dm.moving;
+      me.hopZ = musJumpZ() + dm.z;
+    } else {
+      const sw = musSway();
+      me.hopZ = musJumpZ() + sw.z; me.pose = MUS.show && MUS.show.mine ? musPoseStr(false, MUS.show) : null;
+      if (MUS.show && MUS.show.mine) me.x = P.x + sw.x;
+    }
   }
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt); // 객석의 친구들
@@ -9962,7 +10048,7 @@ function musicHallFrame(now, dt) {
     const perf = musPerformer(k, now);
     if (perf) items.push({ y: perf.y, draw: () => drawCharacter(perf, false, now) });
     const pianoShow = MUS.show && musShowSpot(MUS.show) === "piano";
-    if (MUS.show && k > 0.02 && !pianoShow) items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
+    if (MUS.show && k > 0.02 && musShowSpot(MUS.show) === "mic") items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
     items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano });
     items.push({ y: MUS_PIANO_SEAT.y + 1, draw: musDrawPianoBench }); // 앉은 사람 바로 다음에 그린다 // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
     const meFront = (MUS.show && MUS.show.mine) || me.onStage || me.stageMove; // 내가 무대에 서면 커튼 앞에 선다
