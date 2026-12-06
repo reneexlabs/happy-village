@@ -1,5 +1,5 @@
 /* ============================================================
-   소보로섬 마을 - 1단계 (서버 없이 화면만, 가짜 데이터)
+   소보로섬 - 1단계 (서버 없이 화면만, 가짜 데이터)
    - 마을 지도 / 내 캐릭터 이동 / 시설 카드 / 소품 입기
    ============================================================ */
 "use strict";
@@ -6314,7 +6314,7 @@ function drawPhoto() {
   x.fillText(me.name, W / 2, H - 58);
   x.font = "12px 'Malgun Gothic', sans-serif";
   x.fillStyle = "#8A5A33";
-  x.fillText("소보로섬 마을", W / 2, H - 38);
+  x.fillText("소보로섬", W / 2, H - 38);
 }
 
 $("photoBtn").addEventListener("click", () => { drawPhoto(); $("photo").classList.remove("hidden"); });
