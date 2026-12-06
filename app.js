@@ -9927,6 +9927,36 @@ function musDrawRoom() {
   const ax = dx + dw / 2, ay = dy - 13;
   ctx.beginPath(); ctx.moveTo(ax - 8, ay - 4); ctx.lineTo(ax + 8, ay - 4); ctx.lineTo(ax, ay + 5); ctx.closePath(); ctx.fill();
 }
+// 무대 앞 오케스트라석: 무대 바로 아래 낮은 곳에 연주자 머리·보면대 불빛·바이올린 활 (보기만 하는 장식. 걷는 길은 그대로)
+// 노래가 나오는 동안만 활이 움직인다 (동작 줄이기면 가만히)
+const MUS_PIT_COLS = ["#E8B07A", "#D9A066", "#F2C98A", "#C98B55"];
+function musDrawPit() {
+  const cx = cam.x, cy = cam.y, W = MUS_W * TILE, F = MUS_FLOOR * TILE, y0 = MUS_STAGE_FRONT + 4, h = F - 2 - y0;
+  const a0 = 10 * TILE + 6, a1 = 12 * TILE - 6;                // 가운데 통로 앞: 오케스트라석 대신 무대로 올라가는 계단
+  ctx.fillStyle = "#24161C"; ctx.fillRect(TILE + 6 - cx, y0 - cy, a0 - TILE - 10, h); ctx.fillRect(a1 + 4 - cx, y0 - cy, W - TILE - 10 - a1, h);
+  const sh = (F - MUS_STAGE_FRONT) / 3;
+  for (let k = 0; k < 3; k++) {
+    const sy = MUS_STAGE_FRONT + k * sh - cy;
+    ctx.fillStyle = k % 2 ? "#B57A45" : "#C98E55"; ctx.fillRect(a0 - cx, sy, a1 - a0, sh);
+    ctx.fillStyle = "#E0B24A"; ctx.fillRect(a0 - cx, sy, a1 - a0, 2);
+  }
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(a0 - cx, MUS_STAGE_FRONT - cy, a1 - a0, F - MUS_STAGE_FRONT);
+  const t = performance.now() / 1000, S = MUS.show, playing = !REDUCED && S && S.phase === "play";
+  let i = 0;
+  for (let x = TILE + 30; x < W - TILE - 20; x += 34, i++) {
+    if (x > 10 * TILE - 10 && x < 12 * TILE + 10) continue; // 가운데 통로 앞은 비운다
+    const X = x - cx, Y = y0 - cy;
+    ctx.fillStyle = MUS_PIT_COLS[i % 4]; ctx.beginPath(); ctx.arc(X, Y + h + 1, 8, Math.PI, 0); ctx.fill(); // 연주자 머리 (빵 윗부분)
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
+    const a = REDUCED ? 0.35 : 0.35 + 0.1 * Math.sin(t * 1.5 + i);
+    ctx.fillStyle = `rgba(255,214,120,${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(X + 12, Y + 8, 7, 0, Math.PI * 2); ctx.fill(); // 보면대 불빛
+    ctx.fillStyle = "#FFE7A3"; ctx.fillRect(X + 9, Y + 5, 7, 4);
+    ctx.fillStyle = "#1A1016"; ctx.fillRect(X + 12, Y + 9, 1, h - 9);
+    const bx = playing ? Math.sin(t * 3 + i) * 3 : 0;         // 바이올린 활
+    ctx.strokeStyle = "#C9A26A"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X - 9 + bx, Y + h - 10); ctx.lineTo(X + 3 + bx, Y + h - 4); ctx.stroke();
+  }
+}
 function musDrawSideCurtains() {
   const cx = cam.x, cy = cam.y, W = MUS_W * TILE;
   for (const [x0, x1] of [[TILE, 3 * TILE], [19 * TILE, W - TILE]]) {
@@ -10194,6 +10224,7 @@ function musicHallFrame(now, dt) {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     musDrawRoom();
+    musDrawPit();
     musDrawSideCurtains();
     musDrawLights();
     drawWalkMarker(now);
