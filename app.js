@@ -8179,6 +8179,7 @@ function layoutAndDrawLabels(dt) {
     }
   }
   for (const ch of chars) {
+    ch._lbl = null; // 숨기는 이름표는 지난 자리에 남아 그려지지 않게 먼저 비운다
     if (ch === me && musMeBehindCurtain()) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
     if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && me.musSeat) continue; // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
     if (ch === me && GAL.on && GAL.kind === "music" && musCurtain() <= 0.02 && me.y < MUS_STAGE.y - 2) continue; // 닫힌 커튼 뒤를 걸어가는 동안: 몸은 커튼에 가려지니 이름표도 숨긴다 (이름표만 떠다니지 않게)
@@ -8224,6 +8225,7 @@ function layoutAndDrawLabels(dt) {
   // 1) 꼬리 먼저: 얇게, 이름표 상자 뒤에 깔리게
   for (const ch of chars) {
     const L = ch._lbl;
+    if (!L) continue;
     const hx = dispX(ch) - cam.x;
     const hy = dispY(ch) - cam.y - CHAR_SIZE + 8;
     if (Math.hypot(L.x - hx, L.ly + 11 - hy) > 14) {
@@ -8250,6 +8252,7 @@ function layoutAndDrawLabels(dt) {
   // 2) 상자: 친구 먼저, 내 것은 맨 마지막(항상 맨 앞, 절대 가려지지 않음)
   for (let i = chars.length - 1; i >= 0; i--) {
     const ch = chars[i], L = ch._lbl;
+    if (!L) continue;
     ctx.fillStyle = (ch === me) ? "rgba(246,194,68,0.95)" : "rgba(255,255,255,0.92)";
     ctx.strokeStyle = OUTLINE;
     ctx.lineWidth = 2;
