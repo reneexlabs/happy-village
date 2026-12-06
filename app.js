@@ -704,7 +704,8 @@ const SHOE_STYLES = {
 const spriteCache = {};
 // bag: 백팩·크로스백 / shoe: 신발 소품 (캐릭터 그림 안에 함께 그려서 걸음·앉기·춤을 그대로 따라간다)
 function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
-  const key = [bread, clothes, dir, frame, blink ? 1 : 0, sit ? 1 : 0, bag || "-", shoeId || "-"].join("_");
+  const play = !!(sit && sit.faceLeft) && dir === "side"; // 피아노 의자: 팔을 앞(건반)으로 뻗는다
+  const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-"].join("_");
   if (spriteCache[key]) return spriteCache[key];
 
   const N = 32;
@@ -779,8 +780,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId) {
     rc(12, 18, 8, 7, clothes);
     rc(12, 24, 8, 1, clD);       // 옷 아랫단만 살짝 어둡게
     rc(12, 18, 8, 1, clL);       // 어깨선 밝게
-    rc(18, 19, 2, 4, clothes);   // 앞팔 하나만 보인다
-    set(18, 23, bc.main); set(19, 23, bc.main); // 손
+    if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
+      rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
+      set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 손
+    } else { // 앞팔: 몸 앞쪽에 붙어 있고, 몸과 사이에 접힌 줄이 있어서 팔로 보인다
+      rc(19, 19, 2, 4, clothes); rc(18, 19, 1, 4, clD); rc(20, 19, 1, 4, clD);
+      set(19, 23, bc.main); set(20, 23, bc.main); // 손
+    }
   } else {
     rc(11, 18, 10, 7, clothes);
     rc(11, 24, 10, 1, clD);      // 옷 아랫단만 살짝 어둡게
