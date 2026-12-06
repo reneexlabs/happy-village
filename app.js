@@ -712,8 +712,8 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   if (tux) clothes = "#2F2F3B";
   const balletM = poses.includes("balletm");              // 공연 의상: 남자 발레복 (흰 윗옷 + 파란 장식 + 검은 바지 + 하얀 슈즈)
   if (balletM) clothes = "#F4F6FB";
-  const dress = poses.includes("dress");                  // 공연 의상: 드레스 (발목까지 오는 자주색 긴 드레스)
-  if (dress) clothes = "#A8386A";
+  const dress = poses.includes("dress");                  // 공연 의상: 드레스 (발목까지 오는 하늘색 긴 드레스)
+  if (dress) clothes = "#6FB6E8";
   const play = !!(sit && sit.faceLeft) && dir === "side"; // 피아노 의자: 팔을 앞(건반)으로 뻗는다
   const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-", pose || ""].join("_");
   if (spriteCache[key]) return spriteCache[key];
@@ -850,26 +850,25 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   }
 
-  // ---- 남자 발레복 (무대 왕자 옷): 흰 윗옷 + 파란 V자 장식·아랫단 + 가운데 금단추, 허리까지 올라온 검은 바지 ----
+  // ---- 남자 발레복 (무대 왕자 옷): 흰 윗옷 + 파란 V자 장식·아랫단 (메달처럼 보이지 않게 금단추는 없앤다), 허리까지 올라온 검은 바지 ----
   if (balletM) {
-    const NV = "#26262E", NVL = "#3A3A46", TR = "#3D5BB5", GB = "#F2C94C";
+    const NV = "#26262E", NVL = "#3A3A46", TR = "#3D5BB5";
     if (side) {
       rc(12, 23, 8, 2, NV); rc(12, 23, 8, 1, NVL);  // 바지 (허리까지)
       rc(12, 22, 8, 1, TR);                         // 윗옷 아랫단 장식
-      set(19, 19, TR); set(18, 20, TR); set(19, 21, GB); // 앞섶 장식 + 단추
+      set(19, 19, TR); set(18, 20, TR); // 앞섶 장식
     } else {
       rc(11, 23, 10, 2, NV); rc(11, 23, 10, 1, NVL);
       rc(11, 22, 10, 1, TR);                        // 아랫단 장식
       if (!back) {
         set(12, 18, TR); set(13, 19, TR); set(14, 20, TR); set(15, 21, TR); // V자 장식 (왼쪽)
         set(19, 18, TR); set(18, 19, TR); set(17, 20, TR); set(16, 21, TR); // V자 장식 (오른쪽)
-        set(15, 19, GB); set(16, 19, GB); set(15, 20, GB); set(16, 20, GB); // 가운데 금단추
       }
     }
   }
   // ---- 드레스: 허리에서 넓게 퍼지는 공주 드레스 (치맛단 물결 + 반짝이, 허리에 얇은 리본 띠) ----
   if (dress) {
-    const D = "#A8386A", DD = "#7E2550", DL = "#C9568A", SP = "#FFE7A3", RB = "#F6B3CD";
+    const D = "#6FB6E8", DD = "#3F86C2", DL = "#A9D8F5", SP = "#FFFFFF", RB = "#E8F6FF";
     const rows = sit ? [[10, 12], [9, 14], [8, 16], [8, 16]]                                      // 앉으면 무릎까지만
                      : [[10, 12], [9, 14], [8, 16], [7, 18], [6, 20], [6, 20], [5, 22]];            // [시작 칸, 너비]
     const last = rows.length - 1;
@@ -1058,7 +1057,9 @@ function drawBread(x, breadId, clothesHex, propId, sx, sy, S, dir = "down", fram
   const back = dir === "up";
   // 앉으면 몸을 웅크려 조금 낮아진다 (발 위치는 그대로)
   const squash = sit ? 0.86 : 1;
-  const draw = (img, dx, dy) => x.drawImage(img, sx + dx * scale, sy + (dy + 32 * (1 - squash)) * scale, S, S * squash);
+  // 피아노 의자(옆모습): 다리를 앞으로 접어 몸 아래가 짧아지므로, 그만큼 내려 방석에 딱 앉게 한다
+  const sitDrop = sit && sit.faceLeft && dir === "side" ? 4 : 0;
+  const draw = (img, dx, dy) => x.drawImage(img, sx + dx * scale, sy + (dy + 32 * (1 - squash) + sitDrop) * scale, S, S * squash);
   if (capeOn && !back) draw(propSprite(dir === "side" ? "cape_side" : "cape_front"), 0, 6); // 앞에서는 어깨 뒤로 살짝, 옆에서는 등 뒤로만
   const bagId = capeOn || costume ? null : gearOk(gear.bag, "bag"); // 어깨 칸: 망토면 가방은 없다
   draw(charSprite(breadId, clothesHex, dir, frame, blink, sit, bagId, costume ? null : gearOk(gear.shoe, "shoe"), gear.pose || ""), 0, 0); // 가방·신발은 캐릭터 그림 안에
@@ -3389,21 +3390,20 @@ function updateEnterButton() {
   const dT = XMAS ? Math.hypot(me.x - tX, me.y - tY) : Infinity;
   const tOk = dT <= ((nearTarget && nearTarget.type === "xmas") ? TILE * 2.8 : TILE * 2.4);
   let next = null;
-  if (tOk && (!nOk || dT <= dN) && (!bOk || dT <= dB) && (!fOk || dT <= dF)) {
+  if (tOk && (!nOk || dT <= dN) && (!fOk || dT <= dF)) {
     next = { type: "xmas", label: xmasLightsOn ? "전등 끄기" : "전등 켜기", x: tX, topY: tY - 150 };
   }
-  else if (nOk && (!bOk || dN <= dB) && (!fOk || dN <= dF)) {
+  else if (nOk && (!fOk || dN <= dF)) {
     // 버튼은 촌장 발밑에 (머리 위 말풍선·"!"를 가리지 않게)
     const label = hostTip && performance.now() < hostTip.until ? "미션 다시 듣기" : "이야기하기";
     next = { type: "npc", n: npc, label, x: npc.x, topY: npc.y + 78 };
   }
-  else if (bOk && (!fOk || dB <= dF)) {
-    // 버튼은 나와 가장 가까운 자리 위에 뜬다 (긴 의자에서 멀리 뜨지 않게)
-    let bx = benchCX(bestB), bd = Infinity;
-    for (const s of bestB.seats) { const d = Math.abs(me.x - s.x); if (d < bd) { bd = d; bx = s.x; } }
-    next = { type: "bench", b: bestB, x: bx, topY: bestB.r * TILE - 42 };
-  }
   else if (fOk) next = { type: "facility", f: bestF, x: bestF.doorX, topY: bestF.rect.y - 8 };
+  if (!next && bOk) { // 벤치: [앉기] 버튼 없이 벤치를 누르면 앉는다 (스페이스·엔터로도 그대로 앉는다)
+    nearTarget = { type: "bench", b: bestB }; nearFacility = null;
+    btn.classList.add("hidden");
+    return;
+  }
   if (!next) {
     if (nearTarget) { nearTarget = null; nearFacility = null; btn.classList.add("hidden"); }
     return;
@@ -8584,6 +8584,10 @@ function updateGalleryButton() {
     if (nearTarget) { nearTarget = null; btn.classList.add("hidden"); }
     return;
   }
+  if (next.type === "bench" || next.type === "musStand") { // 음악당 의자: 버튼 없이 의자를 누르면 앉고, 다른 곳을 누르면 일어나 걸어간다 (스페이스·엔터로도 그대로)
+    nearTarget = next; btn.classList.add("hidden");
+    return;
+  }
   const changed = !nearTarget || nearTarget.type !== next.type || nearTarget.s !== next.s || nearTarget.b !== next.b || btn.classList.contains("hidden");
   nearTarget = next;
   if (changed) {
@@ -9741,7 +9745,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 검은 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "자주색 긴 드레스를 입어요", "filter: hue-rotate(115deg) saturate(1.2)"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 검은 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "하늘색 긴 드레스를 입어요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
@@ -10158,7 +10162,7 @@ function musicHallFrame(now, dt) {
     const pianoShow = MUS.show && musShowSpot(MUS.show) === "piano";
     if (MUS.show && k > 0.02 && musShowSpot(MUS.show) === "mic") items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
     items.push({ y: pianoShow ? MUS_PIANO_SEAT.y - 1 : MUS_STAGE.y - 4, draw: musDrawPiano });
-    items.push({ y: MUS_PIANO_SEAT.y + 1, draw: musDrawPianoBench }); // 앉은 사람 바로 다음에 그린다 // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
+    items.push({ y: MUS_PIANO_SEAT.y - 0.5, draw: musDrawPianoBench }); // 앉은 사람보다 먼저 그린다 (다리와 발이 의자 앞으로 보이게) // 그랜드 피아노: 늘 커튼보다 먼저 그린다 (커튼이 닫히면 가려진다)
     // 내가 무대에 서면 커튼 앞에 선다. 다만 공연 전 커튼이 닫혀 있는 동안은 커튼 뒤에서 기다린다 (커튼이 열리면 짠 하고 보인다)
     const meFront = !musMeBehindCurtain() && ((MUS.show && MUS.show.mine) || me.onStage || me.stageMove);
     items.push({ y: meFront ? MUS_STAGE.y - 2 : MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
