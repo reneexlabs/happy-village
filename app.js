@@ -7745,7 +7745,8 @@ function openArtView(w) {
   img.referrerPolicy = "no-referrer";
   img.alt = w.title || HALL().word;
   tryNext();
-  $("artViewTitle").textContent = w.title || HALL().noName;
+  $("artViewTitle").textContent = w.title || "";               // 제목이 없으면 비워 둔다
+  $("artViewTitle").classList.toggle("hidden", !w.title);
   $("artViewNick").textContent = w.nick ? "만든 사람: " + w.nick : "";
   $("artViewDesc").textContent = w.desc || HALL().noDesc;
   $("artViewDesc").scrollTop = 0;
@@ -7800,9 +7801,8 @@ function drawGalleryWall(wallTop, x0, x1) { // 벽 한 줄 (몰딩 + 벽면 + �
   ctx.fillStyle = GW.paintL;
   for (let xx = x0 + 10; xx < x1; xx += 20) ctx.fillRect(xx - cam.x, y + 22, 3, 128); // 아주 옅은 줄무늬 벽지
   ctx.fillStyle = GW.gold; ctx.fillRect(X, y + 150, w, 3);             // 의자 높이 금색 띠
-  ctx.fillStyle = GW.wains; ctx.fillRect(X, y + 153, w, 37);           // 아래 판넬
-  ctx.strokeStyle = GW.wainsD; ctx.lineWidth = 2;
-  for (let xx = x0 + 6; xx + 68 <= x1; xx += 80) ctx.strokeRect(xx - cam.x + 0.5, y + 159.5, 68, 24);
+  ctx.fillStyle = GW.wains; ctx.fillRect(X, y + 153, w, 37);           // 아래 판넬 (네모 무늬 없이 단정하게)
+  ctx.fillStyle = GW.wainsD; ctx.fillRect(X, y + 186, w, 4);           // 걸레받이 위 그늘 한 줄
   ctx.fillStyle = GW.base; ctx.fillRect(X, y + 190, w, 10);            // 걸레받이
   ctx.fillStyle = OUTLINE; ctx.fillRect(X, y + 199, w, 2);
 }
@@ -8347,11 +8347,11 @@ function drawGalleryFrame(s, now) {
     ctx.fillStyle = "rgba(122,82,54,0.12)"; ctx.fillRect(ax + 10, ay + 10, A.w - 20, A.h - 20);
   } else if (w.state === "ok" && w.img) {
     // 비율 그대로 액자 안에 (찌그러지지 않게). 남는 자리는 액자 바탕색
-    const iw = w.img.naturalWidth, ih = w.img.naturalHeight;
-    const k = Math.min(A.w / iw, A.h / ih);
-    const dw = iw * k, dh = ih * k;
+    const iw = w.img.naturalWidth, ih = w.img.naturalHeight, PAD = 4; // 액자 바탕 안쪽 여백
+    const k = Math.min((A.w - PAD * 2) / iw, (A.h - PAD * 2) / ih);
+    const dw = Math.round(iw * k), dh = Math.round(ih * k);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(w.img, ax + (A.w - dw) / 2, ay + (A.h - dh) / 2, dw, dh);
+    ctx.drawImage(w.img, Math.round(ax + (A.w - dw) / 2), Math.round(ay + (A.h - dh) / 2), dw, dh);
     ctx.imageSmoothingEnabled = false;
   } else if (w.state === "fail") {
     ctx.font = "bold 18px 'Malgun Gothic', sans-serif";
@@ -8363,21 +8363,22 @@ function drawGalleryFrame(s, now) {
   ctx.strokeStyle = "rgba(74,46,20,0.5)"; ctx.lineWidth = 1; ctx.strokeRect(ax + 0.5, ay + 0.5, A.w - 1, A.h - 1);
   // 작품 설명 카드: 액자 아래 작은 크림색 카드 (작품 이름 두 줄까지 + 닉네임). 항상 보인다
   if (!w) return;
-  const CW = 136, padX = 7;
-  ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
-  const tLines = galWrap(w.title || HALL().noName, CW - padX * 2, 2);
+  const CW = F.w, padX = 8, LH = 14; // 액자와 같은 너비
+  ctx.font = "bold 12px 'Malgun Gothic', sans-serif";
+  const tLines = w.title ? galWrap(w.title, CW - padX * 2, 2) : []; // 제목이 없으면 제목 줄을 그리지 않는다
   const nick = w.nick || "";
-  const ch = 5 + tLines.length * 15 + (nick ? 14 : 0) + 4;
-  const cx = (F.x + F.w / 2) - cam.x, cy = F.y + F.h + 4 - cam.y;
-  ctx.fillStyle = "rgba(60,40,20,0.15)"; ctx.fillRect(cx - CW / 2 + 2, cy + 2, CW, ch); // 살짝 그림자
+  if (!tLines.length && !nick) return;                               // 제목도 닉네임도 없으면 카드를 달지 않는다
+  const ch = 4 + tLines.length * LH + (nick ? 13 : 0) + 3;            // 가장 커도 44 → 벽(걸레받이 위) 안에 들어간다
+  const cx = (F.x + F.w / 2) - cam.x, cy = F.y + F.h - cam.y;        // 액자 바로 아래에 딱 붙인다
+  ctx.fillStyle = "rgba(60,40,20,0.15)"; ctx.fillRect(cx - CW / 2 + 3, cy + 2, CW, ch); // 살짝 그림자 (액자 그림자와 같은 쪽)
   ctx.fillStyle = "#FFF8E8"; ctx.fillRect(cx - CW / 2, cy, CW, ch);
-  ctx.strokeStyle = "#B8935A"; ctx.lineWidth = 1.5; ctx.strokeRect(cx - CW / 2 + 0.5, cy + 0.5, CW - 1, ch - 1);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(cx - CW / 2, cy, CW, ch); // 액자와 같은 테두리
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillStyle = "#4A2E14";
-  tLines.forEach((t, i) => ctx.fillText(t, cx, cy + 5 + 7.5 + i * 15));
+  tLines.forEach((t, i) => ctx.fillText(t, cx, cy + 4 + LH / 2 + i * LH));
   if (nick) {
-    ctx.font = "12px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A6A48";
-    ctx.fillText(galFitText(nick, CW - padX * 2), cx, cy + 5 + tLines.length * 15 + 7);
+    ctx.font = "11px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A6A48";
+    ctx.fillText(galFitText(nick, CW - padX * 2), cx, cy + 4 + tLines.length * LH + 6.5);
   }
 }
 // 글을 maxW 너비로 나눈다 (띄어쓰기에서 먼저, 안 되면 글자 단위). maxLines를 넘으면 마지막 줄 끝에만 "…"
