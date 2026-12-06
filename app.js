@@ -2174,44 +2174,46 @@ function drawSnowman(pos, v) {
   ctx.drawImage(snowmanSprite(v), x - 22, y - 56, 44, 56);
 }
 
-/* ---------- 눈 뭉치기 → 내 슈크림 눈사람 (크리스마스 기간, 내 화면에서만) ----------
-   - [눈 뭉치기]를 누를 때마다 캐릭터 앞 칸의 눈이 조금씩 뭉쳐진다 (걸어 다니며 굴리지 않는다)
-   - 3번이면 몸통, 3번 더 누르면 머리. 다 되면 목도리 색을 골라 눈사람 완성
-   - 이 기기에 기억한다 (한 사람 3개까지. 4번째를 만들면 가장 먼저 만든 눈사람이 녹는다). 친구 화면에는 안 보인다 */
-const SNOW_MAX = 3, SNOW_STEPS = 3;
-const SNOW = { site: null, n: 0, at: 0, men: [], key: "" };
+/* ---------- 눈 뭉치기 → 슈크림 눈사람 (크리스마스 기간, 반 친구들이 함께 본다) ----------
+   - 풀밭의 하얀 눈 더미 옆에 서면 [눈 뭉치기] 버튼이 나온다 (길·목장을 막을 수 있는 자리의 눈 더미는 안 된다)
+   - 누를 때마다 그 눈 더미가 조금씩 뭉쳐진다: 3번이면 몸통, 3번 더 누르면 머리. 다 되면 목도리 색을 골라 완성
+   - 한 사람에 1개 (새로 만들면 전에 만든 눈사람은 녹는다). 시트 "A반눈사람" 탭에 저장, 눈사람 아래에 닉네임 */
+const SNOW_STEPS = 3, SNOW_REFRESH_MS = 20000;
+const SNOW = { site: null, n: 0, at: 0, men: [], blk: [], fetchAt: 0, fetching: false };
 const SCARF_NAMES = ["분홍 목도리", "민트 목도리", "하늘 목도리"];
-function snowKey() { return "happybread_snowmen_" + CLASS + "_" + (me.id || me.name || ""); }
-function snowSetBlocks(on) {
-  for (const m of SNOW.men) if (blocked[m.r]) blocked[m.r][m.c] = !!on;
+function snowMyId() { return String(me.id || "local"); }
+function snowSetBlocks(on) { // 눈사람이 선 칸 막기 (원래 막혀 있던 칸은 건드리지 않는다)
+  for (const t of SNOW.blk) if (blocked[t.r]) blocked[t.r][t.c] = false;
+  SNOW.blk = [];
+  if (!on) return;
+  for (const m of SNOW.men) {
+    if (!blocked[m.r] || blocked[m.r][m.c] === undefined || blocked[m.r][m.c]) continue;
+    blocked[m.r][m.c] = true; SNOW.blk.push({ c: m.c, r: m.r });
+    snowNudge(m);
+  }
 }
-function snowTileOk(c, r) { // 풀밭·모래밭의 빈칸만 (길·광장·바다·선착장은 안 된다)
-  if (r < 1 || c < 1 || !ground[r] || c >= ground[r].length - 1) return false;
-  if (blocked[r][c]) return false;
-  if (ground[r][c] !== 0 && ground[r][c] !== 5) return false;
-  if (r >= SHORE.deckRow - 1 && ground[r][c] === 5) return false; // 낚시 데크 바로 앞은 비워 둔다
-  return true;
-}
-function snowLoad() { // 닉네임이 정해진 뒤 한 번 (사람이 바뀌면 다시)
-  const k = snowKey();
-  if (SNOW.key === k) return;
-  snowSetBlocks(false);
-  SNOW.key = k; SNOW.men = []; SNOW.site = null; SNOW.n = 0;
-  try {
-    const a = JSON.parse(localStorage.getItem(k) || "[]");
-    if (Array.isArray(a)) {
-      for (const m of a) {
-        if (m && Number.isInteger(m.c) && Number.isInteger(m.r) && snowTileOk(m.c, m.r) &&
-            !SNOW.men.some((o) => o.c === m.c && o.r === m.r)) SNOW.men.push({ c: m.c, r: m.r, v: (m.v | 0) % 3 });
-      }
-      SNOW.men = SNOW.men.slice(-SNOW_MAX);
-    }
-  } catch (e) { /* 무시 */ }
+function snowSetList(list) {
+  const L = [];
+  for (const m of list || []) {
+    const c = Math.round(Number(m.c)), r = Math.round(Number(m.r));
+    if (!Number.isFinite(c) || !Number.isFinite(r) || !ground[r] || ground[r][c] === undefined) continue;
+    L.push({ id: String(m.id || ""), name: String(m.name || "").slice(0, 12), c, r, v: Math.max(0, Math.min(2, Number(m.v) | 0)) });
+  }
+  SNOW.men = L;
   snowSetBlocks(XMAS);
-  if (XMAS) for (const m of SNOW.men) snowNudge(m);
 }
-function snowSave() {
-  try { localStorage.setItem(SNOW.key, JSON.stringify(SNOW.men.map((m) => ({ c: m.c, r: m.r, v: m.v })))); } catch (e) { /* 무시 */ }
+// 눈 더미: 크리스마스 땅 그림에서 하얀 눈 더미가 그려지는 풀밭 칸
+function isSnowPile(c, r) { return ground[r] && ground[r][c] === 0 && hash2(c, r) % 9 === 0; }
+// 눈사람을 세워도 되는 눈 더미: 둘레 8칸이 모두 비어 있는 풀밭 (길·광장·모래·바다가 닿지 않고 다른 것 옆이 아님) + 목장 둘레 밖
+function snowSpotOk(c, r) {
+  if (!isSnowPile(c, r) || blocked[r][c]) return false;
+  if (c >= FARM.c0 - 1 && c <= FARM.c1 + 1 && r >= FARM.r0 - 1 && r <= FARM.r1 + 1) return false;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    const g = ground[r + dr] && ground[r + dr][c + dc];
+    if (g !== 0 || blocked[r + dr][c + dc]) return false;
+  }
+  for (const m of SNOW.men) if (m.id !== snowMyId() && Math.abs(m.c - c) <= 1 && Math.abs(m.r - r) <= 1) return false;
+  return true;
 }
 function snowNudge(t) { // 눈사람 칸에 서 있으면 옆으로 한 칸 비켜난다
   if (Math.floor(me.x / TILE) !== t.c || Math.floor(me.y / TILE) !== t.r) return;
@@ -2223,16 +2225,15 @@ function snowNudge(t) { // 눈사람 칸에 서 있으면 옆으로 한 칸 비�
 function snowCanUse() {
   return XMAS && !GAL.on && canJump() && !villageEl.classList.contains("hidden");
 }
-function snowSiteFromMe() { // 바라보는 쪽 앞 칸 (안 되면 아래·옆·위)
+function snowNearPile() { // 내 옆(1칸 반 안)의 눈 더미 중 가장 가까운 곳
   const mc = Math.floor(me.x / TILE), mr = Math.floor(me.y / TILE);
-  const D = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  const order = [me.dir, "down", "right", "left", "up"];
-  for (const k of order) {
-    const v = D[k]; if (!v) continue;
-    const c = mc + v[0], r = mr + v[1];
-    if (snowTileOk(c, r)) return { c, r };
+  let best = null, bd = Infinity;
+  for (let r = mr - 2; r <= mr + 2; r++) for (let c = mc - 2; c <= mc + 2; c++) {
+    if (!snowSpotOk(c, r)) continue;
+    const d = Math.hypot(me.x - (c + 0.5) * TILE, me.y - (r + 0.5) * TILE);
+    if (d <= TILE * 1.5 && d < bd) { bd = d; best = { c, r }; }
   }
-  return null;
+  return best;
 }
 function snowPuff(x, y, n) {
   for (let i = 0; i < n; i++) {
@@ -2251,11 +2252,11 @@ function snowPress() {
   if (now - SNOW.at < 280) return; // 너무 빨리 연달아 누르면 한 번으로
   SNOW.at = now;
   let s = SNOW.site;
-  // 멀리 걸어왔거나 그 자리가 막혔으면 새 자리에서 처음부터
-  if (s && (Math.hypot(me.x - (s.c + 0.5) * TILE, me.y - (s.r + 0.5) * TILE) > TILE * 2.2 || !snowTileOk(s.c, s.r))) { s = SNOW.site = null; SNOW.n = 0; }
+  // 멀리 걸어왔거나 그 자리가 막혔으면 가까운 눈 더미에서 처음부터
+  if (s && (Math.hypot(me.x - (s.c + 0.5) * TILE, me.y - (s.r + 0.5) * TILE) > TILE * 2.2 || !snowSpotOk(s.c, s.r))) { s = SNOW.site = null; SNOW.n = 0; }
   if (!s) {
-    s = snowSiteFromMe();
-    if (!s) { showToast("여기는 눈을 뭉칠 수 없어요. 풀밭으로 가 봐요."); return; }
+    s = snowNearPile();
+    if (!s) { showToast("하얀 눈 더미 옆에서 뭉칠 수 있어요."); return; }
     SNOW.site = s; SNOW.n = 0;
   }
   if (SNOW.n >= SNOW_STEPS * 2) { openScarfPick(); return; } // 다 뭉쳤으면 목도리 고르기
@@ -2290,22 +2291,36 @@ function openScarfPick() {
   });
   $("scarfPick").classList.remove("hidden");
 }
-function snowFinish(v) {
+async function snowFinish(v) {
   $("scarfPick").classList.add("hidden");
   const s = SNOW.site;
   if (!s || SNOW.n < SNOW_STEPS * 2) return;
   SNOW.site = null; SNOW.n = 0;
-  if (!XMAS || !snowTileOk(s.c, s.r)) { showToast("그 자리가 막혔어요. 다른 곳에서 다시 뭉쳐요."); return; }
-  let melted = false;
-  if (SNOW.men.length >= SNOW_MAX) { const old = SNOW.men.shift(); if (blocked[old.r]) blocked[old.r][old.c] = false; melted = true; }
-  const m = { c: s.c, r: s.r, v };
-  SNOW.men.push(m);
-  blocked[m.r][m.c] = true;
-  snowNudge(m);
-  snowSave();
-  snowmanSparkle(m, (m.c + 0.5) * TILE - cam.x, (m.r + 1) * TILE - 30 - cam.y);
+  if (!XMAS || !snowSpotOk(s.c, s.r)) { showToast("그 자리가 막혔어요. 다른 눈 더미에서 다시 뭉쳐요."); return; }
+  const id = snowMyId();
+  const had = SNOW.men.some((m) => m.id === id);
+  const prev = SNOW.men.slice();
+  // 먼저 내 화면에 세운다 (서버가 느려도 바로 보이게). 전에 만든 내 눈사람은 녹는다
+  snowSetList([...SNOW.men.filter((m) => m.id !== id), { id, name: me.name || "", c: s.c, r: s.r, v }]);
+  const m = SNOW.men.find((o) => o.id === id);
+  if (m) snowmanSparkle(m, (m.c + 0.5) * TILE - cam.x, (m.r + 1) * TILE - 30 - cam.y);
   playTone("gather");
-  showToast(melted ? "눈사람이 생겼어요! 가장 먼저 만든 눈사람은 녹았어요." : "눈사람이 생겼어요!");
+  showToast(had ? "눈사람이 생겼어요! 전에 만든 눈사람은 녹았어요." : "눈사람이 생겼어요! 친구들도 볼 수 있어요.");
+  if (!ONLINE() || !me.id) return;
+  const res = await api({ action: "snow", class: CLASS, id: me.id, c: s.c, r: s.r, v });
+  if (res && res.ok && Array.isArray(res.list)) { snowSetList(res.list); SNOW.fetchAt = performance.now(); }
+  else if (res && res.error === "near") { // 그사이 친구가 바로 옆에 만들었다
+    snowSetList(Array.isArray(res.list) ? res.list : prev);
+    showToast("바로 옆에 친구 눈사람이 있어요. 다른 눈 더미에서 만들어요.");
+  }
+}
+async function snowFetch() {
+  if (!ONLINE() || SNOW.fetching) return;
+  SNOW.fetching = true; SNOW.fetchAt = performance.now();
+  try {
+    const res = await apiGet({ action: "snow", class: CLASS });
+    if (res && res.ok && Array.isArray(res.list)) snowSetList(res.list);
+  } finally { SNOW.fetching = false; }
 }
 function drawSnowBall(cx, by, R) { // 바닥(by)에 놓인 눈 공
   ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
@@ -2326,10 +2341,31 @@ function drawSnowWork() { // 뭉치는 중인 눈
   if (SNOW.n > SNOW_STEPS) drawSnowBall(x, y - body * 2 + 4, [0, 6, 9, 11][SNOW.n - SNOW_STEPS]);
   ctx.restore();
 }
+function drawSnowmanName(m) { // 눈사람 발밑에 만든 사람 닉네임 (작게)
+  if (!m.name) return;
+  const x = (m.c + 0.5) * TILE - cam.x, y = (m.r + 1) * TILE - cam.y + 2;
+  if (x < -60 || x > canvas.width + 60 || y < -20 || y > canvas.height + 30) return;
+  ctx.save();
+  ctx.font = "bold 13px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = Math.min(96, ctx.measureText(m.name).width + 12);
+  ctx.fillStyle = "rgba(255,250,240,0.9)"; ctx.strokeStyle = "rgba(91,58,30,0.5)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, 18, 9); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#5B3A1E"; ctx.fillText(galFitText(m.name, w - 8), x, y + 10);
+  ctx.restore();
+}
 function updateSnowBtn() {
-  const ok = snowCanUse();
-  if (ok) snowLoad();
-  $("snowBtn").classList.toggle("hidden", !ok);
+  if (XMAS && !GAL.on && performance.now() - SNOW.fetchAt > SNOW_REFRESH_MS) snowFetch(); // 친구 눈사람 (20초마다)
+  const btn = $("snowBtn");
+  let spot = null;
+  if (snowCanUse()) {
+    if (SNOW.site && SNOW.n) { if (Math.hypot(me.x - (SNOW.site.c + 0.5) * TILE, me.y - (SNOW.site.r + 0.5) * TILE) <= TILE * 2.2) spot = SNOW.site; }
+    else spot = snowNearPile();
+  }
+  btn.classList.toggle("hidden", !spot);
+  if (!spot) return;
+  // 버튼은 그 눈 더미(뭉치는 눈) 바로 위에 뜬다
+  btn.style.left = Math.max(90, Math.min(canvas.width - 90, (spot.c + 0.5) * TILE - cam.x)) + "px";
+  btn.style.top = Math.max(140, (spot.r + 1) * TILE - 62 - cam.y) + "px";
 }
 
 // 천천히 내리는 눈 (동작 줄이기면 안 내린다)
@@ -7884,7 +7920,8 @@ function drawCharacter(ch, isMe, now) {
   if (sitting && sitting.boat) { if (boatV) drawBoatPartV(x, boatY, "back", boatV === "up", true); else drawBoatPart(x, boatY, "back", boatFace, true); } // 배 안쪽 (사람 뒤)
 
   // 방향·걸음·깜빡임
-  const dir = sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
+  const dir = sitting && sitting.boat && !boatV ? (ch.dir === "left" ? "left" : "right") // 옆으로 가는 배: 가는 쪽을 본다
+    : sitting ? (sitting.sitUp ? "up" : "down") : (dance && dance.dir) || ch.dir || "down";
   const sDir = (dir === "left" || dir === "right") ? "side" : dir;
   const frame = moving ? 1 + (Math.floor(now / 160) % 2) : 0;
   const blink = sDir !== "up" && ((now + ch.blinkSeed) % 3700) < 140;
@@ -9868,7 +9905,7 @@ function loop(now) {
   if (XMAS) {
     items.push({ y: (XMAS_TREE.r + 1) * TILE, draw: () => drawXmasTree(now) }); // 광장 쿠키 트리
     XMAS_SNOWMEN.forEach((sm, i) => items.push({ y: (sm.r + 1) * TILE, draw: () => drawSnowman(sm, i) })); // 슈크림 눈사람들
-    for (const m of SNOW.men) items.push({ y: (m.r + 1) * TILE, draw: () => drawSnowman(m, m.v) }); // 내가 만든 눈사람
+    for (const m of SNOW.men) items.push({ y: (m.r + 1) * TILE, draw: () => drawSnowman(m, m.v) }); // 반 친구들이 만든 눈사람 (닉네임은 아래에서 맨 나중에)
     if (SNOW.site && SNOW.n) items.push({ y: (SNOW.site.r + 1) * TILE, draw: drawSnowWork });     // 뭉치는 중인 눈
   }
   // 가게 앞 나무 팻말: 카페는 공사 중, 닫힌 가게는 준비 중
@@ -9887,6 +9924,7 @@ function loop(now) {
     it.draw();
   }
 
+  if (XMAS) for (const m of SNOW.men) drawSnowmanName(m); // 눈사람 닉네임 (건물·나무에 가려지지 않게)
   updateDrawDrops(now, dt); // 떨어지는 열매
 
   // 이름표는 맨 마지막에 (겹침 비켜 그리기 + 내 이름표 항상 맨 위)
