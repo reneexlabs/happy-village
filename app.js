@@ -9696,14 +9696,14 @@ const MUS_PIANO_SIT = { faceLeft: true };
 function musShowSpot(S) {
   return S && (S.song.spot === "piano" || S.song.spot === "dance") ? S.song.spot : "mic";
 }
-// 발레 (춤): 노래 시간에 맞춰 8초마다 되풀이. 빙글 돌기(2초) → 까치발 옆걸음(3초) → 두 팔 위로(2초) → 쉬기(1초)
+// 발레 (춤): 노래 시간에 맞춰 8초마다 되풀이. 점프하며 한 바퀴 ×2 (2초) → 까치발 옆걸음(3초) → 두 팔 위로(2초) → 쉬기(1초)
 const MUS_SPIN = ["down", "right", "up", "left"];
 function musDanceMove(S) {
   if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0, dir: "down", arms: false, moving: false };
   const t = S.off % 8;
-  if (t < 2) { // 빙글 돌기: 0.5초마다 앞 → 옆 → 뒤 → 옆
-    const k = Math.floor(t / 0.5);
-    return { x: 0, z: Math.abs(Math.sin((t % 0.5) / 0.5 * Math.PI)) * 3, dir: MUS_SPIN[k], arms: "out", moving: false };
+  if (t < 2) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
+    const u = t % 1, k = Math.floor(u / 0.25);
+    return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
   }
   if (t < 5) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 걸음마다 살짝 폴짝
     const u = (t - 2) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
