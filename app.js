@@ -8715,8 +8715,9 @@ function drawGalleryRoom(now) {
   const W = GAL.cols * TILE, H = GAL_ROWS * TILE;
   ctx.fillStyle = "#3E2A1A"; ctx.fillRect(0, 0, canvas.width, canvas.height); // 방 바깥
   drawGalleryFloor();
-  drawGalleryRunner(GAL_FLOOR_UP + 0.5);
-  drawGalleryRunner(GAL_FLOOR_DN + 0.5);
+  // 양탄자는 액자 앞 줄 울타리 바로 아래 (작품을 보며 걷는 길·처음 서는 자리가 양탄자 위)
+  drawGalleryRunner(GAL_FLOOR_UP - 0.25);
+  drawGalleryRunner(GAL_FLOOR_DN - 0.25);
   // 위쪽 벽
   drawGalleryWall(0, TILE, W - TILE);
   drawGalleryBanner();
