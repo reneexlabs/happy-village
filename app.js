@@ -9687,10 +9687,10 @@ function musPickList(title, opts, onPick) {
   $("songPickTitle").textContent = title;
   const list = $("songPickList");
   list.innerHTML = ""; list.classList.add("choice"); // 고르기 몇 개뿐: 창이 낮으면 옆으로 나란히 (다 보이게)
-  opts.forEach(([val, ico, t, sub]) => {
+  opts.forEach(([val, ico, t, sub, icoStyle]) => {
     const b = document.createElement("button");
     b.className = "song-card";
-    b.innerHTML = '<span class="song-all-ico">' + ico + '</span><span class="song-text"><b>' + t + '</b><small>' + sub + '</small></span>';
+    b.innerHTML = '<span class="song-all-ico"' + (icoStyle ? ' style="' + icoStyle + '"' : "") + '>' + ico + '</span><span class="song-text"><b>' + t + '</b><small>' + sub + '</small></span>';
     b.addEventListener("click", () => onPick(val));
     list.appendChild(b);
   });
@@ -9698,7 +9698,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "춤추기", "발레 동작으로 공연해요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레 치마를 입어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);

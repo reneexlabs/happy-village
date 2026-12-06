@@ -1131,10 +1131,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   font-family: inherit; color: #5B3A1E; background: #FFF9EC; border: 3px solid #4A2E14; border-radius: 16px;
   box-shadow: 0 4px 0 rgba(91, 58, 30, 0.25); cursor: pointer;
 }
-/* 공연자리·의상 고르기: 창이 낮으면(PC 창 등) 버튼을 옆으로 나란히 놓아 세 개가 모두 보이게 */
+/* 공연자리·의상 고르기: 창이 낮으면(PC 창 등) 버튼을 두 칸씩 놓아 모두 보이게 */
 @media (max-height: 640px) and (min-width: 560px) {
-  .song-pick-list.choice { flex-direction: row; max-height: none; overflow: visible; }
-  .song-pick-list.choice .song-card { flex: 1 1 0; flex-direction: column; justify-content: center; text-align: center; gap: 6px; }
+  .song-pick-list.choice { display: grid; grid-template-columns: 1fr 1fr; max-height: none; overflow: visible; }
+  .song-pick-card:has(.song-pick-list.choice) { width: min(720px, 94vw); max-width: none; }
 }
 .song-card:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(91, 58, 30, 0.25); }
 .song-card-all { background: #E3D7F5; }
