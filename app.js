@@ -1086,6 +1086,10 @@ const GIFTS = [
   { id: "bdayhat",   name: "생일 고깔모자", emoji: "🎉", head: true, ko: ["생일고깔모자", "고깔모자", "생일모자"] },
   { id: "flowerpin", name: "꽃 머리핀",     emoji: "🌸", head: true, ko: ["꽃머리핀", "머리핀", "꽃핀"] },
   { id: "gradcap",   name: "졸업 학사모",   emoji: "🎓", head: true, ko: ["졸업학사모", "학사모"] },
+  // 눈꽃털모자 3색 (시트 드롭다운 이름: "눈꽃털모자(초록)" 등). id는 영어·숫자만 (시트 "선물" 칸에 그대로 저장)
+  { id: "snowhatg",  name: "눈꽃털모자(초록)", emoji: "🧶", head: true, ko: ["눈꽃털모자(초록)", "눈꽃털모자초록", "초록털모자"] },
+  { id: "snowhato",  name: "눈꽃털모자(주황)", emoji: "🧶", head: true, ko: ["눈꽃털모자(주황)", "눈꽃털모자주황", "주황털모자"] },
+  { id: "snowhatk",  name: "눈꽃털모자(검정)", emoji: "🧶", head: true, ko: ["눈꽃털모자(검정)", "눈꽃털모자검정", "검정털모자"] },
 ];
 // 소품함·이름표가 함께 쓰도록 기존 소품 목록 뒤에 붙인다 (선물은 시트 O/X로 잠기지 않는다)
 for (const g of GIFTS) PROPS.push({ id: g.id, name: g.name, emoji: g.emoji, unlocked: true, gift: true });
@@ -1102,6 +1106,12 @@ function parseGifts(text) {
   return new Set(String(text || "").split(",").map((s) => s.trim()).filter(isGiftProp));
 }
 
+// 눈꽃털모자 색 (검정은 테두리와 섞이지 않게 아주 짙은 회색)
+const SNOWHAT = {
+  snowhatg: { main: "#4E9A55", light: "#6FBF77", dark: "#2F6B3A", rib: "#3F844A", pom: "#FFFFFF", dot: "#DFF3E2" },
+  snowhato: { main: "#F08A3C", light: "#F7A96B", dark: "#C0602A", rib: "#D9733A", pom: "#FFF3D6", dot: "#FFE6CF" },
+  snowhatk: { main: "#3A3A42", light: "#55555E", dark: "#26262C", rib: "#33333A", pom: "#FFFFFF", dot: "#C9C9D2" },
+};
 // 선물 소품 도트 그림 (20x20, 캐릭터 위에 겹쳐 그림. 머리 소품은 -3칸 위로 올려 그려진다)
 function drawGiftSprite(x, id) {
   const g = newGrid(), col = Array.from({ length: 20 }, () => new Array(20).fill(null));
@@ -1146,6 +1156,17 @@ function drawGiftSprite(x, id) {
     put(13, 1, 2, 1, "#F7A8C4"); put(13, 4, 2, 1, "#F7A8C4"); put(12, 2, 1, 2, "#F7A8C4"); put(15, 2, 1, 2, "#F7A8C4");
     put(13, 2, 2, 2, "#FFE08A");
     put(11, 3, 1, 2, "#58B368");                             // 잎
+  } else if (SNOWHAT[id]) { // 눈꽃털모자: 동그란 털방울 + 둥근 털실 모자 + 접어 올린 단. 산타 모자처럼 이마 위까지만 (얼굴은 그대로)
+    const C = SNOWHAT[id], W = "#FFFFFF";
+    put(9, 0, 2, 1, C.pom); put(8, 1, 4, 1, C.pom);                        // 털방울
+    put(6, 2, 8, 1, C.main); put(5, 3, 10, 1, C.main); put(4, 4, 12, 1, C.main); // 둥근 몸통
+    put(6, 2, 2, 1, C.light); put(5, 3, 2, 1, C.light);                    // 왼쪽 위 밝은 빛
+    // 우리 마을 눈꽃: 열십자 + 네 모서리 점
+    put(9, 2, 1, 1, W); put(8, 3, 3, 1, W); put(9, 4, 1, 1, W);
+    put(7, 2, 1, 1, C.dot); put(11, 2, 1, 1, C.dot); put(7, 4, 1, 1, C.dot); put(11, 4, 1, 1, C.dot);
+    put(4, 5, 12, 2, C.dark);                                              // 접어 올린 단
+    for (let c = 5; c < 16; c += 2) put(c, 5, 1, 2, C.rib);                 // 세로 골
+    for (let c = 4; c < 16; c += 3) put(c, 5, 1, 1, W);                     // 단 위쪽 하얀 점 (빵가루 느낌)
   } else if (id === "gradcap") { // 졸업 학사모: 납작한 판 + 모자 + 노란 술
     put(3, 2, 14, 2, "#3B3B4A"); put(4, 2, 12, 1, "#55556A");
     put(6, 4, 8, 3, "#2E2E3C");
