@@ -1087,3 +1087,19 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .enter-btn.gal-exit { background: #9FDCC2; }
 /* 미술관 안 오른쪽 위 [마을로 가기]: 민트색 (마을의 흰색 [나가기]와 다르게) */
 .leave-btn.gal-exit-fixed { background: #9FDCC2; }
+
+/* ---------- 로그인 화면 구름: 화면을 가로질러 아주 천천히 흘러간다 (1분 이상) ----------
+   입력 카드는 구름 위에 있어서 글자 칸을 가리지 않는다. 기기에서 "동작 줄이기"를 켜면 예전처럼 거의 멈춰 있다 */
+#entry { overflow-x: hidden; }
+.entry-card { z-index: 1; }
+@keyframes cloud-cross {
+  from { transform: translateX(-60vw); }
+  to   { transform: translateX(110vw); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cloud { left: -200px; right: auto; animation-name: cloud-cross; animation-direction: normal; animation-timing-function: linear; }
+  .cloud.c1 { animation-duration: 95s;  animation-delay: -30s; }
+  .cloud.c2 { animation-duration: 80s;  animation-delay: -62s; }
+  .cloud.c3 { animation-duration: 110s; animation-delay: -15s; }
+  .cloud.c4 { animation-duration: 88s;  animation-delay: -48s; }
+}

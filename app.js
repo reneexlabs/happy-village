@@ -7445,7 +7445,7 @@ const HALLS = {
     sc: "gal", word: "작품", pic: "그림", view: "작품 보기", noName: "이름 없는 작품", noDesc: "작품 소개가 아직 없어요.",
     empty: "곧 멋진 작품이 걸릴 거예요", music: "minuet", decor: "plant", statue: "loaf",
     // 실제 피아노 녹음: 베토벤 「미뉴에트 G장조」 WoO 10-2 (Musopen, 퍼블릭 도메인 — 위키미디어 공용)
-    audio: "music/museum_minuet.mp3",
+    audio: "music/museum_minuet.mp3", vol: 0.35, // 지금 크기가 알맞다 (선생님 확인)
     wall: { crown: "#6E4A2C", crownL: "#8E6544", gold: "#D9B45A", paint: "#BCD3C6", paintL: "#C7DBCF", wains: "#8FAF9F", wainsD: "#7A9A8A", base: "#5E3F25" },
     runner: "#4E7A6C", runnerDot: "#5C8A7B", banner: "#7E5BA6", mat: "#FFF8EC",
     frame: "#B8864E", frameNear: "#E9B65E", frameLight: "#D3A266", frameLightNear: "#F6D57A",
@@ -7454,7 +7454,7 @@ const HALLS = {
     sc: "des", word: "디저트", pic: "사진", view: "디저트 보기", noName: "이름 없는 디저트", noDesc: "디저트 소개가 아직 없어요.",
     empty: "곧 맛있는 디저트가 놓일 거예요", decor: "stand", statue: "cake",
     // 실제 연주 녹음: 차이콥스키 「꽃의 왈츠」(호두까기 인형) — 미 육군 군악대 2019년 연주, 퍼블릭 도메인 (위키미디어 공용). 앞 2분 30초
-    audio: "music/dessert_waltz.mp3",
+    audio: "music/dessert_waltz.mp3", vol: 0.7, // 작게 들려서 두 배로
     wall: { crown: "#7A4B33", crownL: "#9A6447", gold: "#F2C66D", paint: "#FBE1E9", paintL: "#FDECF1", wains: "#F2B6C9", wainsD: "#E39AB2", base: "#6B4330" },
     runner: "#D9789C", runnerDot: "#E895B3", banner: "#D9608A", mat: "#FFFDF8",
     frame: "#E98FAE", frameNear: "#F6B3C9", frameLight: "#F7C3D4", frameLightNear: "#FFE0EA",
@@ -7861,10 +7861,13 @@ function drawGalleryBanner() {
   ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w / 2, y + h - 12); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h + 10); ctx.lineTo(x, y + h + 10); ctx.closePath();
   ctx.fillStyle = GW.paint; ctx.fill();                                    // 아래 제비꼬리
   ctx.strokeStyle = "#D9B45A"; ctx.lineWidth = 2; ctx.strokeRect(x + 4, y + 4, w - 8, h - 20);
-  ctx.fillStyle = "#FFF3D6"; ctx.font = "bold 22px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const chars = [...String(GAL.hallName || "마을 미술관").replace(/\s/g, "")].slice(0, 6); // 시트의 건물 이름을 세로로
-  const step = Math.min(25, (h - 34) / Math.max(1, chars.length - 1));
-  chars.forEach((ch, i) => ctx.fillText(ch, x + w / 2, y + 22 + i * step));
+  const boxTop = y + 4, boxH = h - 20;                       // 금색 테두리 안쪽
+  const step = Math.min(25, (boxH - 12) / chars.length);     // 글자 한 칸 높이 (여섯 글자면 약 19)
+  const size = Math.min(22, Math.floor(step - 2));           // 글자 크기 (여섯 글자면 약 17px)
+  const startY = boxTop + (boxH - step * chars.length) / 2 + step / 2; // 테두리 안 가운데에 모은다
+  ctx.fillStyle = "#FFF3D6"; ctx.font = "bold " + size + "px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  chars.forEach((ch, i) => ctx.fillText(ch, x + w / 2, startY + i * step));
 }
 
 // 화분 (모퉁이) / 받침대 위의 금빛 빵 조각상 (오른쪽 끝 통로)
@@ -7890,29 +7893,64 @@ function drawGallerySculpture(c, r) {
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 15, y - 40, 30, 38); ctx.strokeRect(x - 18, y - 44, 36, 5);
   ctx.drawImage(loafSprite(), x - 20, y - 78, 40, 36);                        // 금빛 식빵 조각상
 }
-// 디저트 전시관 모퉁이: 2단 진열대 위 마카롱
+// 유리 돔: 옅은 하늘빛으로 비치는 둥근 뚜껑 + 왼쪽 하얀 빛줄기 + 금색 손잡이 (움직이지 않는다)
+function drawGlassDome(cx, baseY, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, baseY);
+  ctx.lineTo(cx - w / 2, baseY - h * 0.55);
+  ctx.quadraticCurveTo(cx - w / 2, baseY - h, cx, baseY - h);
+  ctx.quadraticCurveTo(cx + w / 2, baseY - h, cx + w / 2, baseY - h * 0.55);
+  ctx.lineTo(cx + w / 2, baseY);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(205,232,245,0.38)"; ctx.fill();
+  ctx.strokeStyle = "rgba(90,130,160,0.85)"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.75)";                       // 빛줄기
+  ctx.fillRect(cx - w / 2 + 3, baseY - h * 0.7, 2, h * 0.5);
+  ctx.fillRect(cx - w / 2 + 6, baseY - h * 0.82, 2, 4);
+  ctx.restore();
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(cx - 2, baseY - h - 4, 4, 4); // 손잡이
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1; ctx.strokeRect(cx - 2, baseY - h - 4, 4, 4);
+}
+// 작은 딸기 케이크 (유리 돔 안)
+function drawMiniCake(cx, baseY, w) {
+  const h = Math.round(w * 0.55);
+  ctx.fillStyle = "#FFF6EC"; ctx.fillRect(cx - w / 2, baseY - h, w, h);
+  ctx.fillStyle = "#F7A8C4"; ctx.fillRect(cx - w / 2, baseY - h, w, 3); ctx.fillRect(cx - w / 2, baseY - Math.round(h / 2), w, 2);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1; ctx.strokeRect(cx - w / 2, baseY - h, w, h);
+  ctx.fillStyle = "#E8534C"; ctx.fillRect(cx - 2, baseY - h - 4, 4, 4);
+}
+// 디저트 전시관 모퉁이: 금색 받침발 → 가운데 금색 기둥 → 금테 접시 + 작은 케이크 + 유리 돔
 function drawDessertStand(c, r) {
   const x = (c + 0.5) * TILE - cam.x, y = (r + 1) * TILE - cam.y;
   if (x < -60 || x > canvas.width + 60) return;
-  ctx.fillStyle = "rgba(60,40,20,0.22)"; ctx.beginPath(); ctx.ellipse(x, y - 2, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 2, y - 52, 4, 48);                     // 금색 기둥
-  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x - 17, y - 12, 34, 4); ctx.fillRect(x - 12, y - 36, 24, 4); // 접시 두 개
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(x - 17, y - 12, 34, 4); ctx.strokeRect(x - 12, y - 36, 24, 4);
-  const mac = (mx, my, col) => { ctx.fillStyle = col; ctx.fillRect(mx - 4, my - 6, 8, 6); ctx.fillStyle = "#FFF6EC"; ctx.fillRect(mx - 4, my - 4, 8, 1); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1; ctx.strokeRect(mx - 4, my - 6, 8, 6); };
-  mac(x - 10, y - 12, "#F7A8C4"); mac(x, y - 12, "#9FDCC2"); mac(x + 10, y - 12, "#FFD66B");
-  mac(x - 5, y - 36, "#C3A6F0"); mac(x + 5, y - 36, "#F7A8C4");
-  ctx.fillStyle = "#E8534C"; ctx.fillRect(x - 3, y - 58, 6, 6); ctx.strokeStyle = OUTLINE; ctx.strokeRect(x - 3, y - 58, 6, 6); // 꼭대기 딸기
+  ctx.fillStyle = "rgba(60,40,20,0.22)"; ctx.beginPath(); ctx.ellipse(x, y - 2, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#C9962F"; ctx.fillRect(x - 9, y - 6, 18, 4);                       // 받침발
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 7, y - 8, 14, 2);
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 2, y - 26, 4, 18);                     // 가운데 기둥 (바닥까지)
+  ctx.fillStyle = "#F6D57A"; ctx.fillRect(x - 2, y - 26, 1, 18);
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x - 15, y - 30, 30, 4);                     // 접시
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 15, y - 27, 30, 1);                     // 금테
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - 9, y - 6, 18, 4); ctx.strokeRect(x - 2, y - 26, 4, 18); ctx.strokeRect(x - 15, y - 30, 30, 4);
+  drawMiniCake(x, y - 30, 14);
+  drawGlassDome(x, y - 30, 26, 26);
 }
-// 디저트 전시관 오른쪽 끝: 받침대 위 3단 딸기 케이크
+// 디저트 전시관 오른쪽 끝: 금색 띠를 두른 하얀 대리석 진열대 + 3단 머랭 케이크 + 큰 유리 돔
 function drawDessertCake(c, r) {
   const x = (c + 0.5) * TILE - cam.x, y = (r + 1) * TILE - cam.y;
   if (x < -60 || x > canvas.width + 60) return;
   ctx.fillStyle = "rgba(60,40,20,0.22)"; ctx.beginPath(); ctx.ellipse(x, y - 2, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#F4EEE4"; ctx.fillRect(x - 15, y - 40, 30, 38); ctx.fillStyle = "#DCD2C2"; ctx.fillRect(x + 7, y - 40, 8, 38);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 15, y - 40, 30, 38);
-  const tier = (w, h, yy) => { ctx.fillStyle = "#FFF6EC"; ctx.fillRect(x - w / 2, yy - h, w, h); ctx.fillStyle = "#F7A8C4"; ctx.fillRect(x - w / 2, yy - h, w, 4); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, yy - h, w, h); };
-  tier(36, 12, y - 40); tier(26, 10, y - 52); tier(16, 9, y - 62);
-  ctx.fillStyle = "#E8534C"; ctx.fillRect(x - 3, y - 77, 6, 6); ctx.fillRect(x - 14, y - 58, 4, 4); ctx.fillRect(x + 10, y - 58, 4, 4);
+  ctx.fillStyle = "#F4EEE4"; ctx.fillRect(x - 16, y - 40, 32, 38);                    // 대리석 기둥
+  ctx.fillStyle = "#E2D9CB"; ctx.fillRect(x + 8, y - 40, 8, 38);
+  ctx.fillStyle = "rgba(170,160,150,0.35)"; ctx.fillRect(x - 10, y - 30, 1, 10); ctx.fillRect(x - 6, y - 22, 1, 8); ctx.fillRect(x + 2, y - 34, 1, 7); // 대리석 결
+  ctx.fillStyle = "#FFFBF4"; ctx.fillRect(x - 19, y - 44, 38, 5); ctx.fillRect(x - 19, y - 5, 38, 4);
+  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 19, y - 40, 38, 2); ctx.fillRect(x - 19, y - 7, 38, 2); // 금색 띠
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 16, y - 40, 32, 38); ctx.strokeRect(x - 19, y - 44, 38, 5);
+  const tier = (w, h, yy) => { ctx.fillStyle = "#FFF6EC"; ctx.fillRect(x - w / 2, yy - h, w, h); ctx.fillStyle = "#F7A8C4"; ctx.fillRect(x - w / 2, yy - h, w, 3); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.2; ctx.strokeRect(x - w / 2, yy - h, w, h); };
+  tier(26, 9, y - 44); tier(18, 8, y - 53); tier(11, 7, y - 61);
+  ctx.fillStyle = "#E8534C"; ctx.fillRect(x - 2, y - 72, 4, 4);
+  drawGlassDome(x, y - 44, 36, 36);
 }
 function galDecor() { // 막힌 칸이 되는 장식 [c, r, 종류]
   const W = GAL.cols;
@@ -8076,7 +8114,7 @@ async function gbgmAudio(url) {
       musicBufs[url] = await audioCtx.decodeAudioData(await res.arrayBuffer());
     }
     if (!gbgm.master || HALL().audio !== url) return; // 받는 사이에 껐거나 다른 전시관이면 틀지 않는다
-    const buf = musicBufs[url], VOL = 0.35; // 실제 녹음은 크게 들려서 작게
+    const buf = musicBufs[url], VOL = HALL().vol || 0.5; // 전시관마다 녹음 크기에 맞춘 소리 크기
     const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
     const t0 = audioCtx.currentTime + 0.05, end = t0 + buf.duration;
     src.buffer = buf;
@@ -8323,18 +8361,48 @@ function drawGalleryFrame(s, now) {
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(ax + A.w / 2 + i * 18, ay + A.h / 2, 5, 0, Math.PI * 2); ctx.fill(); }
   }
   ctx.strokeStyle = "rgba(74,46,20,0.5)"; ctx.lineWidth = 1; ctx.strokeRect(ax + 0.5, ay + 0.5, A.w - 1, A.h - 1);
-  // 명패: 작품 이름 + 닉네임 (항상 보인다)
+  // 작품 설명 카드: 액자 아래 작은 크림색 카드 (작품 이름 두 줄까지 + 닉네임). 항상 보인다
   if (!w) return;
-  const px = P.x - cam.x, py = P.y - cam.y;
-  ctx.fillStyle = "#FFF3D6"; ctx.fillRect(px, py, P.w, P.h);
-  ctx.fillStyle = "#E0B24A"; ctx.fillRect(px, py, P.w, 3);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(px, py, P.w, P.h);
-  ctx.fillStyle = "#5B3A1E";
-  ctx.font = "bold 20px 'Malgun Gothic', sans-serif";
-  ctx.fillText(galFitText(w.title || HALL().noName, P.w - 12), px + P.w / 2, py + 15);
-  ctx.fillStyle = "#8A5A33";
-  ctx.font = "bold 17px 'Malgun Gothic', sans-serif";
-  ctx.fillText(galFitText(w.nick || "", P.w - 12), px + P.w / 2, py + 35);
+  const CW = 136, padX = 7;
+  ctx.font = "bold 13px 'Malgun Gothic', sans-serif";
+  const tLines = galWrap(w.title || HALL().noName, CW - padX * 2, 2);
+  const nick = w.nick || "";
+  const ch = 5 + tLines.length * 15 + (nick ? 14 : 0) + 4;
+  const cx = (F.x + F.w / 2) - cam.x, cy = F.y + F.h + 4 - cam.y;
+  ctx.fillStyle = "rgba(60,40,20,0.15)"; ctx.fillRect(cx - CW / 2 + 2, cy + 2, CW, ch); // 살짝 그림자
+  ctx.fillStyle = "#FFF8E8"; ctx.fillRect(cx - CW / 2, cy, CW, ch);
+  ctx.strokeStyle = "#B8935A"; ctx.lineWidth = 1.5; ctx.strokeRect(cx - CW / 2 + 0.5, cy + 0.5, CW - 1, ch - 1);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#4A2E14";
+  tLines.forEach((t, i) => ctx.fillText(t, cx, cy + 5 + 7.5 + i * 15));
+  if (nick) {
+    ctx.font = "12px 'Malgun Gothic', sans-serif"; ctx.fillStyle = "#8A6A48";
+    ctx.fillText(galFitText(nick, CW - padX * 2), cx, cy + 5 + tLines.length * 15 + 7);
+  }
+}
+// 글을 maxW 너비로 나눈다 (띄어쓰기에서 먼저, 안 되면 글자 단위). maxLines를 넘으면 마지막 줄 끝에만 "…"
+function galWrap(text, maxW, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = "";
+  const push = (t) => { lines.push(t); };
+  for (const wd of words) {
+    const tryT = cur ? cur + " " + wd : wd;
+    if (ctx.measureText(tryT).width <= maxW) { cur = tryT; continue; }
+    if (cur) { push(cur); cur = ""; }
+    if (ctx.measureText(wd).width <= maxW) { cur = wd; continue; }
+    let piece = ""; // 띄어쓰기 없이 긴 낱말은 글자 단위로
+    for (const c of wd) {
+      if (ctx.measureText(piece + c).width > maxW && piece) { push(piece); piece = c; } else piece += c;
+    }
+    cur = piece;
+  }
+  if (cur) push(cur);
+  if (lines.length <= maxLines) return lines;
+  const out = lines.slice(0, maxLines);
+  out[maxLines - 1] = galFitText(lines.slice(maxLines - 1).join(" ") + "…", maxW).replace(/……$/, "…");
+  if (!out[maxLines - 1].endsWith("…")) out[maxLines - 1] = galFitText(out[maxLines - 1] + "…", maxW);
+  return out;
 }
 
 /* ---------- 한 프레임 (loop가 미술관 안일 때 부른다) ---------- */
