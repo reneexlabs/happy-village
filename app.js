@@ -8159,6 +8159,7 @@ function layoutAndDrawLabels(dt) {
   }
   for (const ch of chars) {
     if (ch === me && musMeBehindCurtain()) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
+    if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && me.musSeat) continue; // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
     // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
