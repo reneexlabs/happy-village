@@ -8987,10 +8987,14 @@ function musStartShow(song, mine, queueIdx) {
   MUS.n++;
   MUS.show = { song, mine: !!mine, phase: "load", t: 0, off: 0, n: MUS.n, queue: queueIdx === undefined ? -1 : queueIdx };
   for (const k of Object.keys(MUS.bufs)) if (k !== song.id) delete MUS.bufs[k]; // 휴대폰 메모리: 지금 곡만
-  if (mine) musMoveMe(MUS_STAGE.x, MUS_STAGE.y, () => { me.onStage = true; me.dir = "down"; });
+  const n = MUS.n;
+  if (mine) musWalkTo(MUS_STAGE.x, MUS_STAGE.y, () => {
+    me.onStage = true; me.dir = "down";
+    if (!MUS.show || MUS.show.n !== n) musLeaveStage(); // 걸어오는 사이 공연이 끝났다 → 무대에 갇히지 않게 내려온다
+  });
   else if (!me.sitting) { // 첫 줄 가운데에 앉는다
     const b = MUS_BENCHES[MUS_MY_SEAT[0]], s = b.seats[MUS_MY_SEAT[1]];
-    musMoveMe(s.x, s.y + 40, () => { sitDown(b); });
+    musWalkTo(s.x, s.y + 40, () => { sitDown(b); });
   }
   if (!soundEnabled()) showToast("오른쪽 위 스피커를 켜면 노래가 들려요.");
 }
@@ -8999,7 +9003,7 @@ function musStopShow(msg) {
   if (!S) return;
   musStopAudio();
   if (S.phase === "play" || S.phase === "open" || S.phase === "end") { S.phase = "close"; S.t = 0; S.queue = -1; }
-  else { MUS.show = null; if (me.onStage) musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }); }
+  else { MUS.show = null; if (me.onStage) musLeaveStage(); }
   if (msg) showToast(msg);
 }
 function musUpdateShow(dt) {
@@ -9008,7 +9012,7 @@ function musUpdateShow(dt) {
   S.t += dt;
   if (S.phase === "load") {
     if (MUS.bufs[S.song.id]) { S.phase = "open"; S.t = 0; }
-    else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }); }
+    else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); }
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
     if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) { S.phase = "play"; S.t = 0; S.off = 0; }
@@ -9045,13 +9049,37 @@ function musCurtain() { // 0 닫힘 ~ 1 열림
 }
 
 /* ---------- 내 캐릭터: 무대·자리로 폴짝 이동 ---------- */
-function musMoveMe(tx, ty, after) {
+function musMoveMe(tx, ty, after, hop = true) {
   if (me.sitting) standUp();
   me.path = []; pendingGal = null;
   keys.left = keys.right = keys.up = keys.down = false;
   me.onStage = false;
-  me.stageMove = { fx: me.x, fy: me.y, tx, ty, t: 0, after, dur: Math.max(0.5, Math.min(2, Math.hypot(tx - me.x, ty - me.y) / PLAYER_SPEED)) };
+  const d = Math.hypot(tx - me.x, ty - me.y);
+  me.stageMove = { fx: me.x, fy: me.y, tx, ty, t: 0, after, hop, dur: hop ? Math.max(0.5, Math.min(2, d / PLAYER_SPEED)) : Math.max(0.15, d / PLAYER_SPEED) };
 }
+// 객석에서 걸어갈 길: 의자 줄 → 아래 통로 → 가운데 통로 → 목표 줄 → 목표. 무대로 오를 때만 마지막에 폴짝
+const MUS_AISLE_X = 11 * TILE;
+function musWalkTo(tx, ty, after) {
+  if (me.sitting) standUp();
+  let x = me.x, y = me.y;
+  const pts = [];
+  const r = Math.floor(y / TILE);
+  if (r === 7 || r === 9 || r === 11) { y = (r + 1.5) * TILE; pts.push([x, y]); } // 의자 줄에서 아래 통로로 나온다
+  const toStage = ty < MUS_FLOOR * TILE;
+  const ay = toStage ? (MUS_FLOOR + 0.5) * TILE : ty;
+  if (Math.abs(ay - y) > 4) {
+    if (Math.abs(x - MUS_AISLE_X) > 2) { x = MUS_AISLE_X; pts.push([x, y]); }
+    y = ay; pts.push([x, y]);
+  }
+  if (toStage && Math.abs(x - MUS_AISLE_X) > 2) { x = MUS_AISLE_X; pts.push([x, y]); }
+  const step = (i) => {
+    if (i >= pts.length) { musMoveMe(tx, ty, after, toStage); return; }
+    musMoveMe(pts[i][0], pts[i][1], () => step(i + 1), false);
+  };
+  step(0);
+}
+// 무대에서 내려오기 (가운데 통로 앞으로 폴짝)
+function musLeaveStage() { musMoveMe(MUS_STAGE.x, (MUS_FLOOR + 0.6) * TILE, () => { me.dir = "up"; }); }
 function musUpdateStageMove(dt) {
   const g = me.stageMove;
   if (!g) return;
@@ -9059,7 +9087,7 @@ function musUpdateStageMove(dt) {
   const k = g.t / g.dur;
   me.x = g.fx + (g.tx - g.fx) * k; me.y = g.fy + (g.ty - g.fy) * k;
   me.moving = k < 1;
-  me.hopZ = REDUCED ? 0 : Math.sin(Math.PI * k) * 12; // 폴짝 (객석 위를 건너뛴다)
+  me.hopZ = REDUCED || !g.hop ? 0 : Math.sin(Math.PI * k) * 12; // 무대에 오르내릴 때만 폴짝
   faceDir(me, g.tx - g.fx, g.ty - g.fy);
   if (k >= 1) {
     me.stageMove = null; me.hopZ = 0; me.moving = false;
@@ -9261,7 +9289,8 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
       ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x0 - cx, top - cy, x1 - x0, bot - top);
     }
   }
-  if (k < 0.35) {
+  const myStage = (S && S.mine) || me.onStage || me.stageMove;
+  if (k < 0.35 && !myStage) {
     let a, b;
     if (MUS.failed) { a = "노래 목록을 불러오지 못했어요"; b = "잠시 뒤에 다시 와 봐요."; }
     else if (!MUS.songs) { a = "공연을 준비하고 있어요"; b = "잠깐만 기다려요."; }
@@ -9289,7 +9318,7 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     musText("모두 박수를 보내요", X, my + 62, 16, "#FFD98A", mw - 40);
   } else if (S) {
     musText("♪ " + (S.song.title ? "「" + S.song.title + "」" : "지금 공연 중"), X, my + 32, 20, "#FFF3D6", mw - 40);
-    musText(S.song.nick ? "노래 만든 사람: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
+    musText(S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : S.song.nick ? "노래 만든 사람: " + S.song.nick : "지금 공연 중이에요", X, my + 60, 16, "#FFD98A", mw - 40);
   } else {
     musText(GAL.hallName || "마을 음악당", X, my + mh / 2 + 2, 22, "#FFF3D6", mw - 40);
   }
@@ -9392,7 +9421,8 @@ function musicHallFrame(now, dt) {
     const perf = musPerformer(k, now);
     if (perf) items.push({ y: perf.y, draw: () => drawCharacter(perf, false, now) });
     if (MUS.show && k > 0.02) items.push({ y: MUS_STAGE.y + 8, draw: musDrawMicStand });
-    items.push({ y: MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
+    const meFront = (MUS.show && MUS.show.mine) || me.onStage || me.stageMove; // 내가 무대에 서면 커튼 앞에 선다
+    items.push({ y: meFront ? MUS_STAGE.y - 2 : MUS_STAGE_FRONT, draw: () => musDrawCurtain(k) });
     items.push({ y: (MUS_FLOOR + 1) * TILE - 2, draw: () => { musDrawSpeaker(1); musDrawSpeaker(MUS_W - 2); } });
     for (const b of MUS_BENCHES) for (const s of b.seats) {
       items.push({ y: s.y - 1, draw: () => musDrawSeat(s, "seat") });
