@@ -585,7 +585,10 @@ function drawSeaAnimals() {
     drawSeaShark(seaShark.x - cam.x, seaShark.y - cam.y, seaShark.dir, seaShark.lift, seaShark.jumping);
     ctx.restore();
   }
-  for (const g of gullsAt(t)) if (onScreen(g.x, g.y, 40)) drawSeaGull(g.x - cam.x, g.y - cam.y, g.dir, g.wing);
+  for (const g of gullsAt(t)) {                                   // 갈매기도 배가 가까우면 비켜서 흐려진다
+    const fa = seaBoatFade(g.x, g.y);
+    if (fa > 0.02 && onScreen(g.x, g.y, 40)) { ctx.save(); ctx.globalAlpha = fa; drawSeaGull(g.x - cam.x, g.y - cam.y, g.dir, g.wing); ctx.restore(); }
+  }
 }
 
 // 모래사장 꾸밈: 조개와 불가사리
@@ -6451,9 +6454,11 @@ function faceDir(a, dx, dy) { // 움직이는 방향으로 바라본다 (멈추�
    - 타는 동안 [내리기]를 누르면 바로 선착장으로 돌아온다. 낚시·줍기·건물은 쉰다 */
 const BOAT_DOCK = { x: 46.0 * TILE, y: 17.4 * TILE };   // 매어 둔 배 (선착장 바로 아래 바다)
 const BOAT_STAND = { x: 45.5 * TILE, y: 15.5 * TILE };  // 내리면 서는 곳 (선착장 위)
-const BOAT_SPEED = 70;                                   // 초당 px (천천히: 다녀오는 데 약 25초)
-// 뱃길: 오른쪽 바다로만 나갔다 돌아온다. 아래쪽 바다(돌고래·상어·낚싯줄·찌)에는 들어가지 않는다
-const BOAT_ROUTE = [[46.0, 17.4], [45.7, 22], [45.7, 31], [46.2, 33.6], [46.8, 31], [46.8, 22], [46.0, 17.4]].map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
+const BOAT_SPEED = 90;                                   // 초당 px (천천히: 한 바퀴 약 1분)
+// 뱃길: 섬 둘레 바다를 한 바퀴. 아래쪽 바다는 낚시 데크(36줄)와 낚싯줄·찌에서 떨어진 39.9줄·40.9줄로 지나간다
+// (돌고래·상어는 배가 가까이 오면 살며시 물속으로 들어가서 부딪히지 않는다 — seaBoatFade)
+const BOAT_ROUTE = [[46.0, 17.4], [46.6, 24], [46.4, 33], [45.6, 39.2], [38, 39.9], [20, 39.9], [6, 39.9], [4, 40.4],
+  [6, 40.9], [20, 40.9], [38, 40.9], [46.2, 40.4], [46.9, 33], [46.9, 24], [46.0, 17.4]].map(([c, r]) => ({ x: c * TILE, y: r * TILE }));
 const BOAT_LEN = (() => { let L = 0; for (let i = 1; i < BOAT_ROUTE.length; i++) L += Math.hypot(BOAT_ROUTE[i].x - BOAT_ROUTE[i - 1].x, BOAT_ROUTE[i].y - BOAT_ROUTE[i - 1].y); return L; })();
 function boatPointAt(d) {
   for (let i = 1; i < BOAT_ROUTE.length; i++) {
@@ -6475,7 +6480,7 @@ function startBoat() {
   keys.left = keys.right = keys.up = keys.down = false;
   $("leaveBtn").classList.add("hidden");
   beginBoarding(BOAT_DOCK.x, BOAT_DOCK.y, "boat");   // 선착장에서 배로 걸어 내려간다
-  showToast("배를 타고 바다에 나가 봐요.");
+  showToast("배를 타고 섬을 한 바퀴 돌아요.");
 }
 // [내리기]: 그 자리에서 사라지지 않고, 가까운 쪽으로 배를 빨리 저어 선착장에 돌아온 뒤 내린다
 function endBoat() {
