@@ -710,7 +710,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const tutu = poses.includes("tutu");                    // 공연 의상: 발레복 (튀튀)
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
-  const balletM = poses.includes("balletm");              // 공연 의상: 남자 발레복 (흰 윗옷 + 금색 허리띠 + 남색 바지)
+  const balletM = poses.includes("balletm");              // 공연 의상: 남자 발레복 (흰 윗옷 + 허리까지 올라온 남색 바지)
   if (balletM) clothes = "#F4F6FB";
   const play = !!(sit && sit.faceLeft) && dir === "side"; // 피아노 의자: 팔을 앞(건반)으로 뻗는다
   const key = [bread, clothes, dir, frame, blink ? 1 : 0, play ? 2 : sit ? 1 : 0, bag || "-", shoeId || "-", pose || ""].join("_");
@@ -843,10 +843,11 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   }
 
-  // ---- 남자 발레복: 허리에 금색 띠 ----
+  // ---- 남자 발레복: 남색 바지가 허리까지 올라와 흰 윗옷과 바로 이어진다 (배가 보이지 않게) ----
   if (balletM) {
-    if (side) rc(12, 23, 8, 1, "#E0B24A");
-    else { rc(11, 23, 10, 1, "#E0B24A"); if (!back) set(15, 23, "#B8862E"), set(16, 23, "#B8862E"); }
+    const NV = "#34416B", NVL = "#4A5A8C";
+    if (side) { rc(12, 22, 8, 3, NV); rc(12, 22, 8, 1, NVL); }
+    else { rc(11, 22, 10, 3, NV); rc(11, 22, 10, 1, NVL); }
   }
   // ---- 발레 튀튀: 허리에 둥글게 퍼진 하얀 치마 (여러 겹 끝은 물결) ----
   if (tutu) {
