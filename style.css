@@ -1117,10 +1117,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .leave-btn.mus-listen-btn { top: 238px; background: #E3D7F5; }
 .leave-btn.mus-stage-btn.hidden + .leave-btn.mus-listen-btn { top: 162px; }
 .leave-btn.mus-clap-btn { top: auto; bottom: 28px; background: #FFE0EA; }
-@media (max-width: 480px) {
-  .leave-btn.mus-stage-btn { top: 170px; }
-  .leave-btn.mus-listen-btn { top: 246px; }
-  .leave-btn.mus-stage-btn.hidden + .leave-btn.mus-listen-btn { top: 170px; }
+@media (max-width: 480px) { /* 휴대폰: 무대·노래 소개를 가리지 않게 오른쪽 아래(박수 자리 위)로 */
+  .leave-btn.mus-stage-btn { top: auto; bottom: 104px; }
+  .leave-btn.mus-listen-btn { top: auto; bottom: 28px; }
+  .leave-btn.mus-stage-btn.hidden + .leave-btn.mus-listen-btn { top: auto; bottom: 28px; }
 }
 /* 노래 고르기 창: 큰 카드 (얼굴 + 제목 + 닉네임) */
 .song-pick-card { max-width: 520px; width: 92vw; }

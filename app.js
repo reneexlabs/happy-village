@@ -9107,7 +9107,17 @@ function musSpawnHearts(n, from) { // from: 관객(그 머리 위에서) / null:
     });
   }
 }
-function musClap() { musSpawnHearts(2, me.sitting ? me : null); }
+function musClap() {
+  musSpawnHearts(2, me.sitting ? me : null);
+  const S = MUS.show, now = performance.now();
+  if (S && (S.phase === "play" || S.phase === "end") && now - (MUS.jumpAt || 0) > 2000) MUS.jumpAt = now;
+}
+// 박수를 받은 가수의 폴짝 높이 (0.45초)
+function musJumpZ() {
+  if (REDUCED || !MUS.jumpAt) return 0;
+  const t = (performance.now() - MUS.jumpAt) / 1000;
+  return t < 0.45 ? Math.sin(Math.PI * t / 0.45) * 14 : 0;
+}
 const MUS_HEART_PIX = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
 function musDrawHeart(x, y, s, col) {
   const w = 7 * s, h = 6 * s, x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
@@ -9155,7 +9165,7 @@ function musUpdateButtons() {
   const S = MUS.show, sb = $("stageBtn"), lb = $("listenBtn");
   const ready = MUS.songs && MUS.songs.length;
   let label = "", icon = "mic";
-  if (S && S.phase !== "close") label = S.mine ? "공연 그만하기" : "그만 듣기";
+  if (S && S.phase !== "close") label = S.mine ? "" : "그만 듣기"; // 내 공연은 끝까지 부르고 저절로 내려온다
   else if (!S && ready && musMySongs().length && !me.stageMove) label = "무대에 올라가기";
   if (label) {
     if (sb.dataset.label !== label) { sb.dataset.label = label; setBtnIcon(sb, icon, label); }
@@ -9343,7 +9353,7 @@ function musPerformer(k, now) { // 무대 위 노래하는 친구 캐릭터 (내
   a.bagProp = c ? gearOk(c.bagp, "bag") : null;
   a.shoeProp = c ? gearOk(c.shoe, "shoe") : null;
   a.x = MUS_STAGE.x; a.y = MUS_STAGE.y; a.dir = "down";
-  a.hopZ = REDUCED || S.phase !== "play" ? 0 : Math.abs(Math.sin(now / 380)) * 3; // 노래하며 살짝 통통
+  a.hopZ = (REDUCED || S.phase !== "play" ? 0 : Math.abs(Math.sin(now / 380)) * 3) + musJumpZ(); // 노래하며 살짝 통통 + 박수 받으면 폴짝
   return a;
 }
 function musDrawLights() {
@@ -9383,6 +9393,7 @@ function musDrawFx() {
 /* ---------- 한 프레임 (음악당 안) ---------- */
 function musicHallFrame(now, dt) {
   musUpdateStageMove(dt);
+  if (me.onStage && !me.stageMove) me.hopZ = musJumpZ(); // 내 공연: 박수를 받으면 폴짝
   moveActor(me, PLAYER_SPEED, dt);
   applySeparation(dt);
 
@@ -9395,7 +9406,10 @@ function musicHallFrame(now, dt) {
   cam.x = Math.max(0, Math.min(W - canvas.width, cam.x));
   cam.y = Math.max(0, Math.min(H - canvas.height, cam.y));
   if (W < canvas.width) cam.x = (W - canvas.width) / 2;
-  if (H < canvas.height) cam.y = canvas.width <= 480 ? -Math.min(canvas.height - H, 150) : (H - canvas.height) / 2; // 휴대폰: 위쪽 버튼 아래로 내려서 간판이 보이게
+  if (canvas.width <= 480) { // 휴대폰: 무대가 위쪽 버튼(장바구니·마을로 가기) 아래에 보이게. 내가 뒤쪽 줄에 가면 그만큼 따라 내려간다
+    const PAD = 150;
+    cam.y = Math.max(-PAD, Math.min(Math.round(me.y + 130 - canvas.height), H + 100 - canvas.height));
+  } else if (H < canvas.height) cam.y = (H - canvas.height) / 2;
 
   musUpdateShow(dt);
   const k = musCurtain();
