@@ -9589,7 +9589,7 @@ function musOpenPicker() {
   if (!L.length) { showToast("아직 노래가 없어요. 곧 올라올 거예요."); return; }
   closeModals();
   $("songPickTitle").textContent = "어떤 노래를 들을까요?";
-  const list = $("songPickList");
+  const list = $("songPickList"); list.classList.remove("choice");
   list.innerHTML = "";
   const all = document.createElement("button");
   all.className = "song-card song-card-all";
@@ -9644,7 +9644,7 @@ function musStageBtnClick() {
 function musPickList(title, opts, onPick) {
   $("songPickTitle").textContent = title;
   const list = $("songPickList");
-  list.innerHTML = "";
+  list.innerHTML = ""; list.classList.add("choice"); // 고르기 몇 개뿐: 창이 낮으면 옆으로 나란히 (다 보이게)
   opts.forEach(([val, ico, t, sub]) => {
     const b = document.createElement("button");
     b.className = "song-card";
