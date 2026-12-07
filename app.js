@@ -1035,12 +1035,12 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       rc(15, 18, 2, 2, RD);                                  // 가운데 매듭
     }
   }
-  if (armsUp) { // 발레 자세 (짧고 귀엽게): 오른팔은 비스듬히 위로, 왼팔은 옆으로
-    const h = bread === "croissant" ? 15 : 14;                 // 손 높이 (넓은 크루아상 머리에 닿지 않게)
-    rc(23, 19, 3, 2, armC); rc(23, 20, 3, 1, armD);            // 오른팔: 어깨에서 옆으로 나가
-    rc(25, 18, 3, 1, armC);                                    // 둥글게 꺾여
-    rc(27, h + 2, 2, 18 - h - 2, armC);                        // 머리와 떨어진 채 위로
-    rc(28, h, 2, 2, bc.main);                                  // 오른손 (머리 옆, 머리와 붙지 않게)
+  if (armsUp) { // 발레 자세 (한 팔 위, 한 팔 옆): 오른팔은 어깨에서 팔꿈치를 둥글게 굽혀 위로, 왼팔은 옆으로
+    const dx = bread === "croissant" ? 1 : 0;                  // 넓은 크루아상 머리에 닿지 않게 한 칸 바깥으로
+    rc(21, 19, 4, 2, armC); rc(21, 20, 4, 1, armD);            // 오른팔: 왼팔처럼 어깨에 바로 붙어 옆으로 (어깨가 보이게)
+    rc(25, 18, 2 + dx, 2, armC);                               // 팔꿈치에서 둥글게 굽어
+    rc(27 + dx, 16, 2, 2, armC);                               // 아랫팔이 위로
+    rc(27 + dx, 14, 2, 2, bc.main);                            // 오른손 (머리 옆)
     rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD);              // 왼팔: 옆으로
     rc(5, 18, 2, 2, bc.main);                                  // 왼손 (팔 끝에서 한 칸 살짝 위로: 두 팔 옆으로 펼칠 때 손과 같은 모양)
   }
@@ -1076,8 +1076,8 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       else if (play) rc(20, 20, 3, 2, S);
       else rc(19, 21, 2, 2, S);
     } else if (armsUp) {
-      const h = bread === "croissant" ? 15 : 14;
-      rc(25, 19, 1, 2, S); rc(25, 18, 3, 1, S); rc(27, h + 2, 2, 18 - h - 2, S); // 소매 밖은 맨팔
+      const dx = bread === "croissant" ? 1 : 0;
+      rc(23, 19, 2, 2, S); rc(25, 18, 2 + dx, 2, S); rc(27 + dx, 16, 2, 2, S); // 소매 밖은 맨팔
       rc(7, 19, 2, 2, S);
     } else if (armsOut) { rc(5, 19, 4, 2, S); rc(23, 19, 4, 2, S); }
     else if (armsChest) { for (let i = 2; i < 4; i++) { set(10 - i, 19 + i, S); set(9 - i, 19 + i, S); } }
@@ -10537,7 +10537,7 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     if (MUS.failed) { a = "노래 목록을 불러오지 못했어요"; b = "잠시 뒤에 다시 와 봐요."; }
     else if (!MUS.songs) { a = "공연을 준비하고 있어요"; b = "잠깐만 기다려요."; }
     else if (!MUS.songs.length) { a = "곧 멋진 공연이 열려요"; b = "노래가 올라오면 공연해요."; }
-    else if (S && S.phase === "load") { a = "노래를 불러오고 있어요"; b = "잠깐만 기다려요."; }
+    else if (S && S.phase === "load") { a = "음악을 준비하고 있어요"; b = "잠깐만 기다려요."; }
     else if (S && S.phase === "close") { a = "들어 줘서 고마워요!"; b = "다른 노래도 들어 봐요."; }
     else if (musMySongs().length) { a = "무대에 올라가 볼까요?"; b = "친구 노래도 들을 수 있어요."; }
     if (a) { // 노래를 고르기만 하면 되는 때는 말풍선 없이 둔다
@@ -10567,7 +10567,7 @@ function musDrawCurtain(k) { // 가운데 커튼 (닫히면 안내 카드) + 맨
     // 둘째 줄: 노래가 나오는 동안은 "공연: 닉네임"(4초)과 노래 소개(6초)를 번갈아 보여 준다
     const who = S.song.nick ? "공연: " + S.song.nick : "지금 공연 중이에요";
     const showDesc = S.phase === "play" && S.song.desc && (S.off % 10) >= (musShowSpot(S) === "dance" ? 6 : 4); // 춤: 이름표가 없으니 "공연: 이름"을 6초 보여 준다
-    const line2 = S.phase === "load" ? "노래를 불러오고 있어요. 잠깐만 기다려요." : showDesc ? S.song.desc : who;
+    const line2 = S.phase === "load" ? "음악을 준비하고 있어요. 잠깐만 기다려요." : showDesc ? S.song.desc : who;
     ctx.font = "bold 16px 'Malgun Gothic', sans-serif";
     const sz2 = ctx.measureText(line2).width <= mw - 40 ? 16 : 14; // 길면 글자를 조금 줄인다
     musText(line2, X, my + (two ? 66 : 49), sz2, "#FFD98A", mw - 40);
