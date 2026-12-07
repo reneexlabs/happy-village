@@ -913,7 +913,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
     const SK = bc.main; // V자로 파인 목: 목걸이처럼 보이지 않게 선 대신 살이 보인다
     if (side) set(19, 18, SK);
-    else if (!back) { rc(13, 18, 6, 1, SK); rc(14, 19, 4, 1, SK); rc(15, 20, 2, 1, SK); }
+    else if (!back) { rc(14, 18, 4, 1, SK); rc(15, 19, 2, 1, SK); } // 너무 깊지 않게 (두 줄만)
   }
   // ---- 머리 (빵, 몸 위에 겹쳐 그림) ----
   if (bread === "loaf") {
@@ -2155,11 +2155,11 @@ function snowStepSound(dt) {
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.35 ? 1 : 0.3); // 오도독한 알갱이 소리
     }
     const t0 = audioCtx.currentTime;
-    [[0, 0.03, 0.07], [0.05, 0.02, 0.05]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 더 작게)
+    [[0, 0.09, 0.09], [0.06, 0.06, 0.07]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 조금 작게). 알림 소리보다는 작게
       const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
       src.buffer = snowNoiseBuf;
       src.playbackRate.value = 0.9 + Math.random() * 0.2;
-      f.type = "bandpass"; f.frequency.value = 1500 + Math.random() * 500; f.Q.value = 0.9;
+      f.type = "bandpass"; f.frequency.value = 1100 + Math.random() * 400; f.Q.value = 0.7; // 휴대폰 스피커에서도 들리는 높이
       const t = t0 + at;
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(vol, t + 0.008);
@@ -7048,8 +7048,9 @@ function makeBoatRoute(pts) {
   return { pts: P, len: L };
 }
 const BOAT_ROUTES = [
-  makeBoatRoute([[46.0, 17.4], [46.6, 24], [46.4, 33], [45.6, 39.2], [38, 39.9], [20, 39.9], [7, 39.9], [4.0, 39.6]]),   // 오른쪽 → 왼쪽 아래
-  makeBoatRoute([[4.0, 39.6], [7, 40.9], [20, 40.9], [38, 40.9], [46.2, 40.4], [46.9, 33], [46.9, 24], [46.0, 17.4]]),  // 왼쪽 아래 → 오른쪽
+  // 모퉁이는 둥글게 (몇 점으로 나눠서 배가 천천히 휘어 돈다)
+  makeBoatRoute([[46.0, 17.4], [46.6, 24], [46.4, 33], [46.1, 36.6], [45.5, 38.5], [44.3, 39.5], [42.6, 39.85], [38, 39.9], [20, 39.9], [7, 39.9], [4.0, 39.6]]),   // 오른쪽 → 왼쪽 아래
+  makeBoatRoute([[4.0, 39.6], [7, 40.9], [20, 40.9], [38, 40.9], [42.6, 40.85], [44.6, 40.6], [46.0, 39.8], [46.7, 38.2], [46.9, 36], [46.9, 33], [46.9, 24], [46.0, 17.4]]),  // 왼쪽 아래 → 오른쪽
 ];
 function boatPointAt(route, d) {
   const R = route.pts;
@@ -7211,11 +7212,12 @@ function boatHullPathV(up) {
   }
   ctx.closePath();
 }
-function drawBoatPartV(x, y, part, up, rowing, sx) {
+function drawBoatPartV(x, y, part, up, rowing, sx, rot) {
   const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / 420) * 2);
   ctx.save();
   ctx.translate(x, y + bob);
   if (sx !== undefined && sx !== 1) ctx.scale(sx, 1); // 방향을 바꿀 때 천천히 도는 모습
+  if (rot) { ctx.translate(0, -23); ctx.rotate(rot); ctx.translate(0, 23); } // 도는 중간 그림: 위에서 본 배를 배 가운데를 중심으로 조금씩 돌린다
   if (part === "back") { // 배 전체 바닥과 안쪽 (사람 뒤)
     if (rowing) { // 물결: 뱃머리 앞, 고물 뒤
       ctx.fillStyle = "rgba(255,255,255,0.7)";
@@ -7255,6 +7257,25 @@ function drawBoatPartV(x, y, part, up, rowing, sx) {
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
+}
+// 배가 도는 중의 앞 뱃전: 돌아간 배 모양 안에서, 사람 허리선 아래를 뱃전 판자로 가린다 (노는 잠깐 쉰다)
+function drawBoatTurnFront(x, y, rot) {
+  const bob = REDUCED ? 0 : Math.round(Math.sin(performance.now() / 420) * 2);
+  y += bob;
+  const hull = () => { ctx.translate(x, y); ctx.translate(0, -23); ctx.rotate(rot); ctx.translate(0, 23); boatHullPathV(false); };
+  const M = ctx.getTransform();
+  ctx.save();
+  hull(); ctx.clip();
+  ctx.setTransform(M);
+  ctx.fillStyle = "#A8723F"; ctx.fillRect(x - 90, y - 18, 180, 140);
+  ctx.fillStyle = "#D9A26A"; ctx.fillRect(x - 90, y - 18, 180, 5);      // 뱃전 윗면
+  ctx.fillStyle = "#8A5A33"; ctx.fillRect(x - 90, y - 2, 180, 2); ctx.fillRect(x - 90, y + 10, 180, 2); // 판자 줄
+  ctx.fillStyle = OUTLINE; ctx.fillRect(x - 90, y - 18, 180, 2);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x - 90, y - 18, 180, 140); ctx.clip();
+  hull(); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.stroke();      // 바깥 테두리 (아래쪽만 다시)
   ctx.restore();
 }
 // 배를 탄 사람이 위아래로 가는지 옆으로 가는지 (나·친구 모두, 실제로 움직인 방향으로)
@@ -8259,8 +8280,8 @@ function drawCharacter(ch, isMe, now) {
   // 뱃머리는 가는 쪽. 선착장에 세로로 들어오고 나갈 때는 매어 둔 배와 같은 쪽(왼쪽)을 본다 (내리는 순간 배가 홱 돌지 않게)
   const dockSide = sitting && sitting.boat && ch._nearDock && Math.abs(ch._bvx || 0) < 0.3;
   const boatFace = dockSide ? -1 : ch.dir === "left" ? -1 : 1;
-  // 배 모습(왼쪽·오른쪽·앞·뒤)이 바뀔 때는 홱 바뀌지 않고 0.6초 동안 천천히 돈다 (동작 줄이기면 바로 바뀐다)
-  let bView = null, bSx = 1;
+  // 배 모습(왼쪽·오른쪽·앞·뒤)이 바뀔 때는 홱 바뀌지 않고 1초 동안 천천히 돈다 (동작 줄이기면 바로 바뀐다)
+  let bView = null, bSx = 1, bRot = 0;
   if (sitting && sitting.boat) {
     const want = boatV || (boatFace < 0 ? "L" : "R");
     if (REDUCED) { ch._bview = want; ch._bturn = null; }
@@ -8268,13 +8289,16 @@ function drawCharacter(ch, isMe, now) {
     else if (want !== ch._bview && (!ch._bturn || ch._bturn.to !== want)) ch._bturn = { from: ch._bview, to: want, t0: now };
     else if (want === ch._bview) ch._bturn = null;
     bView = ch._bview;
-    if (ch._bturn) { // 살짝만 좁아졌다 넓어진다 (너무 좁히면 배가 사람보다 작아 보인다) + 도는 동안 배 둘레로 물살이 퍼진다
-      const k = (now - ch._bturn.t0) / 600;
-      const side = v => v === "L" || v === "R";
+    if (ch._bturn) { // 도는 중간 그림: 위에서 본 배가 뱃머리 방향을 따라 조금씩 돈다 (1초, 처음과 끝은 천천히) + 배 둘레로 물살이 퍼진다
+      const k = (now - ch._bturn.t0) / 1000;
       if (k >= 1) { ch._bview = bView = ch._bturn.to; ch._bturn = null; }
       else {
-        if (k < 0.5) { bView = ch._bturn.from; const m = side(bView) ? 0.74 : 0.86; bSx = 1 - (1 - m) * (k / 0.5); }
-        else { bView = ch._bturn.to; const m = side(bView) ? 0.74 : 0.86; bSx = m + (1 - m) * ((k - 0.5) / 0.5); }
+        const e = (u) => u * u * (3 - 2 * u);
+        const ANG = { down: 0, L: Math.PI / 2, up: Math.PI, R: -Math.PI / 2 }; // 뱃머리 방향 (아래쪽이 0)
+        const a0 = ANG[ch._bturn.from], a1 = ANG[ch._bturn.to];
+        let da = a1 - a0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; // 가까운 쪽으로 돈다
+        bRot = a0 + da * e(k) || 0.0001;                            // 0이면 돌리지 않는 것으로 보이니 아주 조금
+        bView = k < 0.5 ? ch._bturn.from : ch._bturn.to;           // 사람은 가운데쯤에서 새 쪽을 본다
         const a = Math.sin(k * Math.PI);                                  // 물살: 가운데서 가장 크게
         ctx.save();
         ctx.strokeStyle = `rgba(255,255,255,${(0.7 * a).toFixed(2)})`; ctx.lineWidth = 3;
@@ -8285,7 +8309,8 @@ function drawCharacter(ch, isMe, now) {
       }
     }
   } else { ch._bview = null; ch._bturn = null; }
-  const drawBoatAt = part => bView === "L" || bView === "R" ? drawBoatPart(x, boatY, part, bView === "L" ? -1 : 1, true, bSx) : drawBoatPartV(x, boatY, part, bView === "up", true, bSx);
+  const drawBoatAt = part => bRot ? (part === "back" ? drawBoatPartV(x, boatY, "back", false, false, 1, bRot) : drawBoatTurnFront(x, boatY, bRot))
+    : bView === "L" || bView === "R" ? drawBoatPart(x, boatY, part, bView === "L" ? -1 : 1, true, bSx) : drawBoatPartV(x, boatY, part, bView === "up", true, bSx);
   if (bView) drawBoatAt("back"); // 배 안쪽 (사람 뒤)
 
   // 방향·걸음·깜빡임
@@ -8297,6 +8322,7 @@ function drawCharacter(ch, isMe, now) {
 
   const sx = x - S / 2, sy = y - S + 10;
   ctx.save();
+  if (bView && bSx !== 1) { ctx.translate(x, 0); ctx.scale(bSx, 1); ctx.translate(-x, 0); } // 배가 돌 때 사람도 배와 함께 돈다
   if (dir === "left") { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // 왼쪽은 오른쪽을 뒤집는다
   drawBread(ctx, ch.bread, clothes, { head: ch.prop, bag: ch.bagProp, shoe: ch.shoeProp, pose: ch.pose }, sx, sy, S, sDir, frame, blink, sitting);
   ctx.restore();
@@ -9750,7 +9776,7 @@ function musStartShow(song, mine, queueIdx) {
       setTimeout(() => {
         if (MUS.show !== S) return; // 걸어가는 사이 공연을 그만뒀다 → 문 앞에 그대로 있는다
         me.backstage = true; me.x = MUS_WING.x; me.y = MUS_WING.y; me.dir = "left";
-        S.atFront = true;
+        S.atFront = true; S.dressed = true; // 무대 뒤에서 공연 옷으로 갈아입는다
         if (ONLINE() && me.id) sendMyPos(true);
       }, REDUCED ? 0 : 350);
     });
@@ -9779,7 +9805,7 @@ function musUpdateShow(dt) {
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
     if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) {
-      if (!S.mine) { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
+      if (!S.mine) { S.phase = "play"; S.t = 0; S.off = 0; }
       else if (S.atFront && !S.entering) { // 내 공연: 커튼이 다 열린 다음 무대로 걸어 올라가서 → 자리에 서면 옷이 바뀌고 노래 시작
         S.entering = true;
         const spot = musShowSpot(S), P = musSpotXY(spot);
@@ -9787,7 +9813,7 @@ function musUpdateShow(dt) {
         musMoveMe(P.x, P.y, () => {
           me.onStage = true; me.dir = spot === "piano" ? "left" : "down";
           if (spot === "piano") me.musSeat = MUS_PIANO_SIT; // 피아노 의자에 앉는다
-          if (MUS.show === S && S.phase === "open") { S.phase = "play"; S.t = 0; S.off = 0; musCostumeSparkle(S); }
+          if (MUS.show === S && S.phase === "open") { S.phase = "play"; S.t = 0; S.off = 0; }
           else musLeaveStage(); // 걸어가는 사이 공연을 그만뒀다 → 무대에 갇히지 않게 들어간다
         }, false);
       }
@@ -10043,21 +10069,15 @@ function musOpenSpotPicker(song) {
   });
   $("songPick").classList.remove("hidden");
 }
-// 공연 의상은 커튼이 다 열린 뒤에 입는다 (커튼이 열리기 전에는 원래 옷)
+// 공연 의상: 무대 뒤에서 갈아입고 나온다 (무대 가운데서 반짝 변신하지 않는다)
+//   내 공연: 옆문으로 나가 무대 뒤로 가면(S.dressed) 그때부터 입고, 무대로 걸어 나올 때 이미 입고 있다. 공연 뒤 무대 옆으로 들어가면 벗고 객석으로 나온다
+//   친구·마스코트 공연: 커튼이 열릴 때부터 이미 입고 서 있다
 const MUS_OUTFITS = ["tutu", "balletm", "tux", "dress"]; // 여자 발레복 / 남자 발레복 / 턱시도 / 드레스
 function musOutfit(S) {
   const o = S && S.song && S.song.outfit;
   if (!MUS_OUTFITS.includes(o)) return "";
-  return S.phase === "play" || S.phase === "end" || S.phase === "close" ? o : "";
-}
-// 옷이 바뀌는 순간: 공연자 둘레에 반짝이가 퐁 (동작 줄이기면 없이 바로 바뀐다)
-function musCostumeSparkle(S) {
-  if (REDUCED || !S || !musOutfit(S)) return;
-  const P = musSpotXY(musShowSpot(S));
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2;
-    MUS.notes.push({ x: P.x + Math.cos(a) * 26, y: P.y - 26 + Math.sin(a) * 22, t: 0, life: 1.1, ch: i % 2 ? "✦" : "✧" });
-  }
+  if (S.mine) return S.dressed ? o : "";
+  return S.phase === "open" || S.phase === "play" || S.phase === "end" || S.phase === "close" ? o : "";
 }
 function musPoseStr(arms, S) { return [arms === true ? "up" : arms || "", musOutfit(S), musKeyHand(S)].filter(Boolean).join(" ") || null; }
 // 피아노 박자: 한 박자마다 앞손(keyA) · 뒷손(keyB)이 번갈아 건반을 누른다 (빠르기가 있는 곡, 소리가 나는 동안만)
@@ -10908,6 +10928,8 @@ function musicHallFrame(now, dt) {
       if (MUS.show && MUS.show.mine) me.x = P.x + sw.x;
     }
   }
+  // 무대 옆에서 자리로 걸어 나올 때·공연 뒤 무대 옆으로 들어갈 때: 이미 갈아입은 공연 옷 그대로 걷는다
+  if (me.stageMove && MUS.show && MUS.show.mine && MUS.show.dressed && me.y <= MUS_STAGE_FRONT) me.pose = musPoseStr(false, MUS.show);
   moveActor(me, PLAYER_SPEED, dt);
   updateFriends(now, dt); // 객석의 친구들
   // 계단식 객석: 계단 턱을 지날 때 한 발 올라서듯 살짝 폴짝 (동작 줄이기면 그대로)
