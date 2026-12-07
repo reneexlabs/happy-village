@@ -2085,6 +2085,90 @@ const XMAS_BLOCKS = [
 const REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const XMAS_BULBS = ["#FFD45C", "#7FD8BE", "#7EC8F2", "#F7A8C8", "#C3A6F0"]; // 파스텔 전구 5색
 
+// 크리스마스: 눈이 소복이 쌓인 들판 (몇 군데 눈밭). 칸 단위로 반듯하게 자르지 않고, 4px 점 단위로 구불구불한 가장자리를 만든다
+//   길·광장·모래·물은 덮지 않는다 (그 가까이에서는 눈밭이 자연스럽게 줄어든다). 칸마다 한 번만 그려서 기억해 둔다
+const XMAS_SNOW_PX = 4, xmasSnowTileCache = new Map();
+function xmasSnowAt(px, py) { // 섬 위 한 점(px, py: 화면 아닌 섬 좌표)에 눈이 쌓였나
+  const c = Math.floor(px / TILE), r = Math.floor(py / TILE);
+  if (!ground[r] || ground[r][c] !== 0) return false;
+  const u = px / TILE, v = py / TILE;
+  let n = Math.sin(u * 0.43 + 0.2) + Math.sin(v * 0.57 + 0.8) + Math.sin((u - v) * 0.29 + 1.95) + 0.5 * Math.sin((u + v) * 0.9 - 0.9);
+  n += 0.22 * Math.sin(u * 2.9 + v * 1.7) + 0.16 * Math.sin(u * 4.3 - v * 3.1 + 1.2); // 가장자리가 구불구불하게
+  // 길·광장 같은 다른 바닥 가까이에서는 눈이 줄어든다 (경계에서 반듯하게 잘리지 않게)
+  const fx = u - c, fy = v - r, edge = 0.45;
+  const near = (dc, dr, d) => (ground[r + dr]?.[c + dc] !== 0 && d < edge ? (edge - d) * 2.2 : 0);
+  n -= Math.max(near(-1, 0, fx), near(1, 0, 1 - fx), near(0, -1, fy), near(0, 1, 1 - fy));
+  return n > 1.35;
+}
+function xmasSnowField(c, r) { return xmasSnowAt((c + 0.5) * TILE, (r + 0.5) * TILE); } // 그 칸 가운데에 눈이 있나 (눈 밟는 곳 판단용)
+function xmasSnowTile(c, r) { // 한 칸 그림 (눈이 없으면 null)
+  const key = c + "," + r;
+  if (xmasSnowTileCache.has(key)) return xmasSnowTileCache.get(key);
+  const P = XMAS_SNOW_PX, N = TILE / P, X0 = c * TILE, Y0 = r * TILE;
+  const at = (i, j) => xmasSnowAt(X0 + (i + 0.5) * P, Y0 + (j + 0.5) * P); // i, j: 칸 안 4px 점 (바깥도 볼 수 있다)
+  let any = false;
+  const cv = document.createElement("canvas"); cv.width = TILE; cv.height = TILE;
+  const x = cv.getContext("2d");
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let col = null;
+    if (at(i, j)) {
+      any = true;
+      if (!at(i, j + 1)) col = "#C9D7E6";                         // 눈 두께 (아래로 보이는 옆면)
+      else if (!at(i, j + 2)) col = "#E3EBF4";                    // 옆면 바로 위 둥근 그늘
+      else if (!at(i, j - 1) || !at(i - 1, j) || !at(i + 1, j)) col = "#F7FAFD"; // 가장자리
+      else col = "#FFFFFF";                                        // 눈 윗면
+    } else if (at(i, j - 1)) { col = "rgba(120,86,48,0.20)"; any = true; } // 눈 더미 아래 바닥 그림자
+    if (col) { x.fillStyle = col; x.fillRect(i * P, j * P, P, P); }
+  }
+  if (any) { // 윗면 위의 솟은 눈덩이 (아래쪽이 푸르스름하게 그늘져서 솟아 보인다): 둘레가 모두 눈인 자리에만
+    const h = hash2(c, r);
+    const spots = [[1 + (h % 5), 1 + ((h >> 4) % 4)], [4 + ((h >> 7) % 4), 5 + ((h >> 10) % 3)]];
+    for (const [i, j] of spots) {
+      let ok = true;
+      for (let dj = -1; dj <= 3 && ok; dj++) for (let di = -1; di <= 4 && ok; di++) if (!at(i + di, j + dj)) ok = false;
+      if (!ok) continue;
+      const mx = i * P, my = j * P;
+      x.fillStyle = "#DCE6F0"; x.fillRect(mx, my + 6, 16, 3); x.fillRect(mx + 2, my + 9, 12, 1);
+      x.fillStyle = "#FFFFFF"; x.fillRect(mx + 1, my + 1, 14, 5); x.fillRect(mx + 4, my - 1, 8, 2);
+      x.fillStyle = "#EEF3F9"; x.fillRect(mx + 11, my + 2, 2, 3);
+    }
+  }
+  const out = any ? cv : null;
+  xmasSnowTileCache.set(key, out);
+  return out;
+}
+// 눈 밟는 소리: 크리스마스에 내가 눈밭 위를 걸을 때만 걸음마다 작게 "뽀득" (친구들 걸음은 소리 없음)
+// 소리 파일 없이 기기 안에서 만든다 (짧은 바스락 소리 두 번). 스피커를 끄면 안 난다
+let snowStepT = 0, snowNoiseBuf = null;
+function snowStepSound(dt) {
+  if (!XMAS || !me.moving || me.sitting || !xmasSnowAt(me.x, me.y)) { snowStepT = 0.15; return; }
+  snowStepT -= dt;
+  if (snowStepT > 0) return;
+  snowStepT = 0.36;
+  if (!soundEnabled()) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!snowNoiseBuf) {
+      const n = Math.floor(audioCtx.sampleRate * 0.12);
+      snowNoiseBuf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+      const d = snowNoiseBuf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.35 ? 1 : 0.3); // 오도독한 알갱이 소리
+    }
+    const t0 = audioCtx.currentTime;
+    [[0, 0.03, 0.07], [0.05, 0.02, 0.05]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 더 작게)
+      const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+      src.buffer = snowNoiseBuf;
+      src.playbackRate.value = 0.9 + Math.random() * 0.2;
+      f.type = "bandpass"; f.frequency.value = 1500 + Math.random() * 500; f.Q.value = 0.9;
+      const t = t0 + at;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(f).connect(g).connect(audioCtx.destination);
+      src.start(t); src.stop(t + len + 0.02);
+    });
+  } catch (e) { /* 소리가 안 나도 기능은 그대로 */ }
+}
 function applyChristmas(on) {
   on = !!on || XMAS_FORCE;
   if (on === XMAS) return;
@@ -7530,7 +7614,10 @@ function drawGround(now) {
           ctx.fillRect(gx, gy, 3, 3);
           ctx.fillRect(gx + 6, gy + 3, 2, 2);
         }
-        if (XMAS && h % 9 === 0) { // 슈가파우더 눈 더미 (들판에만, 길은 안 덮는다)
+        const snowTile = XMAS ? xmasSnowTile(c, r) : null;
+        if (snowTile) { // 눈이 소복이 쌓인 들판 (구불구불한 눈밭, 아래쪽에 눈 두께와 그림자)
+          ctx.drawImage(snowTile, x, y);
+        } else if (XMAS && h % 9 === 0) { // 슈가파우더 눈 더미 (들판에만, 길은 안 덮는다)
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           const sx2 = x + 2 + (h % 14), sy2 = y + 6 + ((h >> 5) % 16);
           ctx.fillRect(sx2, sy2, 18, 7);
@@ -10708,27 +10795,56 @@ function musDrawLights() {
   ctx.restore();
 }
 // 발레 공연 중 눈송이·금빛 반짝이 (무대 위에만, 동작 줄이기면 안 내린다). 시곗바늘로만 자리를 정해서 따로 기억할 것이 없다
-function musDrawSnow() {
-  const S = MUS.show;
-  if (REDUCED || !S || (S.phase !== "play" && S.phase !== "end")) return;
-  const k = S.phase === "play" ? Math.min(1, S.off / 2) : Math.max(0, 1 - S.t / 3); // 노래가 시작되면 천천히 내리기 시작, 끝나면 잦아든다
+// 진짜 호두까기 인형처럼 눈송이는 무대 바닥에 내려앉았다가 사라진다 (미끄러우면 안 되니 바닥에는 아주 조금만 남는다)
+// layer "floor": 바닥에 내려앉은 눈·쌓인 눈 (무용수보다 먼저 그려서 발 아래에 깔린다) / "air": 내리는 눈·반짝이 (무용수 위로)
+const MUS_SNOW_L = 3 * TILE, MUS_SNOW_R = 19 * TILE, MUS_SNOW_TOP = 1.65 * TILE, MUS_SNOW_FLOOR = 3.45 * TILE;
+function musSnowK(S) {
+  if (REDUCED || !S || (S.phase !== "play" && S.phase !== "end")) return 0;
+  return S.phase === "play" ? Math.min(1, S.off / 2) : Math.max(0, 1 - S.t / 3); // 노래가 시작되면 천천히 내리기 시작, 끝나면 잦아든다
+}
+function musDrawSnow(layer) {
+  const S = MUS.show, k = musSnowK(S);
   if (k <= 0) return;
-  const L = 3 * TILE, R = 19 * TILE, W = R - L, top = 1.65 * TILE, H = MUS_STAGE_FRONT - top + 8, t = performance.now() / 1000;
+  const L = MUS_SNOW_L, W = MUS_SNOW_R - L, top = MUS_SNOW_TOP, F0 = MUS_SNOW_FLOOR, FH = MUS_STAGE_FRONT - 4 - F0, t = performance.now() / 1000;
+  const fr = (v) => v - Math.floor(v);
   ctx.save();
-  ctx.beginPath(); ctx.rect(L - cam.x, top - cam.y, W, H); ctx.clip();
-  const n = Math.round(56 * k);
+  if (layer === "floor") {
+    ctx.beginPath(); ctx.rect(L - cam.x, 3.3 * TILE - cam.y, W, MUS_STAGE_FRONT - 3.3 * TILE); ctx.clip();
+    // 1) 남은 눈: 공연 1분 동안 아주 조금만 늘어난다 (무대가 미끄러우면 안 되니 소복이 쌓이지는 않게, 작은 눈 조각만 드문드문)
+    const m = Math.round(24 * Math.min(1, (S.off || 0) / 60));
+    for (let j = 0; j < m; j++) {
+      const x = L + 6 + fr(j * 0.6180339) * (W - 12), y = F0 + 2 + fr(j * 0.7548777 + 0.31) * FH;
+      const rx = 1.5 + (j % 2), a = (0.3 + 0.25 * fr(j * 0.37)) * k;
+      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(x - cam.x, y - cam.y, rx, rx * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.beginPath(); ctx.rect(L - cam.x, top - cam.y, W, MUS_STAGE_FRONT + 8 - top); ctx.clip();
+  }
+  // 2) 눈송이 하나하나: 위에서 내려와 → 바닥에 내려앉아 잠깐 머물다 → 사라지고 다시 위에서
+  const n = Math.round(56 * k), REST = 2.5;
   for (let i = 0; i < n; i++) {
-    const sp = 16 + (i % 5) * 5;
-    const y = top + ((i * 53.7 + t * sp) % H);
-    const x = L + ((i * 97.3) % W) + Math.sin(t * 0.8 + i * 1.9) * 10;
-    const X = x - cam.x, Y = y - cam.y;
-    if (i % 4 === 0) { // 금빛 반짝이: 반짝 빛났다 사라졌다
-      const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 4 + i * 2.3));
-      ctx.fillStyle = `rgba(255,214,120,${a.toFixed(2)})`; ctx.fillRect(X - 3, Y, 7, 1.5); ctx.fillRect(X - 0.25, Y - 3, 1.5, 7.5); // 십자 반짝
-      ctx.fillStyle = `rgba(255,246,210,${a.toFixed(2)})`; ctx.fillRect(X - 1, Y - 1, 3, 3);
-    } else { // 눈송이 (크고 작은 것 섞어서)
-      const sz = i % 3 ? 3 : 4.5;
-      ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.9)" : "rgba(235,240,255,0.7)"; ctx.beginPath(); ctx.arc(X, Y, sz / 2, 0, Math.PI * 2); ctx.fill();
+    const gold = i % 4 === 0, sp = 16 + (i % 5) * 5;
+    const land = F0 + 2 + fr(i * 0.4142 + 0.2) * FH;         // 내려앉을 자리 (무대 바닥 앞뒤 여기저기)
+    const fall = (land - top) / sp, cyc = fall + (gold ? 0 : REST);
+    const u = (t + i * 1.37) % cyc;
+    const sway = (tt) => Math.sin(tt * 0.8 + i * 1.9) * 10;
+    const x0 = L + fr(i * 0.7071) * W;
+    if (u < fall) { // 내리는 중
+      if (layer !== "air") continue;
+      const X = x0 + sway(t) - cam.x, Y = top + u * sp - cam.y;
+      if (gold) { // 금빛 반짝이: 반짝 빛났다 사라졌다
+        const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 4 + i * 2.3));
+        ctx.fillStyle = `rgba(255,214,120,${a.toFixed(2)})`; ctx.fillRect(X - 3, Y, 7, 1.5); ctx.fillRect(X - 0.25, Y - 3, 1.5, 7.5); // 십자 반짝
+        ctx.fillStyle = `rgba(255,246,210,${a.toFixed(2)})`; ctx.fillRect(X - 1, Y - 1, 3, 3);
+      } else { // 눈송이 (크고 작은 것 섞어서)
+        const sz = i % 3 ? 3 : 4.5;
+        ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.9)" : "rgba(235,240,255,0.7)"; ctx.beginPath(); ctx.arc(X, Y, sz / 2, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (layer === "floor") { // 바닥에 내려앉은 눈송이: 납작해지며 천천히 사라진다
+      const a = 0.9 * (1 - (u - fall) / REST), sz = i % 3 ? 3 : 4.5;
+      const X = x0 + sway(t - (u - fall)) - cam.x, Y = land - cam.y;
+      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`; ctx.beginPath(); ctx.ellipse(X, Y, sz / 2 + 0.5, sz / 4 + 0.3, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();
@@ -10821,6 +10937,7 @@ function musicHallFrame(now, dt) {
     musDrawPit();
     musDrawSideCurtains();
     musDrawLights();
+    if (balletShow) musDrawSnow("floor"); // 발레: 무대 바닥에 내려앉은 눈·쌓인 눈 (무용수 발 아래)
     drawWalkMarker(now);
     const items = [];
     const perf = musPerformer(k, now);
@@ -10848,7 +10965,7 @@ function musicHallFrame(now, dt) {
     if (!me.backstage && !musMeIsActor()) items.push({ y: dispY(me), draw: () => drawInHall(me, true) }); // 무대 뒤에 있으면 안 보인다
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
-    if (balletShow) musDrawSnow(); // 발레: 위에서 눈송이·금빛 반짝이가 천천히 내린다
+    if (balletShow) musDrawSnow("air"); // 발레: 위에서 눈송이·금빛 반짝이가 천천히 내린다
     // 공연 중에는 객석 조명이 은은하게 어두워진다 (진짜 공연장처럼. 무대는 밝게)
     const dim = Sh && (Sh.phase === "play" || Sh.phase === "end" || Sh.phase === "open" || Sh.phase === "close") ? k * 0.22 : 0;
     if (dim > 0.005) { ctx.fillStyle = `rgba(12,4,20,${dim.toFixed(3)})`; ctx.fillRect(TILE - cam.x, MUS_FLOOR * TILE - cam.y, (MUS_W - 2) * TILE, (GAL_ROWS - 1 - MUS_FLOOR) * TILE); }
@@ -10956,6 +11073,7 @@ function loop(now) {
   updateBoat(dt);          // 배를 타고 있으면 뱃길을 따라간다
   updateWakes(dt);         // 배 뒤 물결
   moveActor(me, PLAYER_SPEED, dt);
+  snowStepSound(dt);       // 크리스마스 눈밭을 걸으면 작게 뽀득뽀득
   updateFriends(now, dt);
   applySeparation(dt); // 겹치면 살짝 밀려나기
 
