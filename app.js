@@ -801,13 +801,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       set(24, 18, bc.main); set(24, 19, bc.main); set(25, 18, bc.main); set(25, 19, bc.main); // 손
     } else if (play && poses.includes("keyA")) { // 피아노 박자 (앞손 차례): 앞손이 건반을 꾹 누른다 (한 칸 아래)
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      rc(23, 21, 2, 2, bc.main); // 손 (동그란 손이 한 칸 아래로 내려가 건반을 누른다)
+      set(23, 21, bc.main); set(23, 22, bc.main); // 손 (기존 캐릭터 손처럼 소매 끝 살색 2칸, 한 칸 아래로 내려가 건반을 누른다)
     } else if (play && poses.includes("keyB")) { // 피아노 박자 (뒷손 차례): 앞손은 제자리 (위로 들지 않는다), 앞팔 아래로 뒷손이 건반을 누른다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      rc(23, 20, 2, 2, bc.main); // 앞손 (제자리로 올라온다. 얼룩처럼 보이던 뒷손 점은 뺐다)
+      set(23, 20, bc.main); set(23, 21, bc.main); // 앞손 (제자리. 기존 캐릭터 손처럼 소매 끝 살색 2칸)
     } else if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      rc(23, 20, 2, 2, bc.main); // 손 (꺾지 않은 동그란 손)
+      set(23, 20, bc.main); set(23, 21, bc.main); // 손 (기존 캐릭터 손처럼 소매 끝 살색 2칸)
     } else { // 앞팔: 몸 앞쪽에 붙어 있고, 몸과 사이에 접힌 줄이 있어서 팔로 보인다
       rc(19, 19, 2, 4, clothes); rc(18, 19, 1, 4, clD); rc(20, 19, 1, 4, clD);
       set(19, 23, bc.main); set(20, 23, bc.main); // 손
