@@ -8186,7 +8186,7 @@ function layoutAndDrawLabels(dt) {
   }
   for (const ch of chars) {
     ch._lbl = null; // 숨기는 이름표는 지난 자리에 남아 그려지지 않게 먼저 비운다
-    if (ch === me && (musMeBehindCurtain() || musMeIsActor() || (GAL.on && GAL.kind === "music" && me.backstage))) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
+    if (ch === me && (musMeBehindCurtain() || (GAL.on && GAL.kind === "music" && me.backstage))) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
     if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && (me.musSeat || (MUS.show && MUS.show.mine && musShowSpot(MUS.show) === "dance"))) continue; // 춤출 때도 숨긴다 (점프·회전에 이름표가 흔들리지 않게) // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
     if (ch === me && GAL.on && GAL.kind === "music" && musCurtain() <= 0.02 && me.y < MUS_STAGE.y - 2) continue; // 닫힌 커튼 뒤를 걸어가는 동안: 몸은 커튼에 가려지니 이름표도 숨긴다 (이름표만 떠다니지 않게)
     if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && dispY(ch) < MUS_STAGE.y - 2) continue; // 친구가 커튼 뒤·피아노 의자에 있을 때도 같다
@@ -9575,7 +9575,7 @@ function musStartShow(song, mine, queueIdx) {
       }, REDUCED ? 0 : 350);
     });
   }
-  else if (!me.sitting) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (관객·친구가 앉은 자리는 비켜 앉는다)
+  else if (!me.sitting && !(song.nick && song.nick === me.name)) { // 첫 줄 가운데 쪽 빈자리에 앉는다 (내 노래면 걸어가지 않는다: 무대에 등장하는 내 모습만 보인다) (관객·친구가 앉은 자리는 비켜 앉는다)
     const { b, s } = musFreeSeat();
     musWalkTo(s.x, s.y - 40, () => { sitDown(b); }); // 의자 앞 통로에서 앉는다
   }
@@ -9640,11 +9640,6 @@ function musUpdateShow(dt) {
   }
 }
 // 내 공연: 무대에 올라섰지만 커튼이 아직 닫혀 있다 → 커튼 뒤에 숨어 기다린다 (이름표도 숨김)
-// 친구 노래 듣기에서 내 노래가 나온다: 무대 위에 내 모습이 서 있으니, 객석에 앉은 나는 잠깐 숨긴다 (한 명만 보이게)
-function musMeIsActor() {
-  const S = MUS.show;
-  return !!(GAL.on && GAL.kind === "music" && S && !S.mine && me.sitting && S.song && S.song.nick && S.song.nick === me.name && musCurtain() > 0.02);
-}
 function musMeBehindCurtain() {
   return !!(GAL.on && GAL.kind === "music" && MUS.show && MUS.show.mine && me.onStage && !me.stageMove && musCurtain() <= 0.02);
 }
@@ -9762,7 +9757,7 @@ function musSpawnHearts(n, from) { // from: 관객(그 머리 위에서) / null:
   }
 }
 function musClap() {
-  musSpawnHearts(2, me.sitting && !musMeIsActor() ? me : null);
+  musSpawnHearts(2, me.sitting ? me : null);
   const S = MUS.show, now = performance.now();
   if (S && (S.phase === "play" || S.phase === "end") && now - (MUS.jumpAt || 0) > 2000) MUS.jumpAt = now;
 }
@@ -10559,7 +10554,7 @@ function musicHallFrame(now, dt) {
     }
     for (const a of MUS_AUD) items.push({ y: a.y, draw: () => drawCharacter(a, false, now) });
     for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT)) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
-    if (!me.backstage && !musMeIsActor()) items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) }); // 무대 뒤에 있으면 안 보인다
+    if (!me.backstage) items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) }); // 무대 뒤에 있으면 안 보인다
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
     if (balletShow) musDrawSnow(); // 발레: 위에서 눈송이·금빛 반짝이가 천천히 내린다
