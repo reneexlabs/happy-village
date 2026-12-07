@@ -1054,12 +1054,16 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     for (let i = 0; i < 4; i++) { set(10 - i, 19 + i, armC); set(9 - i, 19 + i, armC); set(21 + i, 19 + i, armC); set(22 + i, 19 + i, armC); }
     rc(4, 22, 2, 2, bc.main); rc(26, 22, 2, 2, bc.main);       // 두 손 (날개 끝)
   }
-  if (armsChest) { // 발레리노 인사: 왼팔은 비스듬히 아래 옆으로 펼치고, 오른손은 가슴에 얹는다
+  if (armsChest) { // 발레 인사: 한 팔은 비스듬히 아래 옆으로 펼치고, 다른 손은 가슴에 얹는다
     for (let i = 0; i < 4; i++) { set(10 - i, 19 + i, armC); set(9 - i, 19 + i, armC); }
     rc(4, 22, 2, 2, bc.main);                                  // 펼친 손
-    rc(21, 19, 2, 2, armC);                                    // 오른쪽 윗팔
-    rc(19, 21, 4, 1, bc.main);                                 // 아랫팔이 몸 앞으로
-    rc(16, 20, 3, 2, bc.main);                                 // 가슴에 얹은 손
+    rc(21, 19, 2, 2, armC);                                    // 윗팔: 어깨에서 아래로 (몸 바깥)
+    rc(21, 21, 2, 1, bc.main);                                 // 팔꿈치
+    rc(19, 21, 2, 1, bc.main);                                 // 아랫팔이 몸 앞으로 꺾인다
+    rc(17, 20, 2, 2, bc.main);                                 // 가슴에 얹은 손 (원래 손 크기)
+    set(17, 19, OUTLINE); set(18, 19, OUTLINE); set(19, 20, OUTLINE); set(20, 20, OUTLINE); // 팔 위 선 (옷과 나뉘게)
+    set(16, 20, OUTLINE); set(16, 21, OUTLINE);                // 손끝 선
+    rc(17, 22, 4, 1, OUTLINE);                                 // 팔 아래 선
   }
   // ---- 남자 발레복: 짧은 흰 소매, 그 아래 팔은 살색 ----
   if (balletM) {
@@ -1082,11 +1086,11 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       if (G[r][c] === shoe && G[r - 1][c] === legCol) { G[r - 1][c] = shoe; break; } // 슈즈를 한 칸 높게
     }
   }
-  // ---- 인사 (발레 공연이 끝나고 박수 받을 때): 머리를 두 칸 아래로 숙인다 (앞모습) ----
+  // ---- 인사 (발레 공연이 끝나고 박수 받을 때): 머리를 한 칸 아래로 숙인다 (앞모습, 어깨와 팔은 가리지 않게) ----
   if (poses.includes("bow") && dir === "down") {
     const top = G.slice(0, 18).map((row) => row.slice());
     for (let r = 0; r < 18; r++) G[r].fill(null);
-    for (let r = 0; r < 18; r++) for (let c = 0; c < N; c++) if (top[r][c]) G[r + 2][c] = top[r][c];
+    for (let r = 0; r < 18; r++) for (let c = 0; c < N; c++) if (top[r][c]) G[r + 1][c] = top[r][c];
   }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
