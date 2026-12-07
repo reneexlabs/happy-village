@@ -8186,10 +8186,11 @@ function layoutAndDrawLabels(dt) {
   }
   for (const ch of chars) {
     ch._lbl = null; // 숨기는 이름표는 지난 자리에 남아 그려지지 않게 먼저 비운다
-    if (ch === me && (musMeBehindCurtain() || (GAL.on && GAL.kind === "music" && me.backstage))) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
+    if (ch === me && (musMeBehindCurtain() || musMeIsActor() || (GAL.on && GAL.kind === "music" && me.backstage))) continue; // 커튼 뒤에서 기다리는 동안은 내 이름표도 숨긴다
     if (ch === me && GAL.on && GAL.kind === "music" && me.onStage && (me.musSeat || (MUS.show && MUS.show.mine && musShowSpot(MUS.show) === "dance"))) continue; // 춤출 때도 숨긴다 (점프·회전에 이름표가 흔들리지 않게) // 피아노 의자에서는 이름표가 안내판을 가린다 → 숨김 (안내판에 "공연: 이름"이 나온다)
     if (ch === me && GAL.on && GAL.kind === "music" && musCurtain() <= 0.02 && me.y < MUS_STAGE.y - 2) continue; // 닫힌 커튼 뒤를 걸어가는 동안: 몸은 커튼에 가려지니 이름표도 숨긴다 (이름표만 떠다니지 않게)
-    if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && dispY(ch) < MUS_STAGE.y - 2) continue; // 친구가 커튼 뒤·피아노 의자에 있을 때도 같다
+    if (ch !== me && ch.remote && GAL.on && GAL.kind === "music" && dispY(ch) < MUS_STAGE.y - 2) continue;
+    if (GAL.on && GAL.kind === "music" && dispX(ch) > (MUS_W - 1) * TILE) continue; // 옆문을 지나 벽 너머로 나가는 중: 이름표도 숨긴다 // 친구가 커튼 뒤·피아노 의자에 있을 때도 같다
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
     // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
@@ -8513,7 +8514,7 @@ function exitGallery() {
   MUS.show = null;
   if (me.sitting) standUp();
   me.onStage = false; me.stageMove = null; me.hopZ = 0; me.musSeat = null; me.pose = null; me.backstage = false;
-  MUS.hearts.length = 0; MUS.notes.length = 0;
+  MUS.hearts.length = 0; MUS.notes.length = 0; MUS.meHidden = false;
   ["stageBtn", "listenBtn", "clapBtn", "songPick"].forEach((id) => $(id).classList.add("hidden"));
   me.path = []; pendingGal = null;
   me.x = GAL.back ? GAL.back.x : me.x; me.y = GAL.back ? GAL.back.y : me.y; me.dir = "down";
@@ -8604,7 +8605,7 @@ function updateGalleryButton() {
   const btn = $("facilityEnterBtn");
   let next = null;
   const dDoor = Math.hypot(me.x - galDoorX(), me.y - (GAL_ROWS - 1) * TILE);
-  if (dDoor <= TILE * ((nearTarget && nearTarget.type === "galExit") ? 2.1 : 1.8)) {
+  if (GAL.kind !== "music" && dDoor <= TILE * ((nearTarget && nearTarget.type === "galExit") ? 2.1 : 1.8)) { // 음악당은 오른쪽 위 [마을로 가기]만 (문 앞에 하나 더 띄우지 않는다)
     next = { type: "galExit", x: me.x + 115, topY: me.y + 26 };
   } else if (GAL.kind === "music") {
     next = musNearButton(); // 의자 앞: [앉기], 앉아 있으면 [일어나기]
@@ -9640,6 +9641,11 @@ function musUpdateShow(dt) {
   }
 }
 // 내 공연: 무대에 올라섰지만 커튼이 아직 닫혀 있다 → 커튼 뒤에 숨어 기다린다 (이름표도 숨김)
+// 친구 노래 듣기에서 내 노래가 나온다: 무대 위에 내 모습이 서 있는 동안 객석의 나는 잠깐 숨는다 (반짝 사라졌다가 끝나면 반짝 나타난다)
+function musMeIsActor() {
+  const S = MUS.show;
+  return !!(GAL.on && GAL.kind === "music" && S && !S.mine && !me.onStage && !me.backstage && S.song && S.song.nick && S.song.nick === me.name && musCurtain() > 0.02);
+}
 function musMeBehindCurtain() {
   return !!(GAL.on && GAL.kind === "music" && MUS.show && MUS.show.mine && me.onStage && !me.stageMove && musCurtain() <= 0.02);
 }
@@ -9696,7 +9702,7 @@ function musPoof(x, y) { // 반짝 (사라지거나 나타날 때)
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; MUS.notes.push({ x: x + Math.cos(a) * 24, y: y - 26 + Math.sin(a) * 20, t: 0, life: 0.9, ch: i % 2 ? "✦" : "✧" }); }
 }
 // 객석 오른쪽 벽의 옆문 (무대 가까이): 공연하러 갈 때 여기로 나가고, 끝나면 여기로 들어온다
-const MUS_SIDE_DOOR = { x: 20.55 * TILE, y: 7.55 * TILE };
+const MUS_SIDE_DOOR = { x: (MUS_W + 0.6) * TILE, y: 7.55 * TILE }; // 문을 지나 벽 너머 (여기까지 걸어가면 안 보인다)
 const MUS_SIDE_LANE = 19.6 * TILE; // 오른쪽 끝 통로 (의자 덩이 바깥)
 function musWalkToSideDoor(after) { // 지금 자리 → 앞 통로 → 오른쪽 끝 통로 → 옆문
   if (me.sitting) standUp();
@@ -9757,7 +9763,7 @@ function musSpawnHearts(n, from) { // from: 관객(그 머리 위에서) / null:
   }
 }
 function musClap() {
-  musSpawnHearts(2, me.sitting ? me : null);
+  musSpawnHearts(2, me.sitting && !musMeIsActor() ? me : null);
   const S = MUS.show, now = performance.now();
   if (S && (S.phase === "play" || S.phase === "end") && now - (MUS.jumpAt || 0) > 2000) MUS.jumpAt = now;
 }
@@ -10014,22 +10020,12 @@ function musDrawRoom() {
   const ax = dx + dw / 2, ay = dy - 13;
   ctx.beginPath(); ctx.moveTo(ax - 8, ay - 4); ctx.lineTo(ax + 8, ay - 4); ctx.lineTo(ax, ay + 5); ctx.closePath(); ctx.fill();
 }
-// 오른쪽 벽 옆문: 나무 문 + 금빛 테 + 손잡이, 위에 작은 등. 누가 드나들 때 잠깐 열린다
-function musDrawSideDoor() {
-  const W = MUS_W * TILE, x = W - TILE - cam.x + 4, y = 6.85 * TILE - cam.y, w = TILE - 10, h = 1.25 * TILE;
-  const open = MUS.doorT && performance.now() - MUS.doorT < 900;
-  ctx.fillStyle = "rgba(255,214,120,0.35)"; ctx.beginPath(); ctx.arc(x + w / 2, y - 10, 9, 0, Math.PI * 2); ctx.fill(); // 문 위 작은 등
-  ctx.fillStyle = "#FFE7A3"; ctx.fillRect(x + w / 2 - 4, y - 13, 8, 5);
-  ctx.fillStyle = "#E0B24A"; ctx.fillRect(x - 3, y - 3, w + 6, h + 3);                       // 금빛 문틀
-  if (open) {
-    ctx.fillStyle = "#1A1016"; ctx.fillRect(x, y, w, h);                                        // 열린 문 안쪽 (어둡게)
-    ctx.fillStyle = "#8A5A33"; ctx.fillRect(x + w - 6, y, 6, h);                                // 벽 쪽으로 젖혀진 문짝
-  } else {
-    ctx.fillStyle = "#8A5A33"; ctx.fillRect(x, y, w, h);                                        // 나무 문
-    ctx.fillStyle = "#6E4526"; ctx.fillRect(x + 4, y + 6, w - 8, h / 2 - 9); ctx.fillRect(x + 4, y + h / 2 + 3, w - 8, h / 2 - 9); // 문 판
-    ctx.fillStyle = "#F6C244"; ctx.fillRect(x + 3, y + h / 2 - 2, 4, 4);                       // 손잡이
-  }
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.strokeRect(x - 3, y - 3, w + 6, h + 3);
+// 오른쪽 벽 옆문 (눈에 잘 띄지 않게 얇은 테두리만)
+// 드나드는 사람은 오른쪽으로 걸어가 벽 너머로 사라진다 (벽 바깥은 그리지 않는다)
+const MUS_DOOR = { y0: 6.85 * TILE, y1: 8.1 * TILE };
+function musDrawSideDoor() { // 벽에 얇은 테두리만 (문간 바닥·문틀은 그리지 않는다. 문은 눈에 잘 띄지 않게)
+  const x = (MUS_W - 1) * TILE - cam.x + 4, y = MUS_DOOR.y0 - cam.y, w = TILE - 10, h = MUS_DOOR.y1 - MUS_DOOR.y0;
+  ctx.strokeStyle = "rgba(20,12,6,0.45)"; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 // 무대 앞 오케스트라석: 무대 바로 아래 낮은 곳에 연주자 머리·보면대 불빛·바이올린 활 (보기만 하는 장식. 걷는 길은 그대로)
 // 노래가 나오는 동안만 활이 움직인다 (동작 줄이기면 가만히)
@@ -10510,6 +10506,8 @@ function musicHallFrame(now, dt) {
   } else if (H < canvas.height) cam.y = (H - canvas.height) / 2;
 
   musUpdateShow(dt);
+  const meHide = musMeIsActor(); // 숨을 때·다시 나타날 때 그 자리에서 반짝 (동작 줄이기면 반짝 없이)
+  if (meHide !== !!MUS.meHidden) { MUS.meHidden = meHide; musPoof(dispX(me), dispY(me)); }
   // 노래가 나오는 동안은 아래 안내 자리에 노래 소개(음악 출처)를 보여 준다. 소개가 없거나 공연이 없으면 음악당 안내
   const Sh = MUS.show;
   updateStickyToast(Sh && Sh.song.desc && Sh.phase === "play" ? Sh.song.desc : MUS_NOTE); // 노래가 나오기 시작할 때 소개를 아래에도 한 번 보여 준다
@@ -10553,8 +10551,12 @@ function musicHallFrame(now, dt) {
       items.push({ y: s.y + 12, draw: () => musDrawSeat(s, "back") });
     }
     for (const a of MUS_AUD) items.push({ y: a.y, draw: () => drawCharacter(a, false, now) });
-    for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT)) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
-    if (!me.backstage) items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) }); // 무대 뒤에 있으면 안 보인다
+    const drawInHall = (ch, isMe) => { // 옆문으로 나가는 중이면 벽 바깥쪽(오른쪽 끝)에서 잘려 보인다 → 문을 지나 사라진다
+      if (dispX(ch) < 20.4 * TILE) { drawCharacter(ch, isMe, now); return; }
+      ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, MUS_W * TILE, GAL_ROWS * TILE); ctx.clip(); drawCharacter(ch, isMe, now); ctx.restore();
+    };
+    for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT)) items.push({ y: dispY(fr), draw: () => drawInHall(fr, false) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
+    if (!me.backstage && !musMeIsActor()) items.push({ y: dispY(me), draw: () => drawInHall(me, true) }); // 무대 뒤에 있으면 안 보인다
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
     if (balletShow) musDrawSnow(); // 발레: 위에서 눈송이·금빛 반짝이가 천천히 내린다
