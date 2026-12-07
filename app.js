@@ -1044,7 +1044,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
    - 소품: 리본·모자·헤드폰은 머리에, 망토는 몸에 붙는다.
    - 뒷모습(up)에서는 뒤에서 보이는 것만 그린다 (머리 소품·망토 O). */
 const HEAD_PROPS = ["ribbon", "chefhat", "headphone"];
-const HAT_LIFT = { bdayhat: -6 }; // 머리 소품을 그리는 높이 (기본 -3). 고깔모자는 머리 꼭대기에 얹히게 더 위로
+const HAT_LIFT = { bdayhat: -6, snowhatg: -9.4, snowhatgy: -9.4, snowhatr: -9.4 }; // 머리 소품을 그리는 높이 (기본 -3). 고깔모자는 머리 꼭대기에 얹히게 더 위로. 눈꽃털모자는 방울 자리 때문에 그림 안에서 4줄 내려 그렸으니 그만큼(4줄 = 6.4칸) 더 올린다
 // 머리 위 그림을 고친 소품도 이름표 옆 아이콘은 예전 그림 그대로 쓴다
 const ICON_SRC = { bdayhat: "bdayhat_icon", flowerpin: "flowerpin_icon" };
 const ICON_ONLY = { bdayhat_icon: 1, flowerpin_icon: 1 };
@@ -1284,11 +1284,11 @@ function parseGifts(text) {
   return new Set(String(text || "").split(",").map((s) => s.trim()).filter(isGiftProp));
 }
 
-// 눈꽃털모자 색: 세이지 초록 · 회색 · 딸기 빨강 (털방울은 모두 크림색)
+// 눈꽃털모자 색: 세이지 초록 · 회색 · 딸기 빨강 (털방울은 모자 색이 살짝 섞인 연한 색 + 그보다 조금 진한 그림자)
 const SNOWHAT = {
-  snowhatg:  { main: "#6F9E7A", light: "#8DB897", dark: "#4E7A5A", rib: "#5F8C6A", pom: "#FFF8EC", dot: "#E6F1E6" },
-  snowhatgy: { main: "#9C9AA3", light: "#B7B5BE", dark: "#77757F", rib: "#8A8892", pom: "#FFF8EC", dot: "#EEEDF2" },
-  snowhatr:  { main: "#C95B5E", light: "#DC7E7F", dark: "#9C4146", rib: "#B34E53", pom: "#FFF8EC", dot: "#F6DCDC" },
+  snowhatg:  { main: "#6F9E7A", light: "#8DB897", dark: "#4E7A5A", rib: "#5F8C6A", pom: "#EEF4EA", pomShade: "#C9DCC6", dot: "#E6F1E6" },
+  snowhatgy: { main: "#9C9AA3", light: "#B7B5BE", dark: "#77757F", rib: "#8A8892", pom: "#F1F0F3", pomShade: "#D2D0D8", dot: "#EEEDF2" },
+  snowhatr:  { main: "#C95B5E", light: "#DC7E7F", dark: "#9C4146", rib: "#B34E53", pom: "#FBECE8", pomShade: "#EBC3C1", dot: "#F6DCDC" },
 };
 // 선물 소품 도트 그림 (20x20, 캐릭터 위에 겹쳐 그림. 머리 소품은 -3칸 위로 올려 그려진다)
 function drawGiftSprite(x, id) {
@@ -1337,16 +1337,19 @@ function drawGiftSprite(x, id) {
     put(13, 2, 2, 2, "#FFE08A");
     put(11, 3, 1, 2, "#58B368");                             // 잎
   } else if (SNOWHAT[id]) { // 눈꽃털모자: 동그란 털방울 + 둥근 털실 모자 + 접어 올린 단. 산타 모자처럼 이마 위까지만 (얼굴은 그대로)
-    const C = SNOWHAT[id], W = "#FFFFFF";
-    put(9, 0, 2, 1, C.pom); put(8, 1, 4, 1, C.pom);                        // 털방울
-    put(6, 2, 8, 1, C.main); put(5, 3, 10, 1, C.main); put(4, 4, 12, 1, C.main); // 둥근 몸통
-    put(6, 2, 2, 1, C.light); put(5, 3, 2, 1, C.light);                    // 왼쪽 위 밝은 빛
+    const C = SNOWHAT[id], W = "#FFFFFF", o = 4; // o: 방울 자리를 위해 모자를 4줄 내려 그린다 (대신 HAT_LIFT로 그만큼 올려 화면 위치는 그대로)
+    // 털방울: 작은 공 (위아래 3칸, 가운데 5칸). 모자 꼭대기에 바로 붙어 달려 있고, 바깥 둘레에만 테두리가 생긴다
+    put(8, 1, 3, 1, C.pom); put(7, 2, 5, 2, C.pom); put(8, 4, 3, 1, C.pom);
+    put(11, 3, 1, 1, C.pomShade); put(9, 4, 2, 1, C.pomShade);             // 오른쪽 아래 그림자
+    put(7, 1 + o, 6, 1, C.main); put(7, 1 + o, 1, 1, C.light);              // 둥근 꼭대기 (방울이 여기에 달리고, 눈꽃 무늬와는 떨어진다)
+    put(6, 2 + o, 8, 1, C.main); put(5, 3 + o, 10, 1, C.main); put(4, 4 + o, 12, 1, C.main); // 둥근 몸통
+    put(6, 2 + o, 2, 1, C.light); put(5, 3 + o, 2, 1, C.light);            // 왼쪽 위 밝은 빛
     // 우리 마을 눈꽃: 열십자 + 네 모서리 점
-    put(9, 2, 1, 1, W); put(8, 3, 3, 1, W); put(9, 4, 1, 1, W);
-    put(7, 2, 1, 1, C.dot); put(11, 2, 1, 1, C.dot); put(7, 4, 1, 1, C.dot); put(11, 4, 1, 1, C.dot);
-    put(4, 5, 12, 2, C.dark);                                              // 접어 올린 단
-    for (let c = 5; c < 16; c += 2) put(c, 5, 1, 2, C.rib);                 // 세로 골
-    for (let c = 4; c < 16; c += 3) put(c, 5, 1, 1, W);                     // 단 위쪽 하얀 점 (빵가루 느낌)
+    put(9, 2 + o, 1, 1, W); put(8, 3 + o, 3, 1, W); put(9, 4 + o, 1, 1, W);
+    put(7, 2 + o, 1, 1, C.dot); put(11, 2 + o, 1, 1, C.dot); put(7, 4 + o, 1, 1, C.dot); put(11, 4 + o, 1, 1, C.dot);
+    put(4, 5 + o, 12, 2, C.dark);                                          // 접어 올린 단
+    for (let c = 5; c < 16; c += 2) put(c, 5 + o, 1, 2, C.rib);             // 세로 골
+    for (let c = 4; c < 16; c += 3) put(c, 5 + o, 1, 1, W);                 // 단 위쪽 하얀 점 (빵가루 느낌)
   } else if (id === "gradcap") { // 졸업 학사모: 납작한 판 + 모자 + 노란 술
     put(3, 2, 14, 2, "#3B3B4A"); put(4, 2, 12, 1, "#55556A");
     put(6, 4, 8, 3, "#2E2E3C");
@@ -8199,7 +8202,7 @@ function layoutAndDrawLabels(dt) {
     const textW = ctx.measureText(ch.name).width;
     const w = textW + 18 + iconW;
     const bx = dispX(ch) - cam.x;
-    const by = dispY(ch) - cam.y - CHAR_SIZE - 4 - (seated && seated.macaron ? MACARON_LIFT - 13 : 0) - (ch._dance ? ch._dance.lift : 0); // 기본 위치: 머리 위 (춤추면 함께 들썩)
+    const by = dispY(ch) - cam.y - CHAR_SIZE - 4 - (seated && seated.macaron ? MACARON_LIFT - 13 : 0) - (ch._dance ? ch._dance.lift : 0) - (SNOWHAT[ch.prop] ? 25 : 0); // 기본 위치: 머리 위 (춤추면 함께 들썩). 눈꽃털모자는 털방울이 가려지지 않게 더 위로
 
     // 빈 자리 찾기 (화면 위·왼쪽·오른쪽으로 잘리는 자리는 건너뛴다)
     let tx = 0, ty = 0, found = false;
