@@ -798,6 +798,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     if (armsOut && !play) { // 발레: 앞팔을 앞으로 쭉 뻗는다 (살짝 위로)
       rc(18, 19, 6, 2, clothes); rc(18, 20, 6, 1, clD);
       set(24, 18, bc.main); set(24, 19, bc.main); set(25, 18, bc.main); set(25, 19, bc.main); // 손
+    } else if (play && poses.includes("keyA")) { // 피아노 박자 (앞손 차례): 앞손이 건반을 꾹 누른다 (한 칸 아래)
+      rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
+      set(23, 21, bc.main); set(23, 22, bc.main); set(24, 22, bc.main); // 손
+    } else if (play && poses.includes("keyB")) { // 피아노 박자 (뒷손 차례): 앞손은 제자리 (위로 들지 않는다), 앞팔 아래로 뒷손이 건반을 누른다
+      rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
+      set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 앞손 (쉬는 자리)
+      set(21, 22, bc.dark); set(22, 22, bc.dark);                       // 뒷손 (조금 어둡게)
     } else if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
       set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 손
@@ -9510,6 +9517,7 @@ async function musLoad(id) {
     const ab = musB64ToBuf(res.b64);
     MUS.bufs[id] = await new Promise((ok, no) => audioCtx.decodeAudioData(ab, ok, no));
     musSongGain(MUS.bufs[id]);
+    musBeatAnalyze(id); // 빠르기 목록에 없는 곡이면 박자를 한 번 찾아 둔다 (따로 도는 일꾼이 해서 화면이 멈추지 않는다)
     delete MUS.badIds[id];
   } catch (e) {
     MUS.badIds[id] = Date.now();
@@ -9883,16 +9891,198 @@ function musCostumeSparkle(S) {
     MUS.notes.push({ x: P.x + Math.cos(a) * 26, y: P.y - 26 + Math.sin(a) * 22, t: 0, life: 1.1, ch: i % 2 ? "✦" : "✧" });
   }
 }
-function musPoseStr(arms, S) { return [arms === true ? "up" : arms || "", musOutfit(S)].filter(Boolean).join(" ") || null; }
+function musPoseStr(arms, S) { return [arms === true ? "up" : arms || "", musOutfit(S), musKeyHand(S)].filter(Boolean).join(" ") || null; }
+// 피아노 박자: 한 박자마다 앞손(keyA) · 뒷손(keyB)이 번갈아 건반을 누른다 (빠르기가 있는 곡, 소리가 나는 동안만)
+function musKeyHand(S) {
+  if (!S || REDUCED || musShowSpot(S) !== "piano") return "";
+  const tp = musTempo(S);
+  return tp && tp.beat !== null ? (Math.floor(tp.beat) % 2 ? "keyB" : "keyA") : "";
+}
 // 이 공연은 어디서 하나: 노래마다 정해진 공연자리 (시트 노래 탭. 비어 있으면 마이크)
 const MUS_PIANO_SIT = { faceLeft: true };
 function musShowSpot(S) {
   return S && (S.song.spot === "piano" || S.song.spot === "dance") ? S.song.spot : "mic";
 }
-// 발레 (춤): 노래 시간에 맞춰 8초마다 되풀이. 점프하며 한 바퀴 ×2 (2초) → 까치발 옆걸음(3초) → 두 팔 위로(2초) → 쉬기(1초)
+// 음악당 노래 빠르기 목록 (발레·피아노가 같이 쓴다). 노래 제목으로 찾는다 (띄어쓰기는 무시)
+//   bpm: 1분에 몇 박자 / start: 박자가 시작되는 초 (노래 파일 맨 처음부터 센다. 비우면 노래 소리가 시작될 때)
+//   track: true면 이 빠르기 근처에서 노래 소리를 따라 박자 자리를 하나하나 찾아 쓴다 (찾기 전에는 숫자대로)
+//   여기 없는 노래는 박자를 자동으로 찾고, 못 찾으면 예전처럼 움직인다 (발레: 8초 기준, 피아노: 예전 흔들림)
+const MUS_BPM = {
+  "러시아춤(차이콥스키)": { bpm: 75 },             // 아주 빠른 곡이라 두 박자를 한 박자로 센다
+  "꽃의왈츠(차이콥스키)": { bpm: 68, start: 60, track: true }, // "쿵짝짝" 한 마디를 한 박자로 (이 녹음은 1분에 약 68마디, 구간마다 65~71로 바뀐다). 60초쯤 왈츠 박자가 시작된다
+                                                   // track: 연주가 빨라지고 느려지는 곡이라 박자를 하나하나 따라간다 (아래 "박자 따라가기")
+  "아라베스크1번(드뷔시)": { bpm: 66 },
+};
+function musBpmOf(song) { return song ? MUS_BPM[String(song.title || "").replace(/\s/g, "")] || null : null; }
+
+/* ---------- 박자 찾기·따라가기 (빠르기 목록에 숫자가 없는 노래 + track 표시한 노래) ----------
+   이미 받아 둔 노래 소리로 "쿵" 하는 순간이 몇 초마다 되풀이되는지 찾고, 곡 전체에서 박자 자리를 하나하나 골라 둔다.
+   노래마다 처음 한 번만 하고 결과를 기억한다. 화면이 멈추지 않게 따로 도는 일꾼(Worker)이 한다.
+   박자가 또렷하지 않으면 "못 찾음" → 원래 동작 */
+// 1) 소리 크기를 0.01초마다 잰다 (기기마다 1초에 몇 개인지 달라도 같은 결과). 화면이 멈추지 않게 조금씩 나눠서 잰다
+function musBeatLevels(buf, done) {
+  const ch = buf.getChannelData(0), hop = buf.sampleRate / 100, n = Math.max(0, Math.floor(ch.length / hop) - 1);
+  const lv = new Float32Array(n);
+  let i = 0;
+  const step = () => {
+    const end = Math.min(n, i + 1200); // 한 번에 12초어치 (아주 잠깐)
+    for (; i < end; i++) {
+      const a = Math.round(i * hop), b = Math.round((i + 1) * hop);
+      let s = 0;
+      for (let j = a; j < b; j++) s += ch[j] * ch[j];
+      lv[i] = Math.log(1e-6 + Math.sqrt(s / (b - a)));
+    }
+    if (i < n) setTimeout(step, 0); else done(lv);
+  };
+  step();
+}
+// lv: 0.01초마다 소리 크기, opt: { bpm, start } (목록의 빠르기. 없으면 스스로 찾는다)
+// 결과 { bpm, start, beats: [박자 자리(초)…] } 또는 null (못 찾음)
+function musBeatFind(lv, opt) {
+  const FPS = 100, n = lv.length;
+  if (n < FPS * 20) return null; // 20초보다 짧으면 못 찾는다
+  const on = new Float32Array(n); // 2) 소리가 커지는 순간 ("쿵")
+  for (let i = 1; i < n; i++) on[i] = Math.max(0, lv[i] - lv[i - 1]);
+  const W = 30, sm = new Float32Array(n); // 주변 평균을 빼서 큰 "쿵"만 남긴다
+  let acc = 0;
+  for (let i = 0; i < n; i++) { acc += on[i]; if (i >= W) acc -= on[i - W]; sm[i] = Math.max(0, on[i] - acc / Math.min(i + 1, W)); }
+  let pk = -Infinity; for (let i = 0; i < n; i++) if (lv[i] > pk) pk = lv[i];
+  const thr = pk + Math.log(0.08); // 소리가 나는 곳 (가장 큰 소리의 8%보다 큰 곳)
+  let s0 = 0, s1 = n - 1;
+  while (s0 < n && lv[s0] < thr) s0++;
+  while (s1 > s0 && lv[s1] < thr) s1--;
+  if (s1 - s0 < FPS * 20) return null;
+  let bP, bpm;
+  if (opt && opt.bpm > 0) { // 목록에 빠르기가 있는 곡: 그 빠르기 근처에서 따라간다 (박자 시작 전은 빼고)
+    bP = FPS * 60 / opt.bpm; bpm = opt.bpm;
+    if (opt.start > 0) s0 = Math.max(s0, Math.round(opt.start * FPS));
+    if (s1 - s0 < FPS * 20) return null;
+  } else {
+  // 3) "쿵"이 몇 칸마다 되풀이되나 (1분에 60~200박 사이)
+  const L0 = Math.floor(FPS * 60 / 200), L1 = Math.ceil(FPS * 60 / 60), ac = new Float32Array(L1 + 2), vals = [];
+  let best = -1, bestL = 0;
+  for (let L = L0; L <= L1; L++) {
+    let s = 0;
+    for (let i = s0; i + L <= s1; i++) s += sm[i] * sm[i + L];
+    ac[L] = s / (s1 - s0 - L); vals.push(ac[L]);
+    const w = Math.exp(-0.5 * Math.pow(Math.log2(FPS * 60 / L / 110), 2)); // 1분에 110박 근처를 조금 더 믿는다
+    if (ac[L] * w > best) { best = ac[L] * w; bestL = L; }
+  }
+  vals.sort((a, b) => a - b);
+  const peak = ac[bestL] / (vals[Math.floor(vals.length / 2)] || 1e-9);
+  // 4) 박자 간격을 더 곱게 맞추고 첫 박 자리를 찾는다
+  const at = (t) => { const i = Math.floor(t), f = t - i; return i + 1 < n ? sm[i] * (1 - f) + sm[i + 1] * f : 0; };
+  const comb = (P, ph) => { let s = 0, k = 0; for (let t = s0 + ph; t <= s1; t += P, k++) s += at(t); return k ? s / k : 0; };
+  bP = bestL; let bPh = 0, bS = -1;
+  for (let P = bestL * 0.97; P <= bestL * 1.03; P += 0.02) {
+    for (let ph = 0; ph < P; ph += 0.5) { const s = comb(P, ph); if (s > bS) { bS = s; bP = P; bPh = ph; } }
+  }
+  let mean = 0; for (let i = s0; i <= s1; i++) mean += sm[i]; mean /= (s1 - s0 + 1);
+  if (!(peak >= 1.4 && bS / (mean || 1e-9) >= 2)) return null; // 5) 또렷하지 않으면 못 찾음 (박자가 흔들리는 곡)
+  bpm = FPS * 60 / bP;
+  }
+  // 6) 박자 따라가기: 곡 전체에서 "쿵"이 센 자리를 박자 간격에 맞게 이어 고른다 (연주가 빨라지거나 느려져도 따라간다)
+  let sd = 0; for (let i = s0; i <= s1; i++) sd += sm[i] * sm[i];
+  sd = Math.sqrt(sd / (s1 - s0 + 1)) || 1;
+  const m = s1 - s0 + 1, sc = new Float32Array(m), bk = new Int32Array(m).fill(-1);
+  const lo = Math.max(1, Math.round(bP * 0.75)), hi = Math.round(bP * 1.33);
+  for (let i = 0; i < m; i++) {
+    let bv = 0, bj = -1;
+    for (let d = lo; d <= hi && d <= i; d++) {
+      const r = Math.log(d / bP), v = sc[i - d] - 100 * r * r; // 간격이 박자와 많이 다르면 점수를 깎는다
+      if (v > bv) { bv = v; bj = i - d; }
+    }
+    sc[i] = sm[s0 + i] / sd + bv; bk[i] = bj;
+  }
+  let e = Math.max(0, m - hi);
+  for (let i = e; i < m; i++) if (sc[i] > sc[e]) e = i;
+  let beats = [];
+  for (let i = e; i >= 0; i = bk[i]) beats.push(i);
+  beats.reverse();
+  if (beats.length < 16) return null;
+  if (!(opt && opt.bpm > 0) && bpm > 140) { // 7) 너무 빠르면 두 박자를 한 박자로. 두 자리 중 "쿵"이 더 센 쪽을 남긴다
+    let a = 0, b = 0;
+    beats.forEach((t, k) => { if (k % 2) b += sm[s0 + t]; else a += sm[s0 + t]; });
+    beats = beats.filter((t, k) => k % 2 === (b > a ? 1 : 0));
+    bpm /= 2;
+  }
+  beats = beats.map((t) => Math.round(s0 + t) / FPS);
+  return { bpm: Math.round(bpm * 10) / 10, start: beats[0], beats };
+}
+let musBeatWorker = null, musBeatBusy = "";
+const musBeatQueue = [];
+function musBeatAnalyze(id) { // 노래를 받은 뒤 부른다. 목록에 숫자가 없는 곡과 track 표시한 곡만, 한 곡에 한 번만
+  MUS.beatAuto = MUS.beatAuto || {};
+  if (!id || MUS.beatAuto[id] || musBeatBusy === id || musBeatQueue.includes(id)) return;
+  const song = (MUS.songs || []).find((s) => s.id === id), man = musBpmOf(song);
+  if (!song || (man && !man.track)) return;
+  musBeatQueue.push(id);
+  musBeatNext();
+}
+function musBeatNext() {
+  if (musBeatBusy || !musBeatQueue.length) return;
+  const id = musBeatQueue.shift(), buf = MUS.bufs[id];
+  if (!buf) { musBeatNext(); return; }
+  try {
+    if (!musBeatWorker) {
+      const code = musBeatFind.toString() + "\nonmessage = (e) => { let r = null; try { r = musBeatFind(e.data.lv, e.data.opt); } catch (x) {} postMessage({ id: e.data.id, r }); };";
+      musBeatWorker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      musBeatWorker.onmessage = (e) => {
+        MUS.beatAuto[e.data.id] = e.data.r || "none";
+        musBeatBusy = ""; musBeatNext();
+      };
+      musBeatWorker.onerror = () => { if (musBeatBusy) MUS.beatAuto[musBeatBusy] = "none"; musBeatBusy = ""; musBeatNext(); };
+    }
+    musBeatBusy = id;
+    const man = musBpmOf((MUS.songs || []).find((s) => s.id === id));
+    const opt = man && man.track ? { bpm: man.bpm, start: man.start || 0 } : null;
+    musBeatLevels(buf, (lv) => { // 소리 크기만 일꾼에게 넘긴다 (원래 소리는 그대로)
+      try { musBeatWorker.postMessage({ id, lv, opt }, [lv.buffer]); }
+      catch (e) { MUS.beatAuto[id] = "none"; musBeatBusy = ""; musBeatNext(); }
+    });
+  } catch (e) { MUS.beatAuto[id] = "none"; musBeatBusy = ""; } // 일꾼을 못 쓰는 기기: 원래 동작
+}
+
+// 지금 노래의 박자: null = 빠르기를 모름 / { beat: null } = 빠르기는 알지만 아직 박자 전이거나 소리가 끝남 / { beat: 지난 박자 수 }
+//   따라가 둔 박자 자리가 있으면 그것을, 없으면 빠르기 목록의 숫자를 쓴다
+function musTempo(S) {
+  if (!S || !S.song) return null;
+  const man = musBpmOf(S.song), A = MUS.beatAuto && MUS.beatAuto[S.song.id];
+  const beats = A && A.beats && A.beats.length > 1 ? A.beats : null;
+  if (!beats && !(man && man.bpm > 0)) return null;
+  const buf = MUS.bufs[S.song.id];
+  if (!buf || S.phase !== "play") return { beat: null };
+  const sp = musSoundSpan(buf);
+  if (S.off > sp[1]) return { beat: null };
+  if (beats) { // 박자 자리 사이에서 지금 몇 번째 박자인지
+    if (S.off < beats[0] || S.off >= beats[beats.length - 1]) return { beat: null };
+    let a = 0, b = beats.length - 1;
+    while (b - a > 1) { const c = (a + b) >> 1; if (beats[c] <= S.off) a = c; else b = c; }
+    return { beat: a + (S.off - beats[a]) / (beats[b] - beats[a]) };
+  }
+  const start = man.start > 0 ? man.start : sp[0];
+  if (S.off < start) return { beat: null };
+  return { beat: (S.off - start) * man.bpm / 60 };
+}
+// 발레 (춤): 점프하며 한 바퀴 (한 박자에 한 번) → 까치발 옆걸음 → 두 팔 위로 → 쉬기
+//   빠르기가 있으면 16박자마다 되풀이 (4박 · 6박 · 4박 · 2박), 없으면 8초마다 (2초 · 3초 · 2초 · 1초)
 const MUS_SPIN = ["down", "right", "up", "left"];
 function musDanceMove(S) {
   if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+  const tp = musTempo(S);
+  if (tp && tp.beat !== null) {
+    const b = tp.beat % 16;
+    if (b < 4) { // 점프하면서 한 바퀴: 한 박자에 한 번 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글
+      const u = b % 1, k = Math.floor(u / 0.25);
+      return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
+    }
+    if (b < 10) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 한 박자에 한 번 살짝 폴짝
+      const u = (b - 4) / 6, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
+      return { x, z: Math.abs(Math.sin((b - 4) * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
+    }
+    if (b < 14) return { x: 0, z: Math.abs(Math.sin((b - 10) / 2 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로
+    return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+  }
   const buf = MUS.bufs[S.song.id], sp = buf ? musSoundSpan(buf) : [0, Infinity];
   if (S.off < sp[0] || S.off > sp[1]) return { x: 0, z: 0, dir: "down", arms: false, moving: false }; // 소리가 나기 전·끝난 뒤에는 가만히
   const t = (S.off - sp[0]) % 8;
@@ -10375,6 +10565,10 @@ function musSway() {
   const S = MUS.show;
   if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0 };
   const t = performance.now() / 1000, piano = musShowSpot(S) === "piano";
+  if (piano) { // 빠르기가 있는 피아노 곡: 노래 박자에 맞춰 4박자마다 좌우로 살짝 (소리 전·끝난 뒤에는 가만히)
+    const tp = musTempo(S);
+    if (tp) return { x: tp.beat === null ? 0 : Math.sin(tp.beat * Math.PI / 4) * 1.5, z: 0 };
+  }
   return {
     x: Math.round(Math.sin(t * Math.PI * 2 / 2.0) * (piano ? 1.5 : 2)),
     z: Math.max(0, Math.sin(t * Math.PI * 2 / 1.0)) * (piano ? 1 : 1.5)
@@ -10554,9 +10748,9 @@ function musicHallFrame(now, dt) {
       items.push({ y: s.y + 12, draw: () => musDrawSeat(s, "back") });
     }
     for (const a of MUS_AUD) items.push({ y: a.y, draw: () => drawCharacter(a, false, now) });
-    const drawInHall = (ch, isMe) => { // 옆문으로 나가는 중이면 벽 바깥쪽(오른쪽 끝)에서 잘려 보인다 → 문을 지나 사라진다
+    const drawInHall = (ch, isMe) => { // 옆문으로 나가는 중이면 문의 왼쪽 선에서 잘려 보인다 → 문 안으로 들어가 사라진다 (문 위를 지나가지 않는다)
       if (dispX(ch) < 20.4 * TILE) { drawCharacter(ch, isMe, now); return; }
-      ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, MUS_W * TILE, GAL_ROWS * TILE); ctx.clip(); drawCharacter(ch, isMe, now); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, (MUS_W - 1) * TILE + 4, GAL_ROWS * TILE); ctx.clip(); drawCharacter(ch, isMe, now); ctx.restore();
     };
     for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT)) items.push({ y: dispY(fr), draw: () => drawInHall(fr, false) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
     if (!me.backstage && !musMeIsActor()) items.push({ y: dispY(me), draw: () => drawInHall(me, true) }); // 무대 뒤에 있으면 안 보인다
