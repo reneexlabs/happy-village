@@ -7562,11 +7562,16 @@ function drawGround(now) {
           ctx.fillStyle = "#8FD2E6";
           ctx.fillRect(x + 18, y + 26, 12, 3);
         }
-        if (ground[r][c - 1] === 5 || ground[r][c - 1] === 6) { // 물가 거품
+        if (ground[r][c - 1] === 5) { // 물가 거품 (모래사장 옆)
           ctx.fillStyle = "rgba(255,255,255,0.85)";
           const f = Math.floor(now / 700) % 2;
           ctx.fillRect(x, y + 4 + f * 4, 4, 6);
           ctx.fillRect(x, y + 22 - f * 4, 4, 6);
+        } else if (ground[r][c - 1] === 6) { // 나무 선착장 옆: 하얀 거품 대신 옅은 하늘색 잔물결 (판자 아래로 물이 찰랑)
+          ctx.fillStyle = "#A8DEEE";
+          const f = Math.floor(now / 700) % 2;
+          ctx.fillRect(x + 2 + f * 2, y + 9, 8, 2);
+          ctx.fillRect(x + 4 - f * 2, y + 27, 6, 2);
         }
       } else if (g === 5) { // 설탕 가루 모래사장
         ctx.fillStyle = "#F8EED6";
@@ -8254,7 +8259,7 @@ function drawCharacter(ch, isMe, now) {
   // 뱃머리는 가는 쪽. 선착장에 세로로 들어오고 나갈 때는 매어 둔 배와 같은 쪽(왼쪽)을 본다 (내리는 순간 배가 홱 돌지 않게)
   const dockSide = sitting && sitting.boat && ch._nearDock && Math.abs(ch._bvx || 0) < 0.3;
   const boatFace = dockSide ? -1 : ch.dir === "left" ? -1 : 1;
-  // 배 모습(왼쪽·오른쪽·앞·뒤)이 바뀔 때는 홱 바뀌지 않고 0.5초 동안 천천히 돈다 (동작 줄이기면 바로 바뀐다)
+  // 배 모습(왼쪽·오른쪽·앞·뒤)이 바뀔 때는 홱 바뀌지 않고 0.6초 동안 천천히 돈다 (동작 줄이기면 바로 바뀐다)
   let bView = null, bSx = 1;
   if (sitting && sitting.boat) {
     const want = boatV || (boatFace < 0 ? "L" : "R");
@@ -8263,12 +8268,21 @@ function drawCharacter(ch, isMe, now) {
     else if (want !== ch._bview && (!ch._bturn || ch._bturn.to !== want)) ch._bturn = { from: ch._bview, to: want, t0: now };
     else if (want === ch._bview) ch._bturn = null;
     bView = ch._bview;
-    if (ch._bturn) {
-      const k = (now - ch._bturn.t0) / 500;
+    if (ch._bturn) { // 살짝만 좁아졌다 넓어진다 (너무 좁히면 배가 사람보다 작아 보인다) + 도는 동안 배 둘레로 물살이 퍼진다
+      const k = (now - ch._bturn.t0) / 600;
       const side = v => v === "L" || v === "R";
       if (k >= 1) { ch._bview = bView = ch._bturn.to; ch._bturn = null; }
-      else if (k < 0.5) { bView = ch._bturn.from; const m = side(bView) ? 0.45 : 0.8; bSx = 1 - (1 - m) * (k / 0.5); }
-      else { bView = ch._bturn.to; const m = side(bView) ? 0.45 : 0.8; bSx = m + (1 - m) * ((k - 0.5) / 0.5); }
+      else {
+        if (k < 0.5) { bView = ch._bturn.from; const m = side(bView) ? 0.74 : 0.86; bSx = 1 - (1 - m) * (k / 0.5); }
+        else { bView = ch._bturn.to; const m = side(bView) ? 0.74 : 0.86; bSx = m + (1 - m) * ((k - 0.5) / 0.5); }
+        const a = Math.sin(k * Math.PI);                                  // 물살: 가운데서 가장 크게
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,255,255,${(0.7 * a).toFixed(2)})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, boatY + 8, 40 + 14 * k, 11 + 4 * k, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${(0.22 * a).toFixed(2)})`;
+        ctx.beginPath(); ctx.ellipse(x, boatY + 8, 34 + 10 * k, 9 + 3 * k, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
   } else { ch._bview = null; ch._bturn = null; }
   const drawBoatAt = part => bView === "L" || bView === "R" ? drawBoatPart(x, boatY, part, bView === "L" ? -1 : 1, true, bSx) : drawBoatPartV(x, boatY, part, bView === "up", true, bSx);
