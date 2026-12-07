@@ -710,7 +710,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const armsFront = poses.includes("front") && dir === "down"; // 발레: 두 손을 배 앞에 둥글게 모은다 (앞모습)
   const armsWing = poses.includes("wing") && dir === "down";   // 발레 인사: 백조 날개처럼 두 팔을 아래 옆으로 펼친다 (앞모습)
   const armsChest = poses.includes("chest") && dir === "down"; // 발레리노 인사: 한 손은 가슴에, 다른 팔은 옆으로 펼친다 (앞모습)
-  const tutu = poses.includes("tutu");                    // 공연 의상: 여자 발레복 (소매 없는 흰 발레복 + 파란 V자 목선 + 튀튀 + 흰 타이츠 + 연분홍 슈즈, 맨팔)
+  const tutu = poses.includes("tutu");                    // 공연 의상: 여자 발레복 (소매 없는 흰 발레복 + 파란 V자 목선 + 튀튀 + 아주 연한 타이츠 + 하얀 슈즈, 맨팔)
   if (tutu) clothes = "#F7F8FC";
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
@@ -1084,7 +1084,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     else if (armsWing) { for (let i = 2; i < 4; i++) { set(10 - i, 19 + i, S); set(9 - i, 19 + i, S); set(21 + i, 19 + i, S); set(22 + i, 19 + i, S); } }
     else if (!armsFront) { rc(9, 21, 2, 2, S); rc(21, 21, 2, 2, S); }
   }
-  // ---- 여자 발레복: 두 칸 높이 연분홍 슈즈 (리본 점무늬는 촌스러워 보여서 뺐다) ----
+  // ---- 여자 발레복: 두 칸 높이 하얀 슈즈 (리본 점무늬는 촌스러워 보여서 뺐다) ----
   if (tutu && !sit) {
     for (let c = 4; c < 28; c++) for (let r = N - 1; r > 1; r--) {
       if (G[r][c] === shoe && G[r - 1][c] === legCol) { G[r - 1][c] = shoe; break; } // 슈즈를 한 칸 높게
@@ -2155,7 +2155,7 @@ function snowStepSound(dt) {
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.35 ? 1 : 0.3); // 오도독한 알갱이 소리
     }
     const t0 = audioCtx.currentTime;
-    [[0, 0.09, 0.09], [0.06, 0.06, 0.07]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 조금 작게). 알림 소리보다는 작게
+    [[0, 0.24, 0.1], [0.06, 0.17, 0.08]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 조금 작게). 걸러진 소리라 숫자보다 작게 들린다
       const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
       src.buffer = snowNoiseBuf;
       src.playbackRate.value = 0.9 + Math.random() * 0.2;
@@ -10061,7 +10061,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "발레하기", "발레 동작으로 춤춰요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레복에 분홍 슈즈를 신어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "하늘색 긴 드레스를 입어요"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "발레복을 입어요"], ["balletm", "🩰", "남자 발레복", "발레복을 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "턱시도를 입어요"], ["dress", "👗", "드레스", "드레스를 입어요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
