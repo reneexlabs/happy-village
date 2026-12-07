@@ -708,7 +708,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const armsUp = poses.includes("up") && dir === "down"; // 발레: 두 팔 위로 (앞모습)
   const armsOut = poses.includes("out") || (poses.includes("up") && dir !== "down"); // 발레: 두 팔을 옆으로 쭉 (옆모습은 앞으로)
   const armsFront = poses.includes("front") && dir === "down"; // 발레: 두 손을 배 앞에 둥글게 모은다 (앞모습)
-  const tutu = poses.includes("tutu");                    // 공연 의상: 여자 발레복 (소매 없는 흰 발레복 + 파란 V자 목선 + 튀튀 + 리본 슈즈, 맨팔·맨다리)
+  const tutu = poses.includes("tutu");                    // 공연 의상: 여자 발레복 (소매 없는 흰 발레복 + 파란 V자 목선 + 튀튀 + 흰 타이츠 + 연분홍 슈즈, 맨팔)
   if (tutu) clothes = "#F7F8FC";
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
@@ -737,7 +737,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const sx = side ? 0.9 : 1; // 옆모습은 머리를 살짝 좁게
 
   // ---- 다리 (frame: 0 멈춤 / 1·2 번갈아) ----
-  const legCol = balletM ? "#2B3354" : tutu ? bc.main : clD, shoe = (balletM || tutu) ? "#FFFFFF" : "#8A5A33"; // 남자 발레복: 남색 바지 + 하얀 슈즈 / 여자 발레복: 맨다리 + 하얀 슈즈
+  const legCol = balletM ? "#2B3354" : tutu ? "#FFFFFF" : clD, shoe = balletM ? "#FFFFFF" : tutu ? "#F6CDD6" : "#8A5A33"; // 남자 발레복: 남색 바지 + 하얀 슈즈 / 여자 발레복: 흰 타이츠 + 연분홍 슈즈
   const armC = tutu ? bc.main : clothes, armD = tutu ? bc.dark : clD; // 팔: 여자 발레복은 맨팔
   if (sit && play) { // 피아노 의자 (옆모습): 허벅지는 앞으로, 종아리는 아래로 접어 앉는다
     rc(13, 23, 8, 2, legCol); rc(13, 24, 8, 1, shadeHex(legCol, 0.85)); // 허벅지
@@ -1061,17 +1061,17 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     } else if (armsOut) { rc(5, 19, 4, 2, S); rc(23, 19, 4, 2, S); }
     else if (!armsFront) { rc(9, 21, 2, 2, S); rc(21, 21, 2, 2, S); }
   }
-  // ---- 여자 발레복: 발목에 엇갈린 리본 끈 + 두 칸 높이 슈즈 ----
+  // ---- 여자 발레복: 두 칸 높이 연분홍 슈즈 (리본 점무늬는 촌스러워 보여서 뺐다) ----
   if (tutu && !sit) {
-    const RB = "#F2B8C6";
-    for (let c = 4; c < 28; c++) for (let r = N - 1; r > 2; r--) {
-      if (G[r][c] === shoe && G[r - 1][c] === legCol) {
-        G[r - 1][c] = shoe;                                   // 슈즈를 한 칸 높게
-        if (G[r - 2][c] === legCol && c % 2 === 0) G[r - 2][c] = RB; // 리본 끈 (한 칸씩 엇갈리게)
-        if (G[r - 3][c] === legCol && c % 2 === 1) G[r - 3][c] = RB;
-        break;
-      }
+    for (let c = 4; c < 28; c++) for (let r = N - 1; r > 1; r--) {
+      if (G[r][c] === shoe && G[r - 1][c] === legCol) { G[r - 1][c] = shoe; break; } // 슈즈를 한 칸 높게
     }
+  }
+  // ---- 인사 (발레 공연이 끝나고 박수 받을 때): 머리를 두 칸 아래로 숙인다 (앞모습) ----
+  if (poses.includes("bow") && dir === "down") {
+    const top = G.slice(0, 18).map((row) => row.slice());
+    for (let r = 0; r < 18; r++) G[r].fill(null);
+    for (let r = 0; r < 18; r++) for (let c = 0; c < N; c++) if (top[r][c]) G[r + 2][c] = top[r][c];
   }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
@@ -9906,7 +9906,7 @@ function musPickList(title, opts, onPick) {
 function musOpenSpotPicker(song) {
   closeModals();
   musPickList("어떻게 공연할까요?", [["mic", "🎤", "마이크 앞에 서기", "무대 가운데에서 노래해요"], ["piano", "🎹", "피아노 치기", "피아노 의자에 앉아서 공연해요"], ["dance", "🩰", "발레하기", "발레 동작으로 춤춰요"]], (spot) => {
-    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레복에 리본 슈즈를 신어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "하늘색 긴 드레스를 입어요"]], (outfit) => {
+    musPickList("어떤 옷을 입을까요?", [["", "👕", "원래 옷", "지금 입은 옷 그대로예요"], ["tutu", "🩰", "여자 발레복", "하얀 발레복에 분홍 슈즈를 신어요"], ["balletm", "🩰", "남자 발레복", "흰 윗옷에 남색 바지를 입어요", "filter: hue-rotate(-115deg) saturate(1.1)"], ["tux", "🎩", "턱시도", "검은 정장에 나비넥타이를 매요"], ["dress", "👗", "드레스", "하늘색 긴 드레스를 입어요"]], (outfit) => {
       song.spot = spot; song.outfit = outfit; // 이 노래의 공연자리·의상 (시트 노래 탭에도 저장)
       if (ONLINE() && me.id) api({ action: "stage", class: CLASS, id: me.id, song: song.id, spot, outfit });
       musStartShow(song, true);
@@ -10103,38 +10103,66 @@ function musTempo(S) {
   if (S.off < start) return { beat: null };
   return { beat: (S.off - start) * man.bpm / 60 };
 }
-// 발레 (춤): 점프하며 한 바퀴 (한 박자에 한 번) → 까치발 옆걸음 → 두 손 앞으로 모았다가 두 팔 위로 → 쉬기
-//   빠르기가 있으면 16박자마다 되풀이 (4박 · 6박 · 4박 · 2박), 없으면 8초마다 (2초 · 3초 · 2초 · 1초)
+// 발레 공연 (진짜 공연처럼):
+//   노래 소리 나기 전 → 준비 자세(두 손 모으기)로 기다린다
+//   처음 한 묶음 → 느린 동작 (점프 없이 두 손 모으기 → 두 팔 옆으로 → 두 팔 위로, 까치발로 살짝 들썩)
+//   가운데 → 화려한 묶음 되풀이 (두 손 모으기 → 점프하며 한 바퀴 → 까치발 옆걸음 → 두 팔 위로)
+//     빠르기가 있으면 16박자마다 (2박 · 4박 · 6박 · 4박), 없으면 8초마다 (1초 · 2초 · 3초 · 2초)
+//   소리가 끝나기 2초 전 → 가운데로 돌아와 두 팔을 옆으로 벌리고 마무리 포즈
+//   노래가 끝나고 다 같이 박수 칠 때(end) → 두 손을 모으고 고개 숙여 인사 한 번 (춤 도중에는 인사하지 않는다)
 const MUS_SPIN = ["down", "right", "up", "left"];
-function musDanceMove(S) {
-  if (!S || S.phase !== "play" || REDUCED) return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+const MUS_STILL = { x: 0, z: 0, dir: "down", arms: false, moving: false };
+function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 같은 점프)
   const tp = musTempo(S);
   if (tp && tp.beat !== null) {
     const b = tp.beat % 16;
-    if (b < 4) { // 점프하면서 한 바퀴: 한 박자에 한 번 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글
+    if (tp.beat < 16 && S.off - sp[0] < 20) { // 처음 한 묶음 (16박): 느린 동작
+      return { x: 0, z: Math.abs(Math.sin(b / 2 * Math.PI)) * 2, dir: "down", arms: b < 4 ? "front" : b < 8 ? "out" : true, moving: false };
+    }
+    if (b < 2) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 2박)
+    if (b < 6) { // 점프하면서 한 바퀴: 한 박자에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (4박)
       const u = b % 1, k = Math.floor(u / 0.25);
       return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
     }
-    if (b < 10) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 한 박자에 한 번 살짝 폴짝
-      const u = (b - 4) / 6, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
-      return { x, z: Math.abs(Math.sin((b - 4) * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
+    if (b < 12) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 한 박자에 한 번 살짝 폴짝 (6박)
+      const u = (b - 6) / 6, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
+      return { x, z: Math.abs(Math.sin((b - 6) * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
     }
-    if (b < 14) return { x: 0, z: Math.abs(Math.sin((b - 10) / 2 * Math.PI)) * 2, dir: "down", arms: b < 12 ? "front" : true, moving: false }; // 두 손 앞으로 모으기(2박) → 두 팔 위로(2박)
-    return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+    return { x: 0, z: Math.abs(Math.sin((b - 12) / 2 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로 (4박)
   }
-  const buf = MUS.bufs[S.song.id], sp = buf ? musSoundSpan(buf) : [0, Infinity];
-  if (S.off < sp[0] || S.off > sp[1]) return { x: 0, z: 0, dir: "down", arms: false, moving: false }; // 소리가 나기 전·끝난 뒤에는 가만히
-  const t = (S.off - sp[0]) % 8;
-  if (t < 2) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
-    const u = t % 1, k = Math.floor(u / 0.25);
+  const e = S.off - sp[0], t = e % 8;
+  if (e < 8) { // 처음 8초: 느린 동작
+    return { x: 0, z: Math.abs(Math.sin(e / 1 * Math.PI)) * 2, dir: "down", arms: e < 2 ? "front" : e < 4 ? "out" : true, moving: false };
+  }
+  if (t < 1) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 1초)
+  if (t < 3) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
+    const u = (t - 1) % 1, k = Math.floor(u / 0.25);
     return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
   }
-  if (t < 5) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 걸음마다 살짝 폴짝
-    const u = (t - 2) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
-    return { x, z: Math.abs(Math.sin((t - 2) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
+  if (t < 6) { // 까치발로 왼쪽 → 오른쪽 → 가운데, 걸음마다 살짝 폴짝
+    const u = (t - 3) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
+    return { x, z: Math.abs(Math.sin((t - 3) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
   }
-  if (t < 7) return { x: 0, z: Math.abs(Math.sin((t - 5) / 1 * Math.PI)) * 2, dir: "down", arms: t < 6 ? "front" : true, moving: false }; // 두 손 앞으로 모으기(1초) → 두 팔 위로(1초)
-  return { x: 0, z: 0, dir: "down", arms: false, moving: false };
+  return { x: 0, z: Math.abs(Math.sin((t - 6) / 1 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로 (2초)
+}
+function musDanceMove(S) {
+  if (!S || REDUCED) return MUS_STILL;
+  const FINISH = { x: 0, z: 0, dir: "down", arms: "out", moving: false }; // 마무리 포즈: 두 팔을 옆으로 벌리고 멈춘다
+  if (S.phase === "end") { // 다 같이 박수: 마무리 포즈 → 고개 숙여 인사 (한 번) → 준비 자세
+    const t = S.t;
+    if (t < 0.6) return FINISH;
+    if (t < 2.0) return { x: 0, z: 0, dir: "down", arms: "front bow", moving: false }; // 두 손을 모으고 고개 숙여 인사
+    return { x: 0, z: 0, dir: "down", arms: "front", moving: false };
+  }
+  if (S.phase !== "play") return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 커튼이 열리는 동안: 준비 자세
+  const buf = MUS.bufs[S.song.id], sp = buf ? musSoundSpan(buf) : [0, Infinity];
+  if (S.off < sp[0]) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 소리 나기 전: 준비 자세로 기다린다
+  if (S.off > sp[1]) return FINISH;                                                    // 소리가 끝난 뒤: 마무리 포즈 그대로
+  if (S.off > sp[1] - 2) { // 끝나기 2초 전: 가운데로 돌아오며 마무리 포즈
+    const w = Math.min(1, (S.off - (sp[1] - 2)) / 0.5), m = musDanceLoop(S, sp);
+    return w >= 1 ? FINISH : { x: m.x * (1 - w), z: 0, dir: "down", arms: "out", moving: false };
+  }
+  return musDanceLoop(S, sp);
 }
 function musSpotXY(spot) { return spot === "piano" ? MUS_PIANO_SEAT : MUS_STAGE; }
 
