@@ -2478,8 +2478,13 @@ function snowSetList(list) {
   SNOW.men = L;
   snowSetBlocks(XMAS);
 }
-// 눈 더미: 크리스마스 땅 그림에서 하얀 눈 더미가 그려지는 풀밭 칸
-function isSnowPile(c, r) { return ground[r] && ground[r][c] === 0 && hash2(c, r) % 9 === 0; }
+// 눈이 있는 칸 (눈사람은 여기서만 만든다): 눈이 소복이 쌓인 눈밭 칸(칸 가운데에 눈이 있는 곳) + 들판에 따로 그려지는 작은 눈 더미 칸
+//   눈밭 가장자리처럼 그림자만 걸친 칸에는 작은 눈 더미도 그려지지 않으니 만들 수 없다
+function isSnowPile(c, r) {
+  if (!ground[r] || ground[r][c] !== 0) return false;
+  if (xmasSnowField(c, r)) return true;
+  return hash2(c, r) % 9 === 0 && !xmasSnowTile(c, r);
+}
 // 눈사람을 세워도 되는 눈 더미: 둘레 8칸이 모두 비어 있는 풀밭 (길·광장·모래·바다가 닿지 않고 다른 것 옆이 아님) + 목장 둘레 밖
 function snowSpotOk(c, r) {
   if (!isSnowPile(c, r) || blocked[r][c]) return false;
