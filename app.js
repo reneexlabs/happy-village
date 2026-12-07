@@ -9499,7 +9499,8 @@ async function musLoad(id) {
   if (MUS.badIds[id] && Date.now() - MUS.badIds[id] < 30000) return;
   MUS.loadingId = id;
   try {
-    const res = await apiGet({ action: "song", class: CLASS, id });
+    // 노래 파일은 커서 받는 데 몇 초~십몇 초 걸린다. 40초가 지나도 답이 없으면 못 받은 것으로 본다 (안내판이 계속 "불러오고 있어요"에 머물지 않게)
+    const res = await Promise.race([apiGet({ action: "song", class: CLASS, id }), new Promise((ok) => setTimeout(() => ok(null), 40000))]);
     if (!res || !res.ok || !res.b64) throw new Error("song");
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const ab = musB64ToBuf(res.b64);
@@ -9594,7 +9595,7 @@ function musUpdateShow(dt) {
   S.t += dt;
   if (S.phase === "load") {
     if (MUS.bufs[S.song.id]) { S.phase = "open"; S.t = 0; }
-    else if ((MUS.badIds[S.song.id] && !MUS.loadingId) || S.t >= 10) { MUS.show = null; if (S.t >= 10 && MUS.loadingId === S.song.id) MUS.loadingId = ""; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); else if (me.backstage) musReappear(); } // 10초가 지나도 못 받으면 그만 기다린다 (받던 노래는 다 받으면 다음에 바로 나온다)
+    else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); else if (me.backstage) musReappear(); } // 못 받았다 (노래를 받다가 멈추면 musLoad가 40초 뒤에 그만 기다린다)
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
     if (S.t >= (REDUCED ? 0.3 : MUS_CURTAIN_SEC)) {
