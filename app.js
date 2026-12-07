@@ -707,6 +707,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const poses = String(pose || "").split(" ");
   const armsUp = poses.includes("up") && dir === "down"; // 발레: 두 팔 위로 (앞모습)
   const armsOut = poses.includes("out") || (poses.includes("up") && dir !== "down"); // 발레: 두 팔을 옆으로 쭉 (옆모습은 앞으로)
+  const armsFront = poses.includes("front") && dir === "down"; // 발레: 두 손을 배 앞에 둥글게 모은다 (앞모습)
   const tutu = poses.includes("tutu");                    // 공연 의상: 발레복 (튀튀)
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
   if (tux) clothes = "#2F2F3B";
@@ -800,14 +801,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       set(24, 18, bc.main); set(24, 19, bc.main); set(25, 18, bc.main); set(25, 19, bc.main); // 손
     } else if (play && poses.includes("keyA")) { // 피아노 박자 (앞손 차례): 앞손이 건반을 꾹 누른다 (한 칸 아래)
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      set(23, 21, bc.main); set(23, 22, bc.main); set(24, 22, bc.main); // 손
+      rc(23, 21, 2, 2, bc.main); // 손 (동그란 손이 한 칸 아래로 내려가 건반을 누른다)
     } else if (play && poses.includes("keyB")) { // 피아노 박자 (뒷손 차례): 앞손은 제자리 (위로 들지 않는다), 앞팔 아래로 뒷손이 건반을 누른다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 앞손 (쉬는 자리)
-      set(21, 22, bc.dark); set(22, 22, bc.dark);                       // 뒷손 (조금 어둡게)
+      rc(23, 20, 2, 2, bc.main); // 앞손 (제자리로 올라온다. 얼룩처럼 보이던 뒷손 점은 뺐다)
     } else if (play) { // 피아노 치기: 앞팔을 건반 쪽으로 뻗는다
       rc(18, 20, 5, 2, clothes); rc(18, 21, 5, 1, clD);
-      set(23, 20, bc.main); set(23, 21, bc.main); set(24, 21, bc.main); // 손
+      rc(23, 20, 2, 2, bc.main); // 손 (꺾지 않은 동그란 손)
     } else { // 앞팔: 몸 앞쪽에 붙어 있고, 몸과 사이에 접힌 줄이 있어서 팔로 보인다
       rc(19, 19, 2, 4, clothes); rc(18, 19, 1, 4, clD); rc(20, 19, 1, 4, clD);
       set(19, 23, bc.main); set(20, 23, bc.main); // 손
@@ -816,13 +816,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     rc(11, 18, 10, 7, clothes);
     rc(11, 24, 10, 1, clD);      // 옷 아랫단만 살짝 어둡게
     rc(11, 18, 10, 1, clL);      // 어깨선 밝게
-    if (!armsUp && !armsOut) { rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); } // 양팔 (두 팔 위로·옆으로면 따로 그린다)
+    if (!armsUp && !armsOut && !armsFront) { rc(9, 19, 2, 4, clothes); rc(21, 19, 2, 4, clothes); } // 양팔 (두 팔 위로·옆으로·앞으로 모으기면 따로 그린다)
     if (armsOut) { // 발레: 두 팔을 양옆으로 쭉 (끝이 살짝 위로)
       rc(5, 19, 6, 2, clothes); rc(21, 19, 6, 2, clothes);
       rc(5, 20, 6, 1, clD); rc(21, 20, 6, 1, clD);
       rc(3, 18, 2, 2, bc.main); rc(27, 18, 2, 2, bc.main); // 손
     }
-    if (!back && !armsUp && !armsOut) {
+    if (!back && !armsUp && !armsOut && !armsFront) {
       set(9, 23, bc.main); set(10, 23, bc.main); set(21, 23, bc.main); set(22, 23, bc.main); // 손
     }
   }
@@ -1033,6 +1033,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     rc(26, 13, 2, 2, bc.main);                                 // 오른손 (머리 옆 아래쪽)
     rc(7, 19, 4, 2, clothes); rc(7, 20, 4, 1, clD);            // 왼팔: 옆으로
     rc(5, 20, 2, 2, bc.main);                                  // 왼손
+  }
+  if (armsFront) { // 발레 첫 자세: 팔꿈치를 옆으로 살짝 벌리고, 두 손을 배 앞에서 둥글게 모은다
+    rc(9, 19, 2, 3, clothes); rc(21, 19, 2, 3, clothes);       // 어깨에서 내려온 윗팔 (몸 바깥)
+    rc(10, 21, 4, 1, clD); rc(18, 21, 4, 1, clD);              // 아랫팔: 배 앞으로 둥글게 (몸 위라 조금 진하게)
+    rc(12, 22, 2, 1, clD); rc(18, 22, 2, 1, clD);
+    rc(14, 21, 2, 2, bc.main); rc(16, 21, 2, 2, bc.main);      // 두 손 (가운데에서 만난다)
+    set(16, 22, bc.dark);                                       // 손 사이
   }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
@@ -10064,7 +10071,7 @@ function musTempo(S) {
   if (S.off < start) return { beat: null };
   return { beat: (S.off - start) * man.bpm / 60 };
 }
-// 발레 (춤): 점프하며 한 바퀴 (한 박자에 한 번) → 까치발 옆걸음 → 두 팔 위로 → 쉬기
+// 발레 (춤): 점프하며 한 바퀴 (한 박자에 한 번) → 까치발 옆걸음 → 두 손 앞으로 모았다가 두 팔 위로 → 쉬기
 //   빠르기가 있으면 16박자마다 되풀이 (4박 · 6박 · 4박 · 2박), 없으면 8초마다 (2초 · 3초 · 2초 · 1초)
 const MUS_SPIN = ["down", "right", "up", "left"];
 function musDanceMove(S) {
@@ -10080,7 +10087,7 @@ function musDanceMove(S) {
       const u = (b - 4) / 6, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
       return { x, z: Math.abs(Math.sin((b - 4) * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
     }
-    if (b < 14) return { x: 0, z: Math.abs(Math.sin((b - 10) / 2 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로
+    if (b < 14) return { x: 0, z: Math.abs(Math.sin((b - 10) / 2 * Math.PI)) * 2, dir: "down", arms: b < 12 ? "front" : true, moving: false }; // 두 손 앞으로 모으기(2박) → 두 팔 위로(2박)
     return { x: 0, z: 0, dir: "down", arms: false, moving: false };
   }
   const buf = MUS.bufs[S.song.id], sp = buf ? musSoundSpan(buf) : [0, Infinity];
@@ -10094,7 +10101,7 @@ function musDanceMove(S) {
     const u = (t - 2) / 3, x = Math.sin(u * Math.PI * 2) * 26, vx = Math.cos(u * Math.PI * 2);
     return { x, z: Math.abs(Math.sin((t - 2) / 0.5 * Math.PI)) * 4, dir: vx >= 0 ? "right" : "left", arms: "out", moving: true };
   }
-  if (t < 7) return { x: 0, z: Math.abs(Math.sin((t - 5) / 1 * Math.PI)) * 2, dir: "down", arms: true, moving: false }; // 두 팔 위로
+  if (t < 7) return { x: 0, z: Math.abs(Math.sin((t - 5) / 1 * Math.PI)) * 2, dir: "down", arms: t < 6 ? "front" : true, moving: false }; // 두 손 앞으로 모으기(1초) → 두 팔 위로(1초)
   return { x: 0, z: 0, dir: "down", arms: false, moving: false };
 }
 function musSpotXY(spot) { return spot === "piano" ? MUS_PIANO_SEAT : MUS_STAGE; }
