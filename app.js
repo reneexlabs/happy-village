@@ -739,7 +739,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const sx = side ? 0.9 : 1; // 옆모습은 머리를 살짝 좁게
 
   // ---- 다리 (frame: 0 멈춤 / 1·2 번갈아) ----
-  const legCol = balletM ? "#2B3354" : tutu ? "#FFFFFF" : clD, shoe = balletM ? "#FFFFFF" : tutu ? "#F6CDD6" : "#8A5A33"; // 남자 발레복: 남색 바지 + 하얀 슈즈 / 여자 발레복: 흰 타이츠 + 연분홍 슈즈
+  const legCol = balletM ? "#2B3354" : tutu ? "#E9E6EF" : clD, shoe = balletM ? "#FFFFFF" : tutu ? "#FFFFFF" : "#8A5A33"; // 남자 발레복: 남색 바지 + 하얀 슈즈 / 여자 발레복: 아주 연한 회색 타이츠 + 하얀 슈즈 (슈즈가 보이게)
   const armC = tutu ? bc.main : clothes, armD = tutu ? bc.dark : clD; // 팔: 여자 발레복은 맨팔
   if (sit && play) { // 피아노 의자 (옆모습): 허벅지는 앞으로, 종아리는 아래로 접어 앉는다
     rc(13, 23, 8, 2, legCol); rc(13, 24, 8, 1, shadeHex(legCol, 0.85)); // 허벅지
@@ -911,9 +911,9 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
         set(9, 22, bc.main); set(10, 22, bc.main); set(21, 22, bc.main); set(22, 22, bc.main);
       }
     }
-    const VB = "#3D5BB5"; // 파란 V자 목선
-    if (side) set(19, 18, VB);
-    else if (!back) { set(13, 18, VB); set(18, 18, VB); set(14, 19, VB); set(17, 19, VB); set(15, 20, VB); set(16, 20, VB); }
+    const SK = bc.main; // V자로 파인 목: 목걸이처럼 보이지 않게 선 대신 살이 보인다
+    if (side) set(19, 18, SK);
+    else if (!back) { rc(13, 18, 6, 1, SK); rc(14, 19, 4, 1, SK); rc(15, 20, 2, 1, SK); }
   }
   // ---- 머리 (빵, 몸 위에 겹쳐 그림) ----
   if (bread === "loaf") {
@@ -1036,10 +1036,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     }
   }
   if (armsUp) { // 발레 자세 (짧고 귀엽게): 오른팔은 비스듬히 위로, 왼팔은 옆으로
-    for (let i = 0; i < 4; i++) { set(22 + i, 18 - i, armC); set(23 + i, 18 - i, armC); }
-    rc(26, 13, 2, 2, bc.main);                                 // 오른손 (머리 옆 아래쪽)
+    const h = bread === "croissant" ? 15 : 14;                 // 손 높이 (넓은 크루아상 머리에 닿지 않게)
+    rc(23, 19, 3, 2, armC); rc(23, 20, 3, 1, armD);            // 오른팔: 어깨에서 옆으로 나가
+    rc(25, 18, 3, 1, armC);                                    // 둥글게 꺾여
+    rc(27, h + 2, 2, 18 - h - 2, armC);                        // 머리와 떨어진 채 위로
+    rc(28, h, 2, 2, bc.main);                                  // 오른손 (머리 옆, 머리와 붙지 않게)
     rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD);              // 왼팔: 옆으로
-    rc(5, 20, 2, 2, bc.main);                                  // 왼손
+    rc(5, 18, 2, 2, bc.main);                                  // 왼손 (팔 끝에서 한 칸 살짝 위로: 두 팔 옆으로 펼칠 때 손과 같은 모양)
   }
   if (armsFront) { // 발레 첫 자세: 어깨에서 팔이 둥글게 내려와 치마 위에서 두 손이 만난다 (선생님이 그려 준 그림처럼)
     const arm = tutu ? bc.main : clothes;                      // 발레 치마는 맨팔, 다른 옷은 위쪽이 소매
@@ -1073,7 +1076,8 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       else if (play) rc(20, 20, 3, 2, S);
       else rc(19, 21, 2, 2, S);
     } else if (armsUp) {
-      for (let i = 2; i < 4; i++) { set(22 + i, 18 - i, S); set(23 + i, 18 - i, S); }
+      const h = bread === "croissant" ? 15 : 14;
+      rc(25, 19, 1, 2, S); rc(25, 18, 3, 1, S); rc(27, h + 2, 2, 18 - h - 2, S); // 소매 밖은 맨팔
       rc(7, 19, 2, 2, S);
     } else if (armsOut) { rc(5, 19, 4, 2, S); rc(23, 19, 4, 2, S); }
     else if (armsChest) { for (let i = 2; i < 4; i++) { set(10 - i, 19 + i, S); set(9 - i, 19 + i, S); } }
