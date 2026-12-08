@@ -5634,62 +5634,113 @@ function meringueSprite(cream, tops, opt) {
   return cv;
 }
 
-// 거품 내기 그릇: 투명한 흰자 → 하얀 거품 → 뿔이 선 머랭 (n: 0~5)
-function drawWhiskBowl(x2, w, h, n, wobble) {
-  x2.save();
-  x2.translate(w / 2, h - 6); x2.scale(1.3, 1.3); x2.translate(-w / 2, -(h - 6));
-  const cx = w / 2, by = h - 46;
-  x2.strokeStyle = OUTLINE; x2.lineWidth = 2;
+// 거품 내기 그릇 (도트 그림): 투명한 흰자 → 하얀 거품 → 매끈한 머랭 → 뿔이 선 머랭 (n: 0~5)
+// stirMs: 젓기를 누른 뒤 지난 시간. 0.7초 동안 거품기가 그릇 안을 두 바퀴 돈다 (동작 줄이기면 Infinity → 가만히)
+function drawWhiskBowl(x2, w, h, n, stirMs) {
+  const P = 6, cx = w / 2;
+  const ox = Math.round(cx) - 30 * P, oy = h - 38 * P;
+  const px = (c, r, col) => { x2.fillStyle = col; x2.fillRect(ox + c * P, oy + r * P, P, P); };
+  const hl = (r, c0, c1, col) => { x2.fillStyle = col; x2.fillRect(ox + c0 * P, oy + r * P, (c1 - c0 + 1) * P, P); };
+  const C = 30; // 가운데 칸
+  const WH = "#FFFFFF", CREAM = "#F3EEE6", FOAM_SH = "#D9D0C2";
+  // 1) 그릇 안쪽 (뒷테두리 + 어두운 안쪽)
+  hl(21, C - 18, C + 17, OUTLINE);
+  hl(22, C - 21, C + 20, "#6F9FBE"); px(C - 21, 22, OUTLINE); px(C + 20, 22, OUTLINE); hl(22, C - 20, C - 19, OUTLINE); hl(22, C + 18, C + 19, OUTLINE);
+  hl(23, C - 23, C + 22, "#6F9FBE"); px(C - 23, 23, OUTLINE); px(C + 22, 23, OUTLINE);
+  // 2) 거품기 (그릇 안을 빙글빙글). 아랫부분은 내용물·그릇 앞면에 가려져 담긴 것처럼 보인다
+  const t = Math.min(1, stirMs / 700);
+  const stirring = t < 1;
+  const a = t * Math.PI * 4;
+  const dx = stirring ? Math.round(Math.sin(a) * 10) : 2;
+  const dy = stirring ? Math.round((1 - Math.cos(a)) * 0.6) : 0;
+  const wc = C + 7 + dx, wb = 27 + dy; // 철사 맨 아래 칸 (그릇 오른쪽에 비스듬히)
+  const lean = stirring ? (Math.cos(a) > 0 ? 1 : -1) : 1; // 도는 쪽으로 살짝 기운다
+  const WIRE = [1, 2, 3, 3, 4, 4, 4, 3, 3, 2, 2, 1]; // 철사 고리 너비 (아래→위)
+  const drawWhisk = () => {
+    const sx = (k) => wc + lean * Math.floor(k / 4);
+    for (let k = 0; k < WIRE.length; k++) {
+      const r = wb - k, c = sx(k), hw = WIRE[k];
+      px(c - hw, r, "#6E7884"); px(c + hw, r, "#6E7884");
+      if (hw >= 3) { px(c - 1, r, "#B9C3CC"); px(c + 1, r, "#9AA5AF"); }
+      if (k === 0) hl(r, c - 1, c + 1, "#6E7884");
+      if (hw >= 2 && k > 0 && k < 9) px(c - hw + 1, r, "#E3E9EE"); // 반짝
+    }
+    for (let k = 12; k < 14; k++) { const r = wb - k, c = sx(k); hl(r, c - 1, c + 1, "#7C8690"); px(c - 2, r, OUTLINE); px(c + 2, r, OUTLINE); } // 쇠고리
+    for (let k = 14; k < 21; k++) { // 나무 손잡이
+      const r = wb - k, c = sx(k);
+      px(c - 2, r, OUTLINE); px(c - 1, r, "#E0A985"); px(c, r, "#C98A6B"); px(c + 1, r, "#A86E52"); px(c + 2, r, OUTLINE);
+    }
+    hl(wb - 21, sx(21) - 1, sx(21) + 1, OUTLINE);
+  };
+  // 3) 내용물
+  const dome = (top, hwMax) => { // 매끈한 머랭 언덕 (아래 23줄까지)
+    for (let r = top; r <= 23; r++) {
+      const k = (r - top + 1) / (23 - top + 1);
+      const hw = Math.min(r === 23 ? 22 : 20, Math.round(hwMax * Math.sqrt(k)));
+      hl(r, C - hw, C + hw - 1, WH);
+      px(C - hw, r, OUTLINE); px(C + hw - 1, r, OUTLINE);
+      if (hw > 6) hl(r, C + hw - 4, C + hw - 2, CREAM); // 오른쪽 그늘
+    }
+    hl(top - 1, C - Math.max(1, Math.round(hwMax * 0.3)), C + Math.max(1, Math.round(hwMax * 0.3)) - 1, OUTLINE);
+    hl(top + 2, C - 9, C - 6, "#F7FBFF"); // 윤기
+  };
+  const peak = (c, top, base, curl) => { // 뿔: 위로 갈수록 좁아지고 끝이 살짝 휜다
+    for (let r = top; r <= base; r++) {
+      const hw = Math.floor((r - top) / 2);
+      hl(r, c - hw, c + hw, WH); px(c - hw - 1, r, OUTLINE); px(c + hw + 1, r, OUTLINE);
+      if (hw >= 1) px(c + hw, r, CREAM);
+    }
+    px(c, top - 1, OUTLINE); px(c + curl, top - 1, WH); px(c + curl, top - 2, OUTLINE); px(c + curl * 2, top - 1, OUTLINE);
+  };
+  const bubble = (c, r, rad) => { // 거품 방울 (도트 동그라미)
+    for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
+      const d = x * x + y * y;
+      if (d <= rad * rad + rad * 0.6) px(c + x, r + y, d >= (rad - 1) * (rad - 1) + (rad - 1) && y >= 0 ? FOAM_SH : WH);
+    }
+    px(c - Math.max(1, rad - 1), r - Math.max(1, rad - 1), "#F7FBFF");
+  };
+  drawWhisk();
   if (n < 2) { // 투명한 흰자 + 설탕 알갱이
-    x2.fillStyle = "rgba(226, 238, 242, 0.95)";
-    x2.beginPath(); x2.ellipse(cx, by - 8, 56, 14, 0, 0, Math.PI * 2); x2.fill(); x2.stroke();
-    x2.fillStyle = "#FFFFFF";
-    x2.beginPath(); x2.ellipse(cx - 22, by - 12, 14, 4, -0.2, 0, Math.PI * 2); x2.fill();
-    for (const [dx, dy] of [[8, -10], [18, -6], [28, -11], [-6, -5], [36, -7]]) x2.fillRect(cx + dx, by + dy, 3, 3);
-  } else if (n < 4) { // 하얀 거품 (방울 방울)
-    x2.fillStyle = "#FFFFFF"; x2.strokeStyle = "#D9D2C5";
-    for (const [dx, dy, r2] of [[-38, -8, 12], [-18, -14, 15], [6, -16, 16], [30, -12, 14], [46, -6, 10], [-48, -4, 9], [-4, -4, 12], [20, -4, 11]]) {
-      x2.beginPath(); x2.arc(cx + dx, by + dy, r2, 0, Math.PI * 2); x2.fill(); x2.stroke();
-    }
-  } else { // 단단한 머랭: 하얀 언덕 (+5번이면 뿔이 선다)
-    x2.fillStyle = "#FFFFFF"; x2.strokeStyle = OUTLINE; x2.lineWidth = 2;
-    x2.beginPath(); x2.ellipse(cx, by - 8, 62, 26, 0, Math.PI, 0); x2.closePath(); x2.fill(); x2.stroke();
-    if (n >= 5) {
-      for (const [dx, hh] of [[-30, 26], [0, 38], [28, 28]]) {
-        x2.beginPath();
-        x2.moveTo(cx + dx - 14, by - 22); x2.lineTo(cx + dx, by - 22 - hh); x2.lineTo(cx + dx + 4, by - 22 - hh + 6); // 끝이 살짝 휜 뿔
-        x2.lineTo(cx + dx + 14, by - 22); x2.closePath(); x2.fill(); x2.stroke();
-      }
-    }
-    x2.fillStyle = "#F4F1EC";
-    x2.beginPath(); x2.ellipse(cx - 24, by - 18, 14, 5, -0.3, 0, Math.PI * 2); x2.fill();
+    hl(22, C - 19, C + 18, "#DCEAF0"); hl(23, C - 22, C + 21, "#E8F2F5");
+    hl(22, C - 14, C - 9, WH); hl(23, C + 4, C + 8, "#F6FBFC");
+    for (const c of [-16, -5, 3, 11, 17]) px(C + c, 23, WH);
+    if (n === 1) for (const c of [-12, 6, 14]) px(C + c, 22, WH);
+  } else if (n < 4) { // 하얀 거품 방울 (3번째면 더 수북)
+    hl(22, C - 19, C + 18, WH); hl(23, C - 22, C + 21, WH);
+    const bs = n === 2 ? [[-14, 21, 2], [-6, 20, 3], [3, 21, 2], [11, 20, 3], [17, 22, 1], [-19, 22, 1]]
+                       : [[-15, 20, 3], [-7, 19, 3], [1, 18, 4], [10, 19, 3], [17, 21, 2], [-20, 22, 1], [-2, 21, 2]];
+    for (const [c, r, rad] of bs) bubble(C + c, r, rad);
+  } else { // 매끈한 머랭 (5번째면 뿔이 선다)
+    dome(n >= 5 ? 16 : 17, 20);
+    if (n >= 5) { peak(C - 10, 11, 17, -1); peak(C + 1, 8, 16, 1); peak(C + 11, 12, 17, 1); }
   }
-  // 거품기: 그릇 안에 비스듬히 꽂혀 있다 (철사 아랫부분은 그릇 앞면에 가려져 내용물에 담긴 것처럼 보인다)
-  // 누를 때 살짝 흔들린다. 동작 줄이기면 가만히
-  x2.save();
-  x2.translate(cx + 30, by + 8);
-  x2.rotate(0.55 + wobble);
-  x2.strokeStyle = OUTLINE; x2.lineWidth = 3;
-  x2.fillStyle = "#C98A6B";
-  x2.beginPath(); x2.roundRect(-5, -86, 10, 34, 4); x2.fill(); x2.stroke(); // 손잡이
-  x2.strokeStyle = "#8E98A3"; x2.lineWidth = 3;
-  for (const k of [-10, -4, 4, 10]) {
-    x2.beginPath(); x2.moveTo(0, -52); x2.quadraticCurveTo(k * 1.6, -22, 0, 0); x2.stroke();
+  // 4) 젓는 동안 거품이 톡톡 튄다
+  if (stirring && n >= 1) {
+    for (let i = 0; i < 4; i++) {
+      const q = (t * 2 + i * 0.25) % 1;
+      const c = C + Math.round(Math.sin(a + i * 1.7) * 14), r = 21 - Math.round(q * 5);
+      if (q < 0.85) px(c, r, i % 2 ? WH : "#EAF4FA");
+    }
   }
-  x2.restore();
-  // 그릇 (앞면)
-  x2.fillStyle = "#9FC7E0";
-  x2.beginPath(); x2.moveTo(cx - 80, by - 4); x2.lineTo(cx + 80, by - 4);
-  x2.quadraticCurveTo(cx + 70, by + 40, cx, by + 40); x2.quadraticCurveTo(cx - 70, by + 40, cx - 80, by - 4);
-  x2.fill();
-  x2.strokeStyle = OUTLINE; x2.lineWidth = 3; x2.stroke();
-  x2.fillStyle = "#C3E0EF"; x2.fillRect(cx - 80, by - 8, 160, 6);
-  x2.strokeRect(cx - 80, by - 8, 160, 6);
-  x2.restore();
+  // 5) 그릇 앞면 (앞테두리 + 몸통 + 받침)
+  hl(24, C - 23, C + 22, "#C3E0EF"); px(C - 23, 24, OUTLINE); px(C + 22, 24, OUTLINE);
+  hl(25, C - 23, C + 22, OUTLINE);
+  const HW = [22, 22, 21, 21, 20, 19, 18, 16, 14, 11]; // 몸통 너비 (위→아래)
+  HW.forEach((hw, i) => {
+    const r = 26 + i;
+    hl(r, C - hw, C + hw - 1, "#9FC7E0");
+    if (hw > 6) { hl(r, C + hw - 4, C + hw - 2, "#82B2D0"); }
+    if (i >= 1 && i <= 5) hl(r, C - hw + 3, C - hw + 4, "#D4EAF5"); // 반짝
+    px(C - hw, r, OUTLINE); px(C + hw - 1, r, OUTLINE);
+    const next = HW[i + 1];
+    if (next !== undefined && next < hw) { hl(r, C - hw, C - next - 1, OUTLINE); hl(r, C + next, C + hw - 1, OUTLINE); }
+  });
+  hl(36, C - 11, C + 10, OUTLINE);
+  hl(37, C - 8, C + 7, OUTLINE); hl(36, C - 7, C + 6, "#7FAFCB"); // 받침
   // 처음에는 들어가는 재료를 위에 보여 준다 (움직이지 않는 그림)
   if (n === 0) {
     [["sugar", "설탕"], ["egg", "흰자"]].forEach(([id, label], i) => {
-      const ix = cx - 60 + i * 120;
+      const ix = cx - 150 + i * 300; // 양쪽 끝에 (거품기와 겹치지 않게)
       x2.drawImage(itemSprite(id), ix - 24, 6, 48, 48);
       x2.fillStyle = "#5B3A1E";
       x2.font = "bold 20px 'Malgun Gothic', sans-serif";
@@ -5914,8 +5965,7 @@ function meringueTick(s, x2, w, h, now) {
     return true;
   }
   if (s.step === "whisk") {
-    const wob = REDUCED || !s.whiskAt ? 0 : Math.sin(Math.min(1, (now - s.whiskAt) / 300) * Math.PI * 3) * 0.25 * (1 - Math.min(1, (now - s.whiskAt) / 300));
-    drawWhiskBowl(x2, w, h, s.whisk, wob);
+    drawWhiskBowl(x2, w, h, s.whisk, REDUCED || !s.whiskAt ? Infinity : now - s.whiskAt); // 누르면 거품기가 빙글빙글
     return true;
   }
   if (s.step === "oven") {
@@ -9841,7 +9891,7 @@ function musUpdateShow(dt) {
   if (!S) return;
   S.t += dt;
   if (S.phase === "load") {
-    if (MUS.bufs[S.song.id]) { S.phase = "open"; S.t = 0; }
+    if (MUS.bufs[S.song.id]) { if (!S.mine || S.atFront) { S.phase = "open"; S.t = 0; } } // 내 공연은 무대 뒤에 들어간 다음에 커튼이 열린다 (노래를 이미 받아 둔 두 번째 공연도)
     else if (MUS.badIds[S.song.id] && !MUS.loadingId) { MUS.show = null; showToast("노래를 불러오지 못했어요. 잠시 뒤에 다시 해 봐요."); if (me.onStage) musLeaveStage(); else if (me.backstage) musReappear(); } // 못 받았다 (노래를 받다가 멈추면 musLoad가 40초 뒤에 그만 기다린다)
     else musLoad(S.song.id);
   } else if (S.phase === "open") {
