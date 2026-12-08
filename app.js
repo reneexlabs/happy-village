@@ -715,7 +715,10 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const armsChest = poses.includes("chest") && dir === "down"; // 발레리노 인사: 한 손은 가슴에, 다른 팔은 옆으로 펼친다 (앞모습)
   const armsHaut = poses.includes("haut") && dir === "down";   // 발레 5번 자세 (앙 오): 두 팔을 어깨에서 둥글게 굽혀 머리 양옆 위로 (앞모습)
   const armsSecond = poses.includes("second") && dir === "down"; // 발레 2번 자세 (알 라 스콩드): 두 팔을 옆으로 둥글게, 손은 어깨보다 살짝 낮게 (앞모습)
-  const arab = poses.includes("arab") && dir === "side";        // 발레 아라베스크 (옆모습): 앞팔은 앞으로, 뒷팔은 뒤로 쭉, 뒷다리를 뒤로 들고 앞손 쪽을 본다
+  // 발레 아라베스크 (옆모습): 앞팔은 앞으로, 뒷팔은 뒤로 쭉, 뒷다리를 뒤로 들고 앞손 쪽을 본다
+  // 다리는 한 번에 차올리지 않고 천천히 든다: arab1 발끝을 바닥에 대고 뒤로 뻗기 → arab2 반쯤 → arab 엉덩이 높이보다 살짝 위로
+  const arabLv = dir !== "side" ? 0 : poses.includes("arab") ? 3 : poses.includes("arab2") ? 2 : poses.includes("arab1") ? 1 : 0;
+  const arab = arabLv > 0;
   const tutu = poses.includes("tutu");                    // 공연 의상: 여자 발레복 (소매 없는 흰 발레복 + 파란 V자 목선 + 튀튀 + 아주 연한 타이츠 + 하얀 슈즈, 맨팔)
   if (tutu) clothes = "#F7F8FC";
   const tux = poses.includes("tux");                      // 공연 의상: 턱시도 (검은 정장 + 나비넥타이)
@@ -761,8 +764,16 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     const dr = -dl;
     if (arab) { // 아라베스크: 앞다리 하나로 서고, 뒷다리는 엉덩이 높이에서 뒤로 쭉 (치마 아래로 나와서 치마와 섞이지 않게)
       rc(17, 24, 3, 5, legCol); rc(17, 28, 3, 1, shoe);           // 서 있는 다리
-      rc(5, 24, 10, 2, legCol);                                  // 뒤로 든 다리
-      rc(3, 24, 2, 2, shoe);                                     // 뻗은 발끝
+      if (arabLv === 1) {        // 발끝을 바닥에 대고 뒤로 쭉 (탄뒤)
+        rc(13, 24, 3, 2, legCol); rc(11, 25, 3, 2, legCol); rc(9, 26, 3, 2, legCol);
+        rc(7, 27, 2, 1, shoe); rc(6, 28, 2, 1, shoe);            // 뾰족한 발끝이 바닥에 닿는다
+      } else if (arabLv === 2) { // 반쯤 들어 올린 다리
+        rc(11, 24, 4, 2, legCol); rc(8, 25, 4, 2, legCol);
+        rc(6, 26, 2, 1, shoe); rc(4, 26, 2, 1, shoe); set(3, 27, shoe); // 발끝을 쭉 편다
+      } else {                   // 엉덩이 높이보다 살짝 위로 길게 뻗은 다리 (치마 아래로 나와 섞이지 않게)
+        rc(9, 24, 6, 2, legCol); rc(4, 23, 5, 2, legCol);
+        rc(2, 23, 2, 1, shoe); set(1, 22, shoe);                 // 발끝을 쭉 편다 (뾰족하게, 살짝 위로)
+      }
     } else if (side) {
       rc(13 + dl, 24 + Math.max(0, dl), 3, 5 - Math.abs(dl), legCol);
       rc(17 + dr, 24 + Math.max(0, dr), 3, 5 - Math.abs(dr), legCol);
@@ -10312,12 +10323,14 @@ function musTempo(S) {
 const MUS_SPIN = ["down", "right", "up", "left"];
 const MUS_STILL = { x: 0, z: 0, dir: "down", arms: false, moving: false };
 // 까치발 옆걸음 + 아라베스크 (q: 0~6 박). 한 박자에 한 번 살짝 폴짝, 양끝에서 한 박자 동안 아라베스크로 멈춰 그쪽을 본다
+// 아라베스크 한 박자 (u: 0~1): 다리를 확 차올리지 않고 발끝 바닥 → 반쯤 → 다 들기 → 잠깐 머무름 → 반쯤 → 발끝 바닥으로 천천히
+function musArabLeg(u) { return u < 0.2 ? "arab1" : u < 0.35 ? "arab2" : u < 0.8 ? "arab" : u < 0.9 ? "arab2" : "arab1"; }
 function musArabStep(q) {
   const hop = Math.abs(Math.sin(q * Math.PI)) * 4;
   if (q < 1) return { x: 26 * q, z: hop, dir: "right", arms: "out", moving: true };                 // 가운데 → 오른쪽
-  if (q < 2) return { x: 26, z: 0, dir: "right", arms: "arab", moving: false };                    // 오른쪽을 보며 아라베스크
+  if (q < 2) return { x: 26, z: 0, dir: "right", arms: musArabLeg(q - 1), moving: false };         // 오른쪽을 보며 아라베스크
   if (q < 4) return { x: 26 - 26 * (q - 2), z: hop, dir: "left", arms: "out", moving: true };      // 오른쪽 → 왼쪽
-  if (q < 5) return { x: -26, z: 0, dir: "left", arms: "arab", moving: false };                    // 왼쪽을 보며 아라베스크
+  if (q < 5) return { x: -26, z: 0, dir: "left", arms: musArabLeg(q - 4), moving: false };         // 왼쪽을 보며 아라베스크
   return { x: -26 + 26 * (q - 5), z: hop, dir: "right", arms: "out", moving: true };               // 왼쪽 → 가운데
 }
 function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 같은 점프)
