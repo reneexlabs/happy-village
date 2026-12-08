@@ -1108,11 +1108,11 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       if (G[r][c] === shoe && G[r - 1][c] === legCol) { G[r - 1][c] = shoe; break; } // 슈즈를 한 칸 높게
     }
   }
-  // ---- 인사 (발레 공연이 끝나고 박수 받을 때): 머리를 한 칸 아래로 숙인다 (앞모습, 어깨와 팔은 가리지 않게) ----
+  // ---- 인사 (발레 공연이 끝나고 박수 받을 때): 머리를 두 칸 아래로 숙인다 (앞모습, 턱은 어깨 뒤로 들어가고 어깨와 팔은 그대로) ----
   if (poses.includes("bow") && dir === "down") {
     const top = G.slice(0, 18).map((row) => row.slice());
     for (let r = 0; r < 18; r++) G[r].fill(null);
-    for (let r = 0; r < 18; r++) for (let c = 0; c < N; c++) if (top[r][c]) G[r + 1][c] = top[r][c];
+    for (let r = 0; r < 18; r++) for (let c = 0; c < N; c++) if (top[r][c] && (r + 2 < 18 || !G[r + 2][c])) G[r + 2][c] = top[r][c];
   }
   // ---- 어두운 외곽선 ----
   const cv = document.createElement("canvas");
