@@ -2168,7 +2168,7 @@ function xmasSnowTile(c, r) { // 한 칸 그림 (눈이 없으면 null)
 // 진짜 녹음: 눈 덮인 길을 걷는 소리 (Corsica_S 녹음, Iwan Gabovitch가 한 걸음씩 자름 — OpenGameArt "42 Snow and Gravel Footsteps", CC0)
 // sfx/snow_step_1~4.wav (한 걸음 0.36초). 처음 눈을 밟을 때 한 번만 받아 두고, 같은 소리가 연달아 나지 않게 번갈아 튼다
 const SNOW_STEP_VOL = 0.2; // 들리는 크기가 알림 소리(띵동)의 절반쯤 (녹음은 순간만 크고 전체는 작게 들린다)
-let snowStepT = 0, snowStepBufs = null, snowStepLoading = false, snowStepFailAt = 0, snowStepLast = -1;
+let snowStepT = 0, snowStepBufs = null, snowStepLoading = false, snowStepFailAt = -Infinity, snowStepLast = -1; // 처음엔 바로 받는다
 function loadSnowSteps() {
   if (snowStepLoading || performance.now() - snowStepFailAt < 30000) return; // 못 받았으면 30초 뒤에 다시
   snowStepLoading = true;
