@@ -2164,9 +2164,20 @@ function xmasSnowTile(c, r) { // 한 칸 그림 (눈이 없으면 null)
   xmasSnowTileCache.set(key, out);
   return out;
 }
-// 눈 밟는 소리: 크리스마스에 내가 눈밭 위를 걸을 때만 걸음마다 작게 "뽀득" (친구들 걸음은 소리 없음)
-// 소리 파일 없이 기기 안에서 만든다 (짧은 바스락 소리 두 번). 스피커를 끄면 안 난다
-let snowStepT = 0, snowNoiseBuf = null;
+// 눈 밟는 소리: 크리스마스에 내가 눈밭 위를 걸을 때만 걸음마다 "뽀드득" (친구들 걸음은 소리 없음). 스피커를 끄면 안 난다
+// 진짜 녹음: 눈 덮인 길을 걷는 소리 (Corsica_S 녹음, Iwan Gabovitch가 한 걸음씩 자름 — OpenGameArt "42 Snow and Gravel Footsteps", CC0)
+// sfx/snow_step_1~4.wav (한 걸음 0.36초). 처음 눈을 밟을 때 한 번만 받아 두고, 같은 소리가 연달아 나지 않게 번갈아 튼다
+const SNOW_STEP_VOL = 0.2; // 들리는 크기가 알림 소리(띵동)의 절반쯤 (녹음은 순간만 크고 전체는 작게 들린다)
+let snowStepT = 0, snowStepBufs = null, snowStepLoading = false, snowStepFailAt = 0, snowStepLast = -1;
+function loadSnowSteps() {
+  if (snowStepLoading || performance.now() - snowStepFailAt < 30000) return; // 못 받았으면 30초 뒤에 다시
+  snowStepLoading = true;
+  Promise.all([1, 2, 3, 4].map((i) => fetch("sfx/snow_step_" + i + ".wav")
+    .then((r) => { if (!r.ok) throw new Error("no file"); return r.arrayBuffer(); })
+    .then((b) => new Promise((res, rej) => audioCtx.decodeAudioData(b, res, rej)))))
+    .then((list) => { snowStepBufs = list; })
+    .catch(() => { snowStepLoading = false; snowStepFailAt = performance.now(); });
+}
 function snowStepSound(dt) {
   if (!XMAS || !me.moving || me.sitting || !xmasSnowAt(me.x, me.y)) { snowStepT = 0.15; return; }
   snowStepT -= dt;
@@ -2175,25 +2186,16 @@ function snowStepSound(dt) {
   if (!soundEnabled()) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (!snowNoiseBuf) {
-      const n = Math.floor(audioCtx.sampleRate * 0.12);
-      snowNoiseBuf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
-      const d = snowNoiseBuf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.35 ? 1 : 0.3); // 오도독한 알갱이 소리
-    }
-    const t0 = audioCtx.currentTime;
-    [[0, 0.24, 0.1], [0.06, 0.17, 0.08]].forEach(([at, vol, len]) => { // 뽀-득 (두 번째는 조금 작게). 걸러진 소리라 숫자보다 작게 들린다
-      const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
-      src.buffer = snowNoiseBuf;
-      src.playbackRate.value = 0.9 + Math.random() * 0.2;
-      f.type = "bandpass"; f.frequency.value = 1100 + Math.random() * 400; f.Q.value = 0.7; // 휴대폰 스피커에서도 들리는 높이
-      const t = t0 + at;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(vol, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      src.connect(f).connect(g).connect(audioCtx.destination);
-      src.start(t); src.stop(t + len + 0.02);
-    });
+    if (!snowStepBufs) { loadSnowSteps(); return; }
+    let k = Math.floor(Math.random() * snowStepBufs.length);
+    if (k === snowStepLast) k = (k + 1) % snowStepBufs.length;
+    snowStepLast = k;
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+    src.buffer = snowStepBufs[k];
+    src.playbackRate.value = 0.95 + Math.random() * 0.1; // 걸음마다 살짝 다르게
+    g.gain.value = SNOW_STEP_VOL * (0.85 + Math.random() * 0.15);
+    src.connect(g).connect(audioCtx.destination);
+    src.start();
   } catch (e) { /* 소리가 안 나도 기능은 그대로 */ }
 }
 function applyChristmas(on) {

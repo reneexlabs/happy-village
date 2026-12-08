@@ -1,0 +1,9 @@
+눈 밟는 소리 (snow_step_1.wav ~ snow_step_4.wav)
+
+원본: OpenGameArt "42 Snow and Gravel Footsteps" 중 눈 덮인 길 걷는 소리
+https://opengameart.org/content/42-snow-and-gravel-footsteps
+녹음: Corsica_S (freesound.org) / 한 걸음씩 자름: Iwan Gabovitch
+라이선스: CC0 (퍼블릭 도메인과 같음, 출처 표시 없이 써도 된다)
+
+마을에서 쓸 때: 원본 04, 08, 10, 12번 발소리를 한 걸음(0.36초)씩 잘라 한 줄(모노) 소리로 바꾸고 크기를 맞췄다.
+크리스마스에 눈밭을 걸을 때 네 소리를 번갈아 튼다.
