@@ -10410,9 +10410,9 @@ function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 
   if (tp && tp.beat !== null) {
     const b = tp.beat % 16;
     if (tp.beat < 16 && S.off - sp[0] < 20) { // 처음 한 묶음 (16박): 느린 동작
-      return { x: 0, z: Math.abs(Math.sin(b / 2 * Math.PI)) * 2, dir: "down", arms: b < 2 ? "front" : b < 4 ? "avant" : b < 6 ? "push" : b < 8 ? "second" : b < 8.5 ? "up1" : b < 9 ? "up2" : true, moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 반 박씩) → 4번
+      return { x: 0, z: Math.abs(Math.sin(b / 2 * Math.PI)) * 2, dir: "down", arms: b < 2 ? "front" : b < 4 ? "avant" : b < 6 ? "push" : b < 8 ? "second" : b < 8.5 ? "up1" : b < 9 ? "up2" : b < 11 ? true : b < 11.25 ? "hautmid" : b < 11.5 ? "hautmid2" : b < 14 ? "haut" : b < 15 ? "second" : "front", moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → 4번 → 5번 → 2번으로 열며 내려와 → 준비 (포르 드 브라 한 바퀴) → (오른팔이 접힌 채 돌아 올라가며, 반 박씩) → 4번
     }
-    if (b < 2) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 2박)
+    if (b < 2) return { x: 0, z: 0, dir: "down", arms: b < 1 ? "second" : "front", moving: false }; // 5번에서 2번으로 열며 내려와 (1박) → 두 손 앞으로 모으기 (준비 자세, 1박)
     if (b < 6) { // 점프하면서 한 바퀴: 한 박자에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (4박)
       const u = b % 1, k = Math.floor(u / 0.25);
       return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
@@ -10422,9 +10422,9 @@ function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 
   }
   const e = S.off - sp[0], t = e % 8;
   if (e < 8) { // 처음 8초: 느린 동작
-    return { x: 0, z: Math.abs(Math.sin(e / 1 * Math.PI)) * 2, dir: "down", arms: e < 1 ? "front" : e < 2 ? "avant" : e < 3 ? "push" : e < 4 ? "second" : e < 4.25 ? "up1" : e < 4.5 ? "up2" : true, moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 0.25초씩) → 4번
+    return { x: 0, z: Math.abs(Math.sin(e / 1 * Math.PI)) * 2, dir: "down", arms: e < 1 ? "front" : e < 2 ? "avant" : e < 3 ? "push" : e < 4 ? "second" : e < 4.25 ? "up1" : e < 4.5 ? "up2" : e < 5.5 ? true : e < 5.75 ? "hautmid" : e < 6 ? "hautmid2" : e < 7 ? "haut" : e < 7.5 ? "second" : "front", moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → 4번 → 5번 → 2번으로 열며 내려와 → 준비 (포르 드 브라 한 바퀴) → (오른팔이 접힌 채 돌아 올라가며, 0.25초씩) → 4번
   }
-  if (t < 1) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 1초)
+  if (t < 1) return { x: 0, z: 0, dir: "down", arms: t < 0.5 ? "second" : "front", moving: false }; // 5번에서 2번으로 열며 내려와 → 두 손 앞으로 모으기 (준비 자세, 1초)
   if (t < 3) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
     const u = (t - 1) % 1, k = Math.floor(u / 0.25);
     return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
