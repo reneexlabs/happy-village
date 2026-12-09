@@ -10381,33 +10381,52 @@ function musArabStep(q) {
   if (q < 5) return { x: -26, z: 0, dir: "left", arms: musArabLeg(q - 4), moving: false };         // 왼쪽을 보며 아라베스크
   return { x: -26 + 26 * (q - 5), z: hop, dir: "right", arms: "out", moving: true };               // 왼쪽 → 가운데
 }
-function musDanceLoop(S, sp) { // 춤 (소개 영상 때 순서에서, 가만히 서서 팔을 머리 위로 드는 4번·5번과 몸 들썩임만 뺐다 — 이 캐릭터는 팔이 굵고 머리가 커서 그 동작이 어색해 보인다)
+function musDanceLoop(S, sp) { // 춤: 몸과 다리로 하는 동작만 (가만히 서서 팔만 움직이는 동작은 이 캐릭터로는 어색해서 안 쓴다). 뱅글 돌기는 16초에 한 번만 (자주 돌면 어지러워 보인다)
   const spin = (u) => { const k = Math.floor((u % 1) / 0.25); return { x: 0, z: Math.sin((u % 1) * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false }; }; // 점프하면서 한 바퀴: 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글
+  const saute = (u) => ({ x: 0, z: Math.abs(Math.sin(u * Math.PI)) * 9, dir: "down", arms: "second", moving: false }); // 소테: 두 팔 2번으로 두고 제자리에서 가볍게 폴짝 (u 0~1에 한 번)
+  const plie = (u) => ({ x: 0, z: u < 0.5 ? -Math.sin(u * Math.PI) * 2 : Math.sin((u - 0.5) * Math.PI) * 3, dir: "down", arms: "second", moving: false }); // 플리에 → 를르베: 무릎을 굽혀 살짝 내려갔다가 까치발로 올라선다 (u 0~1)
+  const promenade = (u) => ({ x: 0, z: 0, dir: MUS_SPIN[Math.floor((u % 1) * 4)], arms: "out", moving: false }); // 프롬나드: 뛰지 않고 제자리에서 천천히 한 바퀴 (u 0~1)
   const READY = { x: 0, z: 0, dir: "down", arms: "front", moving: false };   // 준비 자세 (두 손 치마 앞)
   const SECOND = { x: 0, z: 0, dir: "down", arms: "second", moving: false }; // 2번 자세 (두 팔 옆으로 둥글게)
   const tp = musTempo(S);
   if (tp && tp.beat !== null) {
-    const b = tp.beat % 16;
-    if (tp.beat < 16 && S.off - sp[0] < 20) { // 처음 한 묶음 (16박): 준비(2박) → 2번(2박) → 까치발 옆걸음과 아라베스크를 두 박에 한 걸음씩 천천히 (12박). 다음 묶음이 준비 자세로 시작한다
+    const b = tp.beat % 32;
+    if (tp.beat < 16 && S.off - sp[0] < 20) { // 처음 한 묶음 (16박): 준비(2박) → 2번(2박) → 까치발 옆걸음과 아라베스크를 두 박에 한 걸음씩 천천히 (12박)
       if (b < 2) return READY;
       if (b < 4) return SECOND;
       return musArabStep((b - 4) / 2);
     }
-    if (b < 2) return READY;                 // 준비 자세 (2박)
-    if (b < 6) return spin(b);               // 점프하며 한 바퀴 (4박)
-    if (b < 12) return musArabStep(b - 6);   // 까치발로 오른쪽 → 아라베스크 → 왼쪽 → 아라베스크 → 가운데 (6박)
-    return spin(b);                          // 점프하며 한 바퀴 더 (4박)
+    if (b < 16) { // 앞 묶음 (16박): 준비 → 소테 둘 → 옆걸음 아라베스크 → 플리에·를르베
+      if (b < 2) return READY;
+      if (b < 6) return saute((b - 2) / 2);
+      if (b < 12) return musArabStep(b - 6);
+      return plie((b - 12) / 4);
+    }
+    const c = b - 16; // 뒷 묶음 (16박): 준비 → 뱅글 돌기 한 번 → 소테 → 옆걸음 아라베스크 → 프롬나드
+    if (c < 2) return READY;
+    if (c < 4) return spin(c / 2);
+    if (c < 6) return saute((c - 4) / 2);
+    if (c < 12) return musArabStep(c - 6);
+    return promenade((c - 12) / 4);
   }
-  const e = S.off - sp[0], t = e % 8;
+  const e = S.off - sp[0], t = e % 16;
   if (e < 8) { // 처음 8초: 준비(1초) → 2번(1초) → 옆걸음과 아라베스크를 1초(두 박)에 한 걸음씩 천천히 (6초). 행진곡 녹음은 1분에 122~130박이라 1초가 두 박, 0.5초가 한 박
     if (e < 1) return READY;
     if (e < 2) return SECOND;
     return musArabStep(e - 2);
   }
-  if (t < 1) return READY;                   // 준비 자세 (1초)
-  if (t < 3) return spin(t - 1);             // 점프하며 한 바퀴 (두 번)
-  if (t < 6) return musArabStep((t - 3) * 2); // 까치발로 오른쪽 → 아라베스크 → 왼쪽 → 아라베스크 → 가운데 (3초)
-  return spin(t - 6);                        // 점프하며 한 바퀴 (두 번)
+  if (t < 8) { // 앞 8초: 준비 → 소테 둘 → 옆걸음 아라베스크 → 플리에·를르베
+    if (t < 1) return READY;
+    if (t < 3) return saute(t - 1);
+    if (t < 6) return musArabStep((t - 3) * 2);
+    return plie((t - 6) / 2);
+  }
+  const c = t - 8; // 뒤 8초: 준비 → 뱅글 돌기 한 번 → 소테 → 옆걸음 아라베스크 → 프롬나드
+  if (c < 1) return READY;
+  if (c < 2) return spin(c);
+  if (c < 3) return saute(c - 2);
+  if (c < 6) return musArabStep((c - 3) * 2);
+  return promenade((c - 6) / 2);
 }
 function musDanceMove(S) {
   if (!S || REDUCED) return MUS_STILL;
