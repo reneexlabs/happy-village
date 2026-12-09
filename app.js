@@ -10381,7 +10381,7 @@ function musArabStep(q) {
   if (q < 5) return { x: -26, z: 0, dir: "left", arms: musArabLeg(q - 4), moving: false };         // 왼쪽을 보며 아라베스크
   return { x: -26 + 26 * (q - 5), z: hop, dir: "right", arms: "out", moving: true };               // 왼쪽 → 가운데
 }
-function musDanceLoop(S, sp) { // 춤: 몸과 다리로 하는 동작만 (가만히 서서 팔만 움직이는 동작은 이 캐릭터로는 어색해서 안 쓴다). 뱅글 돌기는 16초에 한 번만 (자주 돌면 어지러워 보인다)
+function musDanceLoop(S, sp) { // 춤: 몸과 다리로 하는 동작만 (가만히 서서 팔만 움직이는 동작은 이 캐릭터로는 어색해서 안 쓴다). 뱅글 돌기(두 바퀴 연속)는 16초에 한 번만 (자주 돌면 어지러워 보인다)
   const spin = (u) => { const k = Math.floor((u % 1) / 0.25); return { x: 0, z: Math.sin((u % 1) * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false }; }; // 점프하면서 한 바퀴: 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글
   const saute = (u) => ({ x: 0, z: Math.abs(Math.sin(u * Math.PI)) * 9, dir: "down", arms: "second", moving: false }); // 소테: 두 팔 2번으로 두고 제자리에서 가볍게 폴짝 (u 0~1에 한 번)
   const plie = (u) => ({ x: 0, z: u < 0.5 ? -Math.sin(u * Math.PI) * 2 : Math.sin((u - 0.5) * Math.PI) * 3, dir: "down", arms: "second", moving: false }); // 플리에 → 를르베: 무릎을 굽혀 살짝 내려갔다가 까치발로 올라선다 (u 0~1)
@@ -10402,10 +10402,9 @@ function musDanceLoop(S, sp) { // 춤: 몸과 다리로 하는 동작만 (가만
       if (b < 12) return musArabStep(b - 6);
       return plie((b - 12) / 4);
     }
-    const c = b - 16; // 뒷 묶음 (16박): 준비 → 뱅글 돌기 한 번 → 소테 → 옆걸음 아라베스크 → 프롬나드
+    const c = b - 16; // 뒷 묶음 (16박): 준비 → 뱅글 두 바퀴 연속 → 옆걸음 아라베스크 → 프롬나드
     if (c < 2) return READY;
-    if (c < 4) return spin(c / 2);
-    if (c < 6) return saute((c - 4) / 2);
+    if (c < 6) return spin((c - 2) / 2);
     if (c < 12) return musArabStep(c - 6);
     return promenade((c - 12) / 4);
   }
@@ -10421,10 +10420,9 @@ function musDanceLoop(S, sp) { // 춤: 몸과 다리로 하는 동작만 (가만
     if (t < 6) return musArabStep((t - 3) * 2);
     return plie((t - 6) / 2);
   }
-  const c = t - 8; // 뒤 8초: 준비 → 뱅글 돌기 한 번 → 소테 → 옆걸음 아라베스크 → 프롬나드
+  const c = t - 8; // 뒤 8초: 준비 → 뱅글 두 바퀴 연속 (2초) → 옆걸음 아라베스크 → 프롬나드
   if (c < 1) return READY;
-  if (c < 2) return spin(c);
-  if (c < 3) return saute(c - 2);
+  if (c < 3) return spin(c - 1);
   if (c < 6) return musArabStep((c - 3) * 2);
   return promenade((c - 6) / 2);
 }
