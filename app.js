@@ -703,17 +703,21 @@ const SHOE_STYLES = {
 };
 const spriteCache = {};
 // bag: 백팩·크로스백 / shoe: 신발 소품 (캐릭터 그림 안에 함께 그려서 걸음·앉기·춤을 그대로 따라간다)
-// 발레에서 위로 든 팔 (오른쪽 기준): 팔꿈치 폭 ew, 아랫팔·손의 칸 x, 손 높이 hy, 아랫팔 길이 fh
-// 크루아상은 머리 양끝이 넓게 내려와서, 손을 머리 끝 아래 바깥에 둔다 (손이 머리를 잡은 것처럼 보이지 않게)
-function musArmUp(bread) { return bread === "croissant" ? { ew: 4, x: 28, hy: 16, fh: 0 } : { ew: 2, x: 27, hy: 14, fh: 2 }; }
+// 발레에서 위로 든 팔 (오른쪽 기준): 팔꿈치 (25, er) 폭 ew, 아랫팔 (fx, fy), 손 (x, hy). 아랫팔이 서고 손은 머리 쪽으로 한 칸 기울어 둥근 모양
+// 크루아상은 머리 양끝이 넓게 내려와서, 팔꿈치를 넓게 하고 손을 머리 끝 아래 바깥에 둔다 (손이 머리를 잡은 것처럼 보이지 않게)
+function musArmUp(bread) { return bread === "croissant" ? { er: 18, ew: 4, x: 28, hy: 16 } : { er: 18, ew: 2, fx: 27, fy: 16, x: 26, hy: 14 }; }
 function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
   const poses = String(pose || "").split(" ");
-  const hautMid = poses.includes("hautmid") && dir === "down"; // 4번 → 5번 사이: 오른팔은 위 그대로, 왼팔이 비스듬히 올라가는 중 (확 뻗지 않게)
-  // 2번 → 4번 사이: 오른팔이 팔꿈치를 축으로 접힌 채 돌아 올라간다 (up1 손이 팔꿈치 높이로 → up2 반쯤 위로 → up 머리 옆) — 팔이 갑자기 길어지는(자라나는) 느낌이 나지 않게
+  // 4번 → 5번 사이 (왼팔): hautmid 팔꿈치가 먼저 어깨 높이로 → hautmid2 아랫팔이 둥글게 돌아 올라가는 중 → haut 손이 머리 옆에 닿아 두 팔 위로
+  const hautMid = poses.includes("hautmid") && dir === "down", hautMid2 = poses.includes("hautmid2") && dir === "down";
+  // 2번 → 4번 사이 (오른팔): 발레 포르 드 브라처럼 팔꿈치가 먼저 올라가고(up1: 아랫팔은 접혀 손이 팔꿈치 바로 위), 아랫팔이 위로 펴진 뒤(up2), 둥글게 바깥으로 연다(up)
+  // — 팔 길이는 그대로 두고 굽혔다 펴는 모양으로 (팔 끝만 길어지면 자라나는 느낌이 난다)
   const upLift = poses.includes("up1") ? 1 : poses.includes("up2") ? 2 : 0;
-  const armsUp = (poses.includes("up") || hautMid || upLift > 0) && dir === "down"; // 발레: 두 팔 위로 (앞모습)
-  const armsOut = poses.includes("out") || ((poses.includes("up") || upLift > 0) && dir !== "down"); // 발레: 두 팔을 옆으로 쭉 (옆모습은 앞으로)
+  const armsUp = (poses.includes("up") || hautMid || hautMid2 || upLift > 0) && dir === "down"; // 발레: 두 팔 위로 (앞모습)
+  const armsOut = poses.includes("out") || ((poses.includes("up") || poses.includes("push") || upLift > 0) && dir !== "down"); // 발레: 두 팔을 옆으로 쭉 (옆모습은 앞으로)
   const armsFront = poses.includes("front") && dir === "down"; // 발레: 두 손을 배 앞에 둥글게 모은다 (앞모습)
+  const armsAvant = poses.includes("avant") && dir === "down"; // 발레 1번 자세 (앙 아방): 두 팔을 가슴 앞에 둥글게 모아 든다 (앞모습)
+  const armsPush = poses.includes("push") && dir === "down";   // 발레: 1번에서 두 팔을 옆으로 쭉 밀어 편다 (어깨 높이로 곧게, 앞모습)
   const armsWing = poses.includes("wing") && dir === "down";   // 발레 인사: 백조 날개처럼 두 팔을 아래 옆으로 펼친다 (앞모습)
   const armsChest = poses.includes("chest") && dir === "down"; // 발레리노 인사: 한 손은 가슴에, 다른 팔은 옆으로 펼친다 (앞모습)
   const armsHaut = poses.includes("haut") && dir === "down";   // 발레 5번 자세 (앙 오): 두 팔을 어깨에서 둥글게 굽혀 머리 양옆 위로 (앞모습)
@@ -849,13 +853,13 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     rc(11, 18, 10, 7, clothes);
     rc(11, 24, 10, 1, clD);      // 옷 아랫단만 살짝 어둡게
     rc(11, 18, 10, 1, clL);      // 어깨선 밝게
-    if (!armsUp && !armsOut && !armsFront && !armsWing && !armsChest && !armsHaut && !armsSecond) { rc(9, 19, 2, 4, armC); rc(21, 19, 2, 4, armC); } // 양팔 (두 팔 위로·옆으로·앞으로 모으기면 따로 그린다)
+    if (!armsUp && !armsOut && !armsFront && !armsAvant && !armsPush && !armsWing && !armsChest && !armsHaut && !armsSecond) { rc(9, 19, 2, 4, armC); rc(21, 19, 2, 4, armC); } // 양팔 (두 팔 위로·옆으로·앞으로 모으기면 따로 그린다)
     if (armsOut) { // 발레: 두 팔을 양옆으로 쭉 (끝이 살짝 위로)
       rc(5, 19, 6, 2, armC); rc(21, 19, 6, 2, armC);
       rc(5, 20, 6, 1, armD); rc(21, 20, 6, 1, armD);
       rc(3, 18, 2, 2, bc.main); rc(27, 18, 2, 2, bc.main); // 손
     }
-    if (!back && !armsUp && !armsOut && !armsFront && !armsWing && !armsChest && !armsHaut && !armsSecond) {
+    if (!back && !armsUp && !armsOut && !armsFront && !armsAvant && !armsPush && !armsWing && !armsChest && !armsHaut && !armsSecond) {
       set(9, 23, bc.main); set(10, 23, bc.main); set(21, 23, bc.main); set(22, 23, bc.main); // 손
     }
   }
@@ -928,7 +932,7 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
     } else {
       rc(9, 21, 14, 1, GO); rc(7, 22, 18, 1, T); rc(8, 23, 16, 1, GO);
       for (let c = 8; c < 24; c += 2) set(c, 22, TD);
-      if (!armsUp && !armsOut && !armsFront && !armsWing && !armsChest && !armsHaut && !armsSecond && !back) { // 팔과 손은 치마 위로
+      if (!armsUp && !armsOut && !armsFront && !armsAvant && !armsPush && !armsWing && !armsChest && !armsHaut && !armsSecond && !back) { // 팔과 손은 치마 위로
         rc(9, 19, 2, 3, armC); rc(21, 19, 2, 3, armC);
         set(9, 22, bc.main); set(10, 22, bc.main); set(21, 22, bc.main); set(22, 22, bc.main);
       }
@@ -1060,31 +1064,41 @@ function charSprite(bread, clothes, dir, frame, blink, sit, bag, shoeId, pose) {
       rc(15, 18, 2, 2, RD);                                  // 가운데 매듭
     }
   }
-  if (armsUp) { // 발레 자세 (한 팔 위, 한 팔 옆): 오른팔은 어깨에서 팔꿈치를 둥글게 굽혀 위로, 왼팔은 옆으로
-    let U = musArmUp(bread);
-    if (upLift) { // 올라가는 중: 팔꿈치는 위 자세 그대로, 아랫팔만 접힌 채 돌아 올라간다 (손이 팔꿈치 옆 → 반쯤 위)
-      U = bread === "croissant"
-        ? (upLift === 1 ? { ew: 4, x: 29, hy: 19, fh: 0 } : { ew: 4, x: 29, hy: 17, fh: 0 })
-        : (upLift === 1 ? { ew: 2, x: 27, hy: 18, fh: 0 } : { ew: 2, x: 27, hy: 16, fh: 0 });
-    }
-    rc(21, 19, 4, 2, armC); rc(21, 20, 4, 1, armD);            // 오른팔: 왼팔처럼 어깨에 바로 붙어 옆으로 (어깨가 보이게)
-    rc(25, 18, U.ew, 2, armC);                                 // 팔꿈치에서 둥글게 굽어
-    if (U.fh) rc(U.x, U.hy + 2, 2, U.fh, armC);                // 아랫팔이 위로
-    rc(U.x, U.hy, 2, 2, bc.main);                              // 오른손 (머리 옆)
-    rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD);              // 왼팔: 옆으로
-    if (hautMid) {                                             // 4번 → 5번 사이: 왼팔이 팔꿈치에서 비스듬히 올라가는 중
-      rc(5, 18, 2, 2, armC);                                   // 팔꿈치
-      rc(3, bread === "croissant" ? 17 : 16, 2, 2, bc.main);   // 왼손 (4번 자리와 5번 자리의 가운데쯤)
-    } else rc(5, 18, 2, 2, bc.main);                           // 왼손 (팔 끝에서 한 칸 살짝 위로: 두 팔 옆으로 펼칠 때 손과 같은 모양)
+  // ---- 발레 팔 (포르 드 브라): 팔은 늘 같은 길이 — 윗팔 4칸 + 팔꿈치 2칸 + 아랫팔 2칸 + 손 2칸. 접었다 펴지 않고 둥근 모양 그대로 돌아 올라간다 ----
+  // 오른팔(화면 오른쪽) 자세표. 팔꿈치는 어깨 옆 (25, er), 아랫팔 (fx, fy), 손 (x, hy). 왼팔은 좌우를 뒤집어 그린다 (칸 c → 30 - c)
+  const armPose = (U) => {
+    rc(21, 19, 4, 2, armC); rc(21, 20, 4, 1, armD);                                   // 오른쪽 윗팔: 어깨에서 옆으로
+    rc(25, U.er, U.ew, 2, armC); if (U.ed) rc(25, U.er + 1, U.ew, 1, armD);           // 팔꿈치
+    if (U.fx !== undefined) { rc(U.fx, U.fy, 2, 2, armC); if (U.ed) rc(U.fx, U.fy + 1, 2, 1, armD); } // 아랫팔
+    rc(U.x, U.hy, 2, 2, bc.main);                                                     // 손
+  };
+  const armPoseL = (U) => {
+    rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD);                                     // 왼쪽 윗팔
+    rc(7 - U.ew, U.er, U.ew, 2, armC); if (U.ed) rc(7 - U.ew, U.er + 1, U.ew, 1, armD);
+    if (U.fx !== undefined) { rc(30 - U.fx, U.fy, 2, 2, armC); if (U.ed) rc(30 - U.fx, U.fy + 1, 2, 1, armD); }
+    rc(30 - U.x, U.hy, 2, 2, bc.main);
+  };
+  // 2번 자세 (알 라 스콩드): 어깨에서 옆으로 길게, 팔꿈치부터 살짝 아래로 둥글게 내려와 손은 어깨보다 한 칸 아래
+  const SECOND = bread === "croissant" ? { er: 20, ew: 4, ed: 1, x: 29, hy: 21 } : { er: 20, ew: 2, ed: 1, fx: 27, fy: 20, x: 29, hy: 21 };
+  // 2번 → 4번/5번 사이: 팔꿈치가 먼저 어깨 높이로 올라가고(up1: 팔은 옆으로 곧게), 아랫팔이 둥글게 돌아 올라가며(up2) 손이 뒤따라 머리 옆으로 (up)
+  const liftPose = (k) => bread === "croissant"
+    ? (k === 1 ? { er: 18, ew: 4, x: 29, hy: 18 } : { er: 18, ew: 4, x: 29, hy: 17 })
+    : (k === 1 ? { er: 18, ew: 2, fx: 27, fy: 18, x: 29, hy: 18 } : { er: 18, ew: 2, fx: 27, fy: 17, x: 28, hy: 15 });
+  if (armsUp) { // 발레 4번 자세 (한 팔 위, 한 팔 옆): 오른팔은 둥글게 머리 옆 위로, 왼팔은 2번 자세 그대로 옆으로
+    armPose(upLift ? liftPose(upLift) : musArmUp(bread));
+    armPoseL(hautMid ? liftPose(1) : hautMid2 ? liftPose(2) : SECOND); // 4번 → 5번 사이면 왼팔도 같은 길로 올라간다
   }
-  if (armsHaut) { // 5번 자세: 4번 자세의 위로 든 팔을 양쪽 모두 (좌우 대칭)
-    const U = musArmUp(bread), lx = 32 - U.x - 2;
-    rc(21, 19, 4, 2, armC); rc(21, 20, 4, 1, armD); rc(25, 18, U.ew, 2, armC); if (U.fh) rc(U.x, U.hy + 2, 2, U.fh, armC); rc(U.x, U.hy, 2, 2, bc.main);
-    rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD); rc(7 - U.ew, 18, U.ew, 2, armC); if (U.fh) rc(lx, U.hy + 2, 2, U.fh, armC); rc(lx, U.hy, 2, 2, bc.main);
+  if (armsHaut) { // 5번 자세 (앙 오): 두 팔 모두 둥글게 머리 옆 위로 (좌우 대칭)
+    armPose(musArmUp(bread)); armPoseL(musArmUp(bread));
   }
-  if (armsSecond) { // 2번 자세: 어깨에서 옆으로, 팔꿈치 뒤로 한 칸 내려가 둥글게
-    rc(21, 19, 4, 2, armC); rc(21, 20, 4, 1, armD); rc(25, 20, 2, 2, armC); rc(25, 21, 2, 1, armD); rc(27, 21, 2, 2, bc.main);
-    rc(7, 19, 4, 2, armC); rc(7, 20, 4, 1, armD); rc(5, 20, 2, 2, armC); rc(5, 21, 2, 1, armD); rc(3, 21, 2, 2, bc.main);
+  if (armsSecond) { armPose(SECOND); armPoseL(SECOND); } // 2번 자세
+  if (armsPush) { armPose(liftPose(1)); armPoseL(liftPose(1)); } // 1번에서 옆으로 쭉 밀어 편 팔: 어깨 높이로 곧게 (2번보다 한 칸 위, 손끝까지 뻗는다)
+  if (armsAvant) { // 발레 1번 자세 (앙 아방): 준비 자세에서 두 팔을 가슴 앞까지 둥글게 들어 올린다 — 팔꿈치는 바깥으로, 손끝은 몸 앞 가운데서 마주 본다
+    const arm = tutu ? bc.main : clothes, low = balletM ? clothes : bc.main;
+    rc(8, 19, 2, 1, arm); rc(22, 19, 2, 1, arm);               // 어깨에서 옆으로
+    rc(7, 20, 2, 1, low); rc(23, 20, 2, 1, low);               // 팔꿈치: 바깥으로 둥글게 (몸과 사이가 비어 달걀 모양)
+    rc(8, 21, 5, 1, low); rc(19, 21, 5, 1, low);               // 아랫팔이 몸 앞으로 둥글게 돌아온다
+    rc(13, 20, 2, 2, bc.main); rc(17, 20, 2, 2, bc.main);      // 두 손: 가슴 앞에서 손끝만 마주 본다 (준비 자세보다 두 칸 위)
   }
   if (armsFront) { // 발레 첫 자세: 어깨에서 팔이 둥글게 내려와 치마 위에서 두 손이 만난다 (선생님이 그려 준 그림처럼)
     const arm = tutu ? bc.main : clothes;                      // 발레 치마는 맨팔, 다른 옷은 위쪽이 소매
@@ -10396,7 +10410,7 @@ function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 
   if (tp && tp.beat !== null) {
     const b = tp.beat % 16;
     if (tp.beat < 16 && S.off - sp[0] < 20) { // 처음 한 묶음 (16박): 느린 동작
-      return { x: 0, z: Math.abs(Math.sin(b / 2 * Math.PI)) * 2, dir: "down", arms: b < 4 ? "front" : b < 8 ? "second" : b < 8.5 ? "up1" : b < 9 ? "up2" : true, moving: false }; // 준비 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 반 박씩) → 4번
+      return { x: 0, z: Math.abs(Math.sin(b / 2 * Math.PI)) * 2, dir: "down", arms: b < 2 ? "front" : b < 4 ? "avant" : b < 6 ? "push" : b < 8 ? "second" : b < 8.5 ? "up1" : b < 9 ? "up2" : true, moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 반 박씩) → 4번
     }
     if (b < 2) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 2박)
     if (b < 6) { // 점프하면서 한 바퀴: 한 박자에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (4박)
@@ -10404,11 +10418,11 @@ function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 
       return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
     }
     if (b < 12) return musArabStep(b - 6); // 까치발로 오른쪽 → 아라베스크 → 왼쪽 → 아라베스크 → 가운데 (6박)
-    return { x: 0, z: Math.abs(Math.sin((b - 12) / 2 * Math.PI)) * 2, dir: "down", arms: b < 12.5 ? "up1" : b < 13 ? "up2" : b < 14 ? true : b < 14.5 ? "hautmid" : "haut", moving: false }; // 오른팔이 접힌 채 돌아 올라가며 (1박) → 4번 (1박) → 왼팔이 천천히 올라가며 (반 박) → 5번 두 팔 위로
+    return { x: 0, z: Math.abs(Math.sin((b - 12) / 2 * Math.PI)) * 2, dir: "down", arms: b < 12.5 ? "up1" : b < 13 ? "up2" : b < 14 ? true : b < 14.25 ? "hautmid" : b < 14.5 ? "hautmid2" : "haut", moving: false }; // 오른팔이 굽었다 펴지며 올라가 (1박) → 4번 (1박) → 왼팔도 굽었다 펴지며 (반 박) → 5번 두 팔 위로
   }
   const e = S.off - sp[0], t = e % 8;
   if (e < 8) { // 처음 8초: 느린 동작
-    return { x: 0, z: Math.abs(Math.sin(e / 1 * Math.PI)) * 2, dir: "down", arms: e < 2 ? "front" : e < 4 ? "second" : e < 4.25 ? "up1" : e < 4.5 ? "up2" : true, moving: false }; // 준비 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 0.25초씩) → 4번
+    return { x: 0, z: Math.abs(Math.sin(e / 1 * Math.PI)) * 2, dir: "down", arms: e < 1 ? "front" : e < 2 ? "avant" : e < 3 ? "push" : e < 4 ? "second" : e < 4.25 ? "up1" : e < 4.5 ? "up2" : true, moving: false }; // 준비 → 1번(가슴 앞) → 옆으로 쭉 밀기 → 2번 → (오른팔이 접힌 채 돌아 올라가며, 0.25초씩) → 4번
   }
   if (t < 1) return { x: 0, z: 0, dir: "down", arms: "front", moving: false }; // 두 손 앞으로 모으기 (준비 자세, 1초)
   if (t < 3) { // 점프하면서 한 바퀴: 1초에 한 번 높이 뛰어, 공중에서 앞 → 옆 → 뒤 → 옆으로 빙글 (두 번)
@@ -10416,7 +10430,7 @@ function musDanceLoop(S, sp) { // 가운데 부분: 화려한 묶음 (예전과 
     return { x: 0, z: Math.sin(u * Math.PI) * 16, dir: MUS_SPIN[k], arms: "out", moving: false };
   }
   if (t < 6) return musArabStep((t - 3) * 2); // 까치발로 오른쪽 → 아라베스크 → 왼쪽 → 아라베스크 → 가운데 (3초)
-  return { x: 0, z: Math.abs(Math.sin((t - 6) / 1 * Math.PI)) * 2, dir: "down", arms: t < 6.25 ? "up1" : t < 6.5 ? "up2" : t < 7 ? true : t < 7.25 ? "hautmid" : "haut", moving: false }; // 오른팔이 접힌 채 돌아 올라가며 (0.5초) → 4번 (0.5초) → 왼팔이 천천히 올라가며 (0.25초) → 5번 두 팔 위로
+  return { x: 0, z: Math.abs(Math.sin((t - 6) / 1 * Math.PI)) * 2, dir: "down", arms: t < 6.25 ? "up1" : t < 6.5 ? "up2" : t < 7 ? true : t < 7.25 ? "hautmid" : t < 7.5 ? "hautmid2" : "haut", moving: false }; // 오른팔이 굽었다 펴지며 올라가 (0.5초) → 4번 (0.5초) → 왼팔도 굽었다 펴지며 (0.5초) → 5번 두 팔 위로
 }
 function musDanceMove(S) {
   if (!S || REDUCED) return MUS_STILL;
