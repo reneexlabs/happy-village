@@ -6925,6 +6925,7 @@ function serveTick(now) {
   let dirty = false;
   v.grill.forEach((g) => { // 반씩 굽는다: 앞면 다 되면 뒤집을 때, 뒷면 다 되면 완성
     if (!g || g.burnt) return;
+    if (g.done && g.id !== serveNextId(v)) { g.readyAt = now; return; } // 다 익었지만 아직 차례가 아니면 기다리는 동안은 안 탄다
     if (g.done || g.flip) { if (now - g.readyAt >= TOAST_BURN_MS) { g.burnt = true; g.done = false; g.flip = false; dirty = true; playTone("drop"); } return; }
     if (now - g.t0 >= toastIng(g.id).cook / 2) { if (g.side === 0) g.flip = true; else g.done = true; g.readyAt = now; dirty = true; playTone("ding"); }
   });
@@ -7004,7 +7005,8 @@ function serveWorkDraw(v, now) { // 철판 + 접시 + 내 손 (1인칭으로 내
       x2.fillStyle = "rgba(90,90,90,0.7)"; for (let i = 0; i < 3; i++) { const ph = ((now / 600) + i * 0.33) % 1; x2.fillRect(cx - 16 + i * 14 + Math.sin(ph * 6.3) * 4, cy - 26 - ph * 30, 5, 5); }
       x2.fillStyle = "#FF6B6B"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("앗, 탔네요 · 눌러서 버리기", cx, cy + 32);
     }
-    if (!g.burnt && (g.flip || g.done)) { // 타기 전 남은 시간 막대 (초록→노랑→빨강)
+    const wait = g.done && g.id !== serveNextId(v); // 다 익었는데 아직 차례가 아님
+    if (!g.burnt && !wait && (g.flip || g.done)) { // 타기 전 남은 시간 막대 (초록→노랑→빨강)
       const left = Math.max(0, 1 - (now - g.readyAt) / TOAST_BURN_MS);
       x2.fillStyle = "#1E1E22"; x2.fillRect(cx - 40, cy - 36, 80, 8);
       x2.fillStyle = left > 0.5 ? "#3DAA6E" : left > 0.25 ? "#F6C244" : "#E5484D"; x2.fillRect(cx - 39, cy - 35, 78 * left, 6);
@@ -7019,7 +7021,10 @@ function serveWorkDraw(v, now) { // 철판 + 접시 + 내 손 (1인칭으로 내
       x2.fillStyle = "#9A9AA3"; x2.font = "800 9px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "left"; x2.fillText(g.side === 0 ? "앞면" : "뒷면", cx - 48, cy + 32);
       x2.fillStyle = "rgba(255,255,255,0.55)";
       for (let i = 0; i < 3; i++) { const ph = ((now / 700) + i * 0.33) % 1; x2.fillRect(cx - 14 + i * 14 + Math.sin(ph * 6.3) * 3, cy - 24 - ph * 26, 3, 3); }
-    } else { // 다 익음: 반짝이는 테두리
+    } else if (wait) { // 다 익음 · 차례 기다리는 중: 반짝이지 않는다
+      x2.strokeStyle = "#8A8A93"; x2.lineWidth = 2; x2.strokeRect(cx - 48, cy - 36, 96, 72);
+      x2.fillStyle = "#C9C9D1"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("다 익었어요 · 차례 기다려요", cx, cy + 32);
+    } else { // 다 익음 · 지금 차례: 반짝이는 테두리
       const on = Math.floor(now / 250) % 2 === 0;
       x2.strokeStyle = on ? "#FFD23F" : "#FFF3B0"; x2.lineWidth = 3; x2.strokeRect(cx - 48, cy - 36, 96, 72);
       x2.fillStyle = "#FFD23F"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("눌러서 접시로", cx, cy + 32);
