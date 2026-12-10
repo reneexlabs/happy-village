@@ -1255,12 +1255,12 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .serve-msg { min-height: 24px; margin: 8px 4px 4px; text-align: center; font-size: 15px; font-weight: 700; color: var(--choco); }
 .serve-msg.warn { color: #C0392B; }
 /* 재료통 5개 (오락실 돔 버튼) */
-.serve-btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; padding: 12px 6px 12px; background: var(--choco); border-radius: 18px; }
+.serve-btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 6px; padding: 12px 6px 12px; background: var(--choco); border-radius: 18px; }
 .serve-slot { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .serve-slot.dim { opacity: 0.5; }
 .serve-slot.shake { animation: serveShake 0.35s; }
 @keyframes serveShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.serve-big { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: grid; place-items: center;
+.serve-big { width: 58px; height: 58px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: grid; place-items: center;
   background-image: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.5) 0 8px, transparent 9px); transition: transform 0.05s, box-shadow 0.05s; }
 .serve-big canvas { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
 .serve-slot span { font-size: 13px; font-weight: 800; color: #F3D9A4; white-space: nowrap; }
@@ -1293,10 +1293,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-door { height: 104px; width: 48px; left: 10px; } .serve-window { left: 74px; width: 50px; height: 44px; } .serve-menu { display: none; }
   .serve-cust { width: 120px; height: 144px; left: 18px; bottom: 34px; } .serve-cust canvas { width: 120px; height: 144px; }
   .serve-bub { left: 136px; top: 8px; max-width: calc(100% - 144px); padding: 5px 8px; }
-  .serve-slips { left: 132px; gap: 4px; }
+  .serve-slips { left: 130px; right: 4px; gap: 3px; }
   .serve-slip { width: 44px; padding: 12px 3px 4px; } .serve-slip .row span, .serve-slip .row i { display: none; } .serve-slip .t { font-size: 9px; }
-  .serve-slip.now { width: 150px; } .serve-slip.now .row span, .serve-slip.now .row i { display: block; } .serve-slip.now .row i { display: grid; }
-  .serve-slip .serve-ordercv { width: 140px; height: 90px; }
+  .serve-slip.now { width: 142px; padding: 12px 4px 4px; } .serve-slip.now .row span, .serve-slip.now .row i { display: block; } .serve-slip.now .row i { display: grid; }
+  .serve-slip .serve-ordercv { width: 132px; height: 85px; }
   .serve-cust { bottom: 34px; }
   .serve-say { left: 10px; top: 10px; font-size: 12px; }
   .serve-bub .head { font-size: 15px; } .serve-bub .head.pic canvas { width: 34px; height: 34px; }
@@ -1306,12 +1306,12 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-register { right: 20px; }
   .serve-lab { margin: 8px 4px 4px; font-size: 13px; }
   .serve-msg { margin: 6px 4px 2px; font-size: 14px; }
-  .serve-btns { padding: 10px 4px 8px; gap: 4px; }
+  .serve-btns { padding: 10px 3px 8px; gap: 3px; }
   .serve-given { left: 150px; }
   .serve-wait { display: none; }
   .serve-cnt { display: none; }
-  .serve-big { width: 56px; height: 56px; } .serve-big canvas { width: 32px; height: 32px; }
-  .serve-slot span { font-size: 12px; }
+  .serve-big { width: 48px; height: 48px; border-width: 3px; } .serve-big canvas { width: 28px; height: 28px; }
+  .serve-slot span { font-size: 11px; }
 }
 @media (max-height: 700px) { /* 키 작은 휴대폰 */
   .serve-work { max-width: 300px; }

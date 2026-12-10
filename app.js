@@ -6440,9 +6440,10 @@ function bakeTick(now) {
 const TOAST_ROUND_MS = 90000;
 const TOAST_SHOW_MS = 3000;
 const TOAST_BURN_MS = 7000;   // 뒤집을 때·다 익은 뒤 이만큼 그냥 두면 탄다 → 버리고 다시 굽는다 (탄 건 손님에게 안 간다)
-const TOAST_ING = [ // 재료통 순서. cook = 철판에서 익는 시간(0이면 바로 접시)
+const TOAST_ING = [ // 재료통 순서. cook = 철판에서 익는 시간(0이면 바로 접시). prep = 철판에 바르는 것(버터)
+  { id: "butter",  name: "버터",   cook: 0,    col: "#FFE680", dark: "#D9A400", btn: "#F2C94C", prep: true },
   { id: "bread",   name: "식빵",   cook: 3000, col: "#E8B86D", dark: "#8A5A2B", btn: "#C98A3C" },
-  { id: "egg",     name: "달걀",   cook: 4000, col: "#FFF6DC", dark: "#E0A000", btn: "#E9B824" },
+  { id: "egg",     name: "달걀",   cook: 4000, col: "#FFD23F", dark: "#E0A000", btn: "#E9B824" },
   { id: "ham",     name: "햄",     cook: 2500, col: "#F29AA6", dark: "#A80F3C", btn: "#D9456E" },
   { id: "cheese",  name: "치즈",   cook: 0,    col: "#FFB000", dark: "#D96A00", btn: "#E8822A" },
   { id: "cabbage", name: "양배추", cook: 0,    col: "#9EDC86", dark: "#3E8A2E", btn: "#3DAA6E" },
@@ -6504,15 +6505,13 @@ function drawToastIng(x2, cx, cy, id, prog, S) {
     x2.fillStyle = k.col; x2.fillRect(-w / 2 + P, -h / 2 + P, w - P * 2, h - P * 2);
     if (prog > 0) { x2.fillStyle = `rgba(150,80,20,${prog * 0.55})`; x2.fillRect(-w / 2 + P, -h / 2 + P, w - P * 2, h - P * 2); }
     if (prog >= 1) { x2.fillStyle = "#6B3A12"; for (let i = -1; i <= 1; i++) x2.fillRect(-w / 2 + P * 3, i * P * 4 - P / 2, w - P * 6, P); } // 구운 자국
-  } else if (id === "egg") {
-    const r = S * 0.5;
-    x2.globalAlpha = 0.65 + prog * 0.35;
-    x2.fillStyle = prog >= 1 ? "#FFFFFF" : k.col;
-    x2.beginPath(); x2.ellipse(0, 0, r * 1.05, r * 0.85, 0, 0, Math.PI * 2); x2.fill();
-    x2.fillStyle = "#FFD23F"; x2.beginPath(); x2.arc(-r * 0.1, -r * 0.05, r * 0.38, 0, Math.PI * 2); x2.fill();
-    x2.fillStyle = "#FFF3B0"; x2.fillRect(-r * 0.22, -r * 0.3, P * 2, P * 2);
-    x2.globalAlpha = 1;
-    if (prog >= 1) { x2.strokeStyle = "#D9A441"; x2.lineWidth = P; x2.beginPath(); x2.ellipse(0, 0, r * 1.05, r * 0.85, 0, 0, Math.PI * 2); x2.stroke(); }
+  } else if (id === "egg") { // 계란물: 처음엔 묽고 반짝이는 노란 물, 익을수록 네모 지단
+    const w = S, h = S * 0.8, wet = Math.max(0, 1 - prog * 2);
+    x2.fillStyle = prog >= 1 ? "#D99A1A" : "#E8B82A"; x2.fillRect(-w / 2, -h / 2, w, h);
+    x2.fillStyle = prog >= 1 ? "#FFD23F" : "#FFE066"; x2.fillRect(-w / 2 + P, -h / 2 + P, w - P * 2, h - P * 2);
+    if (wet > 0) { x2.fillStyle = `rgba(255,255,255,${0.45 * wet})`; x2.fillRect(-w / 2 + P * 2, -h / 2 + P * 2, w - P * 4, P * 2); x2.fillRect(-w / 2 + P * 3, h / 2 - P * 4, P * 4, P); }
+    if (prog >= 0.5) { x2.fillStyle = "#F0B429"; for (let i = 0; i < 4; i++) x2.fillRect(-w / 2 + P * 3 + i * (w / 4), -h / 2 + P * 3 + (i % 2) * P * 3, P, P); } // 익은 자국
+    if (prog >= 1) { x2.fillStyle = "#C7861A"; x2.fillRect(-w / 2 + P * 2, h / 2 - P * 2, w - P * 4, P); }
   } else if (id === "ham") {
     const w = S, h = S * 0.68;
     x2.fillStyle = k.dark; x2.fillRect(-w / 2, -h / 2, w, h);
@@ -6520,6 +6519,11 @@ function drawToastIng(x2, cx, cy, id, prog, S) {
     x2.fillStyle = "#FFC2CB"; x2.fillRect(-w / 2 + P * 2, -h / 2 + P * 2, w - P * 4, P);
     if (prog > 0) { x2.fillStyle = `rgba(120,20,50,${prog * 0.4})`; x2.fillRect(-w / 2 + P, -h / 2 + P, w - P * 2, h - P * 2); }
     if (prog >= 1) { x2.fillStyle = "#7A1030"; x2.fillRect(-w / 2 + P * 3, -P / 2, w - P * 6, P); x2.fillRect(-w / 2 + P * 3, -h / 2 + P * 3, w - P * 6, P); x2.fillRect(-w / 2 + P * 3, h / 2 - P * 4, w - P * 6, P); }
+  } else if (id === "butter") { // 버터 조각
+    const w = S * 0.6, h = S * 0.4;
+    x2.fillStyle = "#D9A400"; x2.fillRect(-w / 2, -h / 2, w, h);
+    x2.fillStyle = "#FFE680"; x2.fillRect(-w / 2 + P, -h / 2 + P, w - P * 2, h - P * 2);
+    x2.fillStyle = "#FFF6C0"; x2.fillRect(-w / 2 + P * 2, -h / 2 + P, w / 3, P);
   } else if (id === "cheese") {
     const w = S * 0.95, h = S * 0.8;
     x2.fillStyle = k.dark; x2.fillRect(-w / 2, -h / 2, w, h);
@@ -6547,13 +6551,12 @@ function drawToastSide(x2, cx, baseY, layers, W, alphaOf) { // alphaOf(i): 층�
       x2.fillStyle = "#F2C27A"; x2.fillRect(cx - W / 2 + P, y - h + P, W - P * 2, h - P * 2);
       x2.fillStyle = "#FFE6B0"; x2.fillRect(cx - W / 2 + P * 2, y - h + P, W - P * 4, P);
       y -= h + P;
-    } else if (id === "egg") { // 달걀 프라이: 하얀 흰자 + 가운데 큰 노른자
+    } else if (id === "egg") { // 계란 지단: 노란 네모 띠 (가장자리는 살짝 진하게)
       const h = P * 4;
       x2.fillStyle = O; x2.fillRect(cx - W / 2 - P * 2, y - h, W + P * 4, h);
-      x2.fillStyle = "#FFFFFF"; x2.fillRect(cx - W / 2 - P, y - h + P, W + P * 2, h - P * 2);
-      x2.fillStyle = O; x2.fillRect(cx - P * 5, y - h - P * 2, P * 10, P * 3);
-      x2.fillStyle = "#FFC21A"; x2.fillRect(cx - P * 4, y - h - P, P * 8, P * 3); x2.fillRect(cx - P * 3, y - h - P * 2 + P, P * 6, P);
-      x2.fillStyle = "#FFE680"; x2.fillRect(cx - P * 3, y - h - P, P * 2, P);
+      x2.fillStyle = "#E0A000"; x2.fillRect(cx - W / 2 - P, y - h + P, W + P * 2, h - P * 2);
+      x2.fillStyle = "#FFD23F"; x2.fillRect(cx - W / 2, y - h + P, W, h - P * 3);
+      x2.fillStyle = "#FFF0A0"; x2.fillRect(cx - W / 2 + P, y - h + P, W - P * 2, P);
       y -= h;
     } else if (id === "ham") { // 햄: 진분홍, 위에 연한 줄
       const h = P * 4;
@@ -6603,7 +6606,7 @@ function toastIcon(id) { // 버튼용 32×32
 function serveStart(s) {
   const saved = serveLoad();
   s.serve = { q: Math.floor(Math.random() * SERVE_GUESTS.length), n: saved.n, visits: saved.visits, best: saved.best,
-    phase: "ready", t0: 0, endAt: 0, made: 0, served: 0, queue: [], order: null, grill: [null, null, null, null], plate: [], hand: null, fly: null, packAt: 0,
+    phase: "ready", t0: 0, endAt: 0, made: 0, served: 0, queue: [], order: null, grill: [null, null, null, null], butter: [false, false, false, false], plate: [], hand: null, fly: null, packAt: 0,
     note: "", noteUntil: 0, line: "", regular: false, walk: 0, lastFrame: -1, shake: "", showUntil: Infinity, hidden: false, given: null, result: "" };
   serveNewGuest(s, true);
   if (!s.serveBound) { // 철판 칸 누르기 (한 번만 건다)
@@ -6630,7 +6633,7 @@ function serveNewGuest(s, first) { // 주문서 줄을 왼쪽으로 당긴다: �
   v.order = v.queue[0]; v.q = v.order.g;
   const g = SERVE_GUESTS[v.q];
   v.regular = v.order.regular;
-  v.plate = []; v.grill = [null, null, null, null]; v.note = ""; v.given = null; v.hand = null; v.fly = null; v.packAt = 0;
+  v.plate = []; v.grill = [null, null, null, null]; v.butter = [false, false, false, false]; v.note = ""; v.given = null; v.hand = null; v.fly = null; v.packAt = 0;
   v.line = g.helmet ? "배달 주문 왔어요!" : SERVE_LINES[Math.floor(Math.random() * SERVE_LINES.length)];
   const now = performance.now();
   v.walk = now + (first ? 700 : 350);
@@ -6683,7 +6686,7 @@ function serveRender() {
   given.classList.toggle("hidden", !v.given || now > v.given.until);
   // 안내 줄
   const msg = $("serveMsg");
-  if (v.phase === "ready") msg.textContent = "재료통을 눌러 철판에 올리고, 반짝이면 눌러서 뒤집고, 다 익으면 눌러 접시로. 그림 순서대로 쌓아요!";
+  if (v.phase === "ready") msg.textContent = "버터 바르고 식빵, 계란물 뿌리고 햄. 반짝이면 뒤집고, 다 익으면 눌러 접시로. 주문서 순서대로!";
   else if (v.phase === "done") msg.textContent = `이번 판 ${v.made}개 · 오늘 판 토스트 ${v.n}개`;
   else if (v.note && now < v.noteUntil) msg.textContent = v.note;
   else if (serveAllDone(v)) msg.textContent = "주문서 다 됐어요! 건네기를 누르세요.";
@@ -6693,7 +6696,7 @@ function serveRender() {
   else {
     const nx = serveNextId(v), n = v.plate.length + (v.fly ? 1 : 0) + 1, top = nx === "bread" && n > 1;
     const onGrill = v.grill.find((g) => g && g.id === nx && !g.burnt);
-    msg.textContent = !nx ? "" : top ? `${n}번: 식빵 버튼을 눌러 위에 덮어요` : onGrill ? (onGrill.done ? `${n}번: 익은 ${toastIng(nx).name} 칸을 눌러 접시로` : `${n}번: ${toastIng(nx).name}이 익기를 기다려요`) : `${n}번: ${toastIng(nx).name}${toastIng(nx).cook ? "을 철판에 올려요" : " 버튼을 눌러 올려요"}`;
+    msg.textContent = !nx ? "" : top ? `${n}번: 식빵 버튼을 눌러 위에 덮어요` : onGrill ? (onGrill.done ? `${n}번: 익은 ${toastIng(nx).name} 칸을 눌러 접시로` : `${n}번: ${toastIng(nx).name}이 익기를 기다려요`) : nx === "bread" ? (v.butter.some((b, i) => b && !v.grill[i]) ? "1번: 버터 바른 칸에 식빵을 올려요" : "1번: 버터를 먼저 발라요 → 식빵") : `${n}번: ${toastIng(nx).name}${toastIng(nx).cook ? "을 철판에 올려요" : " 버튼을 눌러 올려요"}`;
   }
   msg.classList.toggle("warn", !!v.note && now < v.noteUntil);
   // 재료통 5개
@@ -6766,6 +6769,13 @@ function servePress(s, id) { // 재료통 누르기
   const t = toastIng(id), need = serveNeed(v), nx = serveNextId(v), layers = serveLayers(v);
   const it = serveItem(v);
   if (!it) return;
+  if (id === "butter") { // 빈 칸에 버터를 바른다 (식빵은 버터 바른 칸에만 올라간다)
+    const k = v.grill.findIndex((x, i) => !x && !v.butter[i]);
+    if (k < 0) { serveNote(v, v.grill.some((x) => !x) ? "그 칸은 벌써 버터를 발랐어요." : "빈 칸이 없어요.", id); return; }
+    v.butter[k] = true;
+    v.hand = { id, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 320 };
+    playTone("drop"); serveRender(); return;
+  }
   if (!it.ings.includes(id)) { serveNote(v, `${t.name}은 이 토스트에 안 들어가요.`, id); return; }
   const topBread = id === "bread" && nx === "bread" && v.plate.length + (v.fly ? 1 : 0) === layers.length - 1;
   if (t.cook === 0 || topBread) { // 바로 접시로 (치즈·양배추·위 식빵). 단, 그림 순서여야 한다
@@ -6776,8 +6786,16 @@ function servePress(s, id) { // 재료통 누르기
     playTone("drop"); serveRender(); return;
   }
   if ((need[id] || 0) <= 0) { serveNote(v, `${t.name}은 이미 올렸어요.`, id); return; }
-  const k = v.grill.findIndex((x) => !x);
-  if (k < 0) { serveNote(v, v.grill.some((g) => g && g.burnt) ? "철판이 꽉 찼어요. 탄 걸 눌러서 버려요." : "철판이 꽉 찼어요. 익은 걸 먼저 접시로 옮겨요.", id); return; }
+  let k;
+  if (id === "bread") { // 식빵은 버터 바른 빈 칸에
+    k = v.grill.findIndex((x, i) => !x && v.butter[i]);
+    if (k < 0) { serveNote(v, v.grill.some((x) => !x) ? "먼저 버터를 발라요. 버터 → 식빵!" : "철판이 꽉 찼어요. 익은 걸 먼저 옮겨요.", id); return; }
+  } else { // 달걀·햄은 버터 안 바른 빈 칸부터
+    k = v.grill.findIndex((x, i) => !x && !v.butter[i]);
+    if (k < 0) k = v.grill.findIndex((x) => !x);
+    if (k < 0) { serveNote(v, v.grill.some((g) => g && g.burnt) ? "철판이 꽉 찼어요. 탄 걸 눌러서 버려요." : "철판이 꽉 찼어요. 익은 걸 먼저 접시로 옮겨요.", id); return; }
+    v.butter[k] = false;
+  }
   v.grill[k] = { id, t0: now, side: 0, flip: false, done: false }; // side 0 = 앞면 굽는 중, flip = 뒤집을 때, side 1 = 뒷면 굽는 중
   v.hand = { id, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 320 };
   playTone("drop"); serveRender();
@@ -6789,7 +6807,7 @@ function serveTapGrill(s, px, py) { // 철판 칸 누르기
   if (k < 0) return;
   const g = v.grill[k];
   if (!g) return;
-  if (g.burnt) { v.grill[k] = null; v.note = `탄 ${toastIng(g.id).name}은 버렸어요. 다시 구워요.`; v.noteUntil = now + 1500; v.hand = { id: null, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 300, spatula: true }; playTone("drop"); serveRender(); return; }
+  if (g.burnt) { v.grill[k] = null; v.butter[k] = false; v.note = `탄 ${toastIng(g.id).name}은 버렸어요. 다시 구워요.`; v.noteUntil = now + 1500; v.hand = { id: null, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 300, spatula: true }; playTone("drop"); serveRender(); return; }
   if (g.flip) { // 뒤집기
     g.flip = false; g.side = 1; g.t0 = now;
     v.hand = { id: null, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 300, spatula: true };
@@ -6799,7 +6817,7 @@ function serveTapGrill(s, px, py) { // 철판 칸 누르기
   const nx = serveNextId(v);
   if (v.fly) return;
   if (nx !== g.id) { serveNote(v, `지금은 ${v.plate.length + 1}번 ${nx ? toastIng(nx).name : ""} 차례예요. ${toastIng(g.id).name}은 기다려요.`); return; }
-  v.grill[k] = null;
+  v.grill[k] = null; v.butter[k] = false;
   v.fly = { id: g.id, from: TOAST_SLOTS[k], t0: now, dur: 300 };
   v.hand = { id: null, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 300, spatula: true };
   playTone("gather"); serveRender();
@@ -6889,6 +6907,12 @@ function drawToastHand(x2, hx, hy, item, spatula, now) { // 내 손 (1인칭: �
     rr(-14, -52, 28, 26, 5, "#D8DEE6");
     x2.fillStyle = "#AEB7C2"; for (let i = 0; i < 3; i++) x2.fillRect(-9, -46 + i * 7, 18, 2);
     x2.fillStyle = "#FFFFFF"; x2.fillRect(-11, -50, 8, 2);
+  } else if (item === "egg") { // 계란물 소스통: 기울여서 뿌린다
+    x2.save(); x2.rotate(-0.6);
+    x2.fillStyle = "#F0B429"; x2.fillRect(-11, -70, 22, 46); x2.fillStyle = "#FFD23F"; x2.fillRect(-8, -66, 16, 38); x2.fillStyle = "#FFF3B0"; x2.fillRect(-6, -62, 4, 20);
+    x2.fillStyle = "#E25C5C"; x2.fillRect(-7, -82, 14, 12); x2.fillStyle = "#B83C3C"; x2.fillRect(-2, -90, 4, 8);
+    x2.restore();
+    x2.fillStyle = "#FFE066"; x2.fillRect(-26, -44, 4, 4); x2.fillRect(-30, -38, 3, 3); x2.fillRect(-22, -36, 3, 3); // 뿌려지는 계란물 방울
   } else if (item) drawToastIng(x2, 0, -30, item, 0, 40);
   x2.restore();
 }
@@ -6908,6 +6932,11 @@ function serveWorkDraw(v, now) { // 철판 + 접시 + 내 손 (1인칭으로 내
     const g = v.grill[k];
     x2.fillStyle = "#44454C"; x2.fillRect(cx - 50, cy - 38, 100, 76);
     x2.fillStyle = "#34353B"; x2.fillRect(cx - 48, cy - 36, 96, 72);
+    if (v.butter[k]) { // 버터 바른 자국 (녹아서 반짝)
+      x2.fillStyle = "rgba(255,225,110,0.5)"; x2.fillRect(cx - 36, cy - 30, 72, 56);
+      x2.fillStyle = "rgba(255,245,190,0.7)"; x2.fillRect(cx - 30, cy - 26, 20, 4); x2.fillRect(cx + 8, cy + 10, 14, 4);
+      if (!g) { x2.fillStyle = "#FFE680"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("버터 발랐어요 · 식빵", cx, cy + 32); return; }
+    }
     if (!g) { x2.fillStyle = "#4F5058"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText(String(k + 1), cx, cy + 4); return; }
     const t = toastIng(g.id), half = Math.min(1, (now - g.t0) / (t.cook / 2));
     const prog = g.done ? 1 : g.flip ? 0.5 : g.side === 0 ? half * 0.5 : 0.5 + half * 0.5;
