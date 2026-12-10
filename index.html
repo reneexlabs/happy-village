@@ -7,7 +7,7 @@
   <!-- 즐겨찾기·탭 아이콘: 첫 화면의 단팥빵 캐릭터 (휴대폰 홈 화면용은 크림색 바탕) -->
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=20261210214130" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <link rel="stylesheet" href="style.css?v=20261210215409" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -184,6 +184,20 @@
     </div>
   </div>
 
+  <!-- ========== 소보로 공방 (케이크 꾸미기 · 소금빵 · 쿠키) ========== -->
+  <div id="work" class="modal hidden">
+    <div class="card bake-card work-card">
+      <button class="close-x" id="closeWork">✕</button>
+      <h2 id="workTitle">소보로 공방</h2>
+      <div id="workTabs" class="work-tabs"></div>
+      <p id="workMsg" class="work-msg"></p>
+      <canvas id="workCanvas" class="work-canvas" width="360" height="240"></canvas>
+      <div id="workNeed" class="work-need"></div>
+      <div id="workTray" class="work-tray"></div>
+      <div id="workBtns" class="bake-btns work-btns"></div>
+    </div>
+  </div>
+
   <!-- ========== 재료 도감 ========== -->
   <div id="dex" class="modal hidden">
     <div class="card">
@@ -313,6 +327,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=20261210214130"></script>
+  <script src="app.js?v=20261210215409"></script>
 </body>
 </html>

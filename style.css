@@ -1320,3 +1320,40 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-shop { height: 186px; } .bake-card.serve { padding-bottom: 10px; }
   .serve-hand { height: 50px; font-size: 19px; }
 }
+
+/* ---------- 소보로 공방 (케이크 꾸미기 · 소금빵 · 쿠키) ---------- */
+.work-card { max-width: 480px; padding: 16px 14px 14px; }
+.work-card h2 { margin: 0 0 10px; text-align: left; font-size: 24px; }
+.work-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; padding: 4px; background: #EFE4D3; border-radius: 14px; }
+.work-tab { min-height: 44px; font: inherit; font-size: 17px; font-weight: 800; color: #8A6A48; background: transparent; border: 0; border-radius: 10px; cursor: pointer; }
+.work-tab.on { color: #4A2E14; background: #FFFDF8; box-shadow: 0 2px 0 rgba(74,46,20,0.18); }
+.work-tab:disabled:not(.on) { opacity: 0.45; cursor: default; }
+.work-msg { min-height: 2.6em; margin: 0 0 8px; font-size: 16px; font-weight: 700; line-height: 1.35; color: #5B3A1E; }
+.work-msg.warn { color: #C0392B; }
+.work-canvas { display: block; width: 100%; height: auto; border-radius: 14px; border: 3px solid #4A2E14; image-rendering: pixelated; touch-action: none; cursor: pointer; background: #E9DFD2; }
+.work-need { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.work-need:empty, .work-tray:empty { display: none; }
+.work-need-t { width: 100%; font-size: 13px; font-weight: 800; color: #9A8468; }
+.work-chip { display: grid; grid-template-columns: 24px auto auto; align-items: center; gap: 4px 6px; padding: 6px 10px 6px 8px; background: #FFFDF8; border: 2px solid #D9C4A3; border-radius: 12px; font-size: 15px; font-weight: 800; color: #5B3A1E; }
+.work-chip canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.work-chip b { font-size: 13px; color: #3DAA6E; }
+.work-chip.miss { background: #F7F1E8; border-style: dashed; color: #9A8468; }
+.work-chip.miss canvas { filter: grayscale(1) opacity(0.5); }
+.work-chip.miss b { color: #C0392B; }
+.work-chip i { grid-column: 1 / -1; font-style: normal; font-size: 12px; font-weight: 700; color: #9A8468; }
+.work-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding: 8px; background: #F3EADC; border-radius: 14px; }
+.work-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 66px; padding: 6px 2px 5px; font: inherit; font-size: 13px; font-weight: 800; color: #5B3A1E; background: #FFFDF8; border: 2px solid #D9C4A3; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+.work-item canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.work-item b { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 4px; font-size: 12px; line-height: 20px; color: #FFF; background: #8A5A33; border-radius: 10px; }
+.work-item.on { border-color: #E0A000; background: #FFF3CF; box-shadow: 0 0 0 3px #FFE08A; }
+.work-item.lock { opacity: 0.4; cursor: default; }
+.work-empty { margin: 0; font-size: 14px; font-weight: 700; color: #9A8468; }
+.work-btns { margin-top: 12px; }
+@media (max-width: 420px) {
+  .work-card { padding: 14px 10px 12px; }
+  .work-tab { font-size: 15px; min-height: 40px; }
+  .work-msg { font-size: 15px; }
+  .work-item { width: 58px; font-size: 12px; }
+  .work-chip { font-size: 14px; }
+}
+.work-btns .bake-btn:disabled { background: #F2ECE2; border-style: dashed; border-color: #A89C8A; color: #8C8475; box-shadow: none; cursor: default; }
