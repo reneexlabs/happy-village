@@ -6603,7 +6603,7 @@ function toastIcon(id) { // 버튼용 32×32
 function serveStart(s) {
   const saved = serveLoad();
   s.serve = { q: Math.floor(Math.random() * SERVE_GUESTS.length), n: saved.n, visits: saved.visits, best: saved.best,
-    phase: "ready", t0: 0, endAt: 0, made: 0, order: TOAST_MENU[0], grill: [null, null, null, null], plate: [], hand: null, fly: null,
+    phase: "ready", t0: 0, endAt: 0, made: 0, served: 0, queue: [], order: null, grill: [null, null, null, null], plate: [], hand: null, fly: null, packAt: 0,
     note: "", noteUntil: 0, line: "", regular: false, walk: 0, lastFrame: -1, shake: "", showUntil: Infinity, hidden: false, given: null, result: "" };
   serveNewGuest(s, true);
   if (!s.serveBound) { // 철판 칸 누르기 (한 번만 건다)
@@ -6615,13 +6615,22 @@ function serveStart(s) {
     });
   }
 }
-function serveNewGuest(s, first) {
+function serveMakeTicket(v, gi) { // 손님 한 명의 주문서: 토스트 1~2개 (첫 손님은 1개, 배달 기사님은 2개)
+  const g = SERVE_GUESTS[gi];
+  const n = v.made === 0 && v.queue.length === 0 ? 1 : g.helmet ? 2 : v.made < 2 ? 1 : (Math.random() < 0.45 ? 2 : 1);
+  const items = [];
+  for (let i = 0; i < n; i++) items.push(v.made === 0 && v.queue.length === 0 ? TOAST_MENU[0] : TOAST_MENU[1 + Math.floor(Math.random() * (TOAST_MENU.length - 1))]);
+  return { g: gi, items, done: items.map(() => false), regular: (v.visits[g.name] | 0) >= 3 };
+}
+function serveNewGuest(s, first) { // 주문서 줄을 왼쪽으로 당긴다: 첫 장을 떼고 새 손님 주문서를 오른쪽 끝에 붙인다
   const v = s.serve;
-  if (!first) v.q = (v.q + 1) % SERVE_GUESTS.length;
+  if (!v.queue) v.queue = [];
+  if (!first && v.queue.length) v.queue.shift();
+  while (v.queue.length < 3) { const last = v.queue.length ? v.queue[v.queue.length - 1].g : (v.q + SERVE_GUESTS.length - 1) % SERVE_GUESTS.length; v.queue.push(serveMakeTicket(v, (last + 1) % SERVE_GUESTS.length)); }
+  v.order = v.queue[0]; v.q = v.order.g;
   const g = SERVE_GUESTS[v.q];
-  v.regular = (v.visits[g.name] | 0) >= 3; // 네 번째부터 단골: 주문 재료가 잠깐 보였다 사라진다
-  v.order = v.made === 0 ? TOAST_MENU[0] : TOAST_MENU[1 + Math.floor(Math.random() * (TOAST_MENU.length - 1))];
-  v.plate = []; v.grill = [null, null, null, null]; v.note = ""; v.given = null; v.hand = null; v.fly = null;
+  v.regular = v.order.regular;
+  v.plate = []; v.grill = [null, null, null, null]; v.note = ""; v.given = null; v.hand = null; v.fly = null; v.packAt = 0;
   v.line = g.helmet ? "배달 주문 왔어요!" : SERVE_LINES[Math.floor(Math.random() * SERVE_LINES.length)];
   const now = performance.now();
   v.walk = now + (first ? 700 : 350);
@@ -6630,17 +6639,19 @@ function serveNewGuest(s, first) {
   cust.classList.remove("out"); void cust.offsetWidth; cust.classList.add("in");
   bakeRender();
 }
-function serveLayers(v) { return toastLayers(v.order.ings, true); } // 주문 그림의 층 (아래부터). 위 식빵은 굽지 않고 마지막에 덮는다
+function serveItem(v) { const i = v.order ? v.order.done.indexOf(false) : -1; return i < 0 ? null : v.order.items[i]; } // 지금 만드는 토스트 (주문서에서 아직 안 된 첫 줄)
+function serveLayers(v) { const it = serveItem(v); return it ? toastLayers(it.ings, true) : []; } // 주문 그림의 층 (아래부터). 위 식빵은 굽지 않고 마지막에 덮는다
+function serveAllDone(v) { return !!v.order && v.order.done.every(Boolean); }
 function serveNextId(v) { return serveLayers(v)[v.plate.length + (v.fly ? 1 : 0)] || null; } // 다음에 접시에 올릴 층
 function serveNeed(v) { // 철판에 더 올려도 되는 재료 (주문 재료 − 접시 − 철판 − 날아가는 중). 위 식빵은 안 센다
-  const need = {};
-  v.order.ings.forEach((id) => { need[id] = (need[id] || 0) + 1; });
+  const need = {}, it = serveItem(v);
+  if (it) it.ings.forEach((id) => { need[id] = (need[id] || 0) + 1; });
   v.plate.forEach((id, i) => { if (!(id === "bread" && i > 0)) need[id] = (need[id] || 0) - 1; });
   v.grill.forEach((g) => { if (g && !g.burnt) need[g.id] = (need[g.id] || 0) - 1; });
   if (v.fly) need[v.fly.id] = (need[v.fly.id] || 0) - 1;
   return need;
 }
-function serveReady(v) { return !v.fly && v.plate.length >= serveLayers(v).length; } // 그림대로 다 쌓였나
+function serveReady(v) { return !!serveItem(v) && !v.fly && v.plate.length >= serveLayers(v).length; } // 지금 토스트가 그림대로 다 쌓였나
 function serveMini(sprite, cls) { const c = document.createElement("canvas"); c.width = sprite.width; c.height = sprite.height; const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(sprite, 0, 0); if (cls) c.className = cls; return c; }
 function serveRender() {
   const s = bake, v = s && s.serve;
@@ -6656,31 +6667,18 @@ function serveRender() {
   cust.innerHTML = ""; cust.appendChild(serveGuestSprite(g, "down", 0, false)); v.lastFrame = -1;
   $("serveName").textContent = `${v.regular ? "단골" : "손님"} · ${g.name}`;
   const wait = $("serveWait"); wait.innerHTML = "";
-  for (let i = 1; i <= 3; i++) wait.appendChild(serveGuestSprite(SERVE_GUESTS[(v.q + i) % SERVE_GUESTS.length], "down", 0, false));
-  $("serveCnt").textContent = "줄 선 손님 3명";
-  // 말풍선: 주문 이름 + 재료 칩 (접시에 담기면 체크)
+  const qs = v.queue && v.queue.length ? v.queue.slice(1) : [1, 2, 3].map((i) => ({ g: (v.q + i) % SERVE_GUESTS.length }));
+  qs.forEach((t) => wait.appendChild(serveGuestSprite(SERVE_GUESTS[t.g], "down", 0, false)));
+  $("serveCnt").textContent = `줄 선 손님 ${qs.length}명`;
+  // 말풍선은 시작·끝에만. 하는 중엔 손님 머리 위 한마디 + 주문서 줄
   const bub = $("serveBub");
   bub.innerHTML = "";
   const head = document.createElement("div"); head.className = "head";
   if (v.phase === "ready") { head.textContent = "토스트 알바, 시작해 볼까요?"; const sub = document.createElement("div"); sub.className = "sub"; sub.textContent = v.best ? `내 최고 기록 ${v.best}개` : "90초 동안 몇 개나 만들까요?"; bub.append(head, sub); }
   else if (v.phase === "done") { head.textContent = "수고했어요!"; const sub = document.createElement("div"); sub.className = "sub"; sub.textContent = v.result; bub.append(head, sub); }
-  else {
-    head.textContent = v.regular ? `늘 먹던 ${v.order.name}요!` : `${v.order.name} ${v.line}`;
-    const card = document.createElement("div"); card.className = "serve-card";
-    const lab = document.createElement("div"); lab.className = "lab"; lab.textContent = v.regular ? (v.hidden ? "기억해서 만들어요!" : "잠깐만 보여요") : "이렇게 만들어요";
-    const cv = document.createElement("canvas"); cv.className = "serve-ordercv"; cv.width = 190; cv.height = 122;
-    const x2 = cv.getContext("2d"), layers = toastLayers(v.order.ings, true), done = toastLayerDone(v);
-    if (v.hidden) { x2.fillStyle = "#EADFC8"; x2.fillRect(45, 20, 80, 80); x2.fillStyle = "#8A5A33"; x2.font = "800 44px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("?", 85, 68); }
-    else {
-      const P = 4, hs = layers.map((id) => id === "bread" ? P * 6 : id === "cheese" ? P * 3 : P * 4);
-      drawToastSide(x2, 78, 116, layers, 96, null);
-      let y = 116; x2.font = "800 12px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center";
-      layers.forEach((id, i) => { const cy = y - hs[i] / 2; x2.fillStyle = done[i] ? "#3DAA6E" : "#8A5A33"; x2.beginPath(); x2.arc(14, cy, 9, 0, Math.PI * 2); x2.fill(); x2.fillStyle = "#FFF"; x2.fillText(done[i] ? "✓" : String(i + 1), 14, cy + 4);
-        x2.textAlign = "left"; x2.fillStyle = done[i] ? "#3DAA6E" : "#5B3A1E"; x2.fillText(toastIng(id).name, 140, cy + 4); x2.textAlign = "center"; y -= hs[i]; });
-    }
-    card.append(lab, cv);
-    bub.append(head, card);
-  }
+  bub.classList.toggle("hidden", v.phase === "play");
+  const say = $("serveSay"); say.textContent = v.regular ? "늘 먹던 거요!" : v.line; say.classList.toggle("hidden", v.phase !== "play");
+  serveRenderSlips(v);
   const given = $("serveGiven");
   given.classList.toggle("hidden", !v.given || now > v.given.until);
   // 안내 줄
@@ -6688,7 +6686,8 @@ function serveRender() {
   if (v.phase === "ready") msg.textContent = "재료통을 눌러 철판에 올리고, 반짝이면 눌러서 뒤집고, 다 익으면 눌러 접시로. 그림 순서대로 쌓아요!";
   else if (v.phase === "done") msg.textContent = `이번 판 ${v.made}개 · 오늘 판 토스트 ${v.n}개`;
   else if (v.note && now < v.noteUntil) msg.textContent = v.note;
-  else if (serveReady(v)) msg.textContent = "다 쌓았어요! 건네기를 누르세요.";
+  else if (serveAllDone(v)) msg.textContent = "주문서 다 됐어요! 건네기를 누르세요.";
+  else if (serveReady(v)) msg.textContent = "다 쌓았어요! 봉지에 담아요.";
   else if (v.grill.some((g) => g && g.burnt)) msg.textContent = "탔어요! 눌러서 버리고 다시 구워요. 너무 오래 두면 타요.";
   else if (v.grill.some((g) => g && g.flip)) msg.textContent = "뒤집을 때예요! 파랗게 반짝이는 칸을 누르세요.";
   else {
@@ -6714,8 +6713,8 @@ function serveRender() {
   const hand = $("serveHand");
   hand.classList.remove("hidden");
   hand.textContent = v.phase === "ready" ? "시작!" : v.phase === "done" ? "다시 하기 ▶" : "건네기!";
-  hand.disabled = v.phase === "play" && !serveReady(v);
-  hand.classList.toggle("go", v.phase === "play" && serveReady(v));
+  hand.disabled = v.phase === "play" && !serveAllDone(v);
+  hand.classList.toggle("go", v.phase === "play" && serveAllDone(v));
   hand.onclick = () => {
     if (v.phase === "play") { serveHandOver(s); return; }
     v.phase = "play"; v.made = 0; v.result = "";
@@ -6724,6 +6723,37 @@ function serveRender() {
     playTone("gather");
   };
   serveWorkDraw(v, now);
+}
+function serveRenderSlips(v) { // 주문서 줄: 왼쪽이 첫 번째(지금 만드는 것). 다 되면 떼어지고 다음 장이 당겨진다
+  const box = $("serveSlips");
+  box.innerHTML = "";
+  if (v.phase !== "play" || !v.queue) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  v.queue.slice(0, 2).forEach((t, qi) => { // 지금 주문서 + 다음 한 장 (칸이 좁아 그 뒤는 줄 선 손님으로만 보인다)
+    const slip = document.createElement("div"); slip.className = "serve-slip" + (qi === 0 ? " now" : "");
+    const tt = document.createElement("div"); tt.className = "t"; tt.textContent = qi === 0 ? "지금 주문" : "다음 주문"; slip.appendChild(tt);
+    const cur = qi === 0 ? t.done.indexOf(false) : -1;
+    t.items.forEach((m, i) => {
+      const row = document.createElement("div"); row.className = "row" + (qi === 0 && t.done[i] ? " ok" : "") + (i === cur ? " cur" : "");
+      row.appendChild(serveMini(toastOrderPic(m)));
+      const nm = document.createElement("span"); nm.textContent = m.name; row.appendChild(nm);
+      const mk = document.createElement("i"); mk.textContent = qi === 0 && t.done[i] ? "✓" : String(i + 1); row.appendChild(mk);
+      slip.appendChild(row);
+    });
+    if (qi === 0 && cur >= 0) { // 지금 만드는 토스트의 층 그림 (번호 + 이름)
+      const cv = document.createElement("canvas"); cv.className = "serve-ordercv"; cv.width = 150; cv.height = 96;
+      const x2 = cv.getContext("2d"), layers = serveLayers(v), done = toastLayerDone(v);
+      if (v.hidden) { x2.fillStyle = "#EADFC8"; x2.fillRect(45, 12, 60, 70); x2.fillStyle = "#8A5A33"; x2.font = "800 40px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("?", 75, 62); }
+      else {
+        const P = 3, hs = layers.map((id) => id === "bread" ? P * 6 : id === "cheese" ? P * 3 : P * 4);
+        drawToastSide(x2, 66, 92, layers, 72, null);
+        let y = 92; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center";
+        layers.forEach((id, i) => { const cy = y - hs[i] / 2; x2.fillStyle = done[i] ? "#3DAA6E" : "#8A5A33"; x2.beginPath(); x2.arc(12, cy, 7, 0, Math.PI * 2); x2.fill(); x2.fillStyle = "#FFF"; x2.fillText(done[i] ? "✓" : String(i + 1), 12, cy + 4); x2.textAlign = "left"; x2.fillStyle = done[i] ? "#3DAA6E" : "#5B3A1E"; x2.fillText(toastIng(id).name, 112, cy + 4); x2.textAlign = "center"; y -= hs[i]; });
+      }
+      slip.appendChild(cv);
+    }
+    box.appendChild(slip);
+  });
 }
 function serveNote(v, text, id) {
   v.note = text; v.noteUntil = performance.now() + 1200; v.shake = id || "";
@@ -6734,7 +6764,9 @@ function servePress(s, id) { // 재료통 누르기
   const v = s.serve, now = performance.now();
   if (!v || v.phase !== "play" || now < v.walk) return;
   const t = toastIng(id), need = serveNeed(v), nx = serveNextId(v), layers = serveLayers(v);
-  if (!v.order.ings.includes(id)) { serveNote(v, `${t.name}은 이 주문에 안 들어가요.`, id); return; }
+  const it = serveItem(v);
+  if (!it) return;
+  if (!it.ings.includes(id)) { serveNote(v, `${t.name}은 이 토스트에 안 들어가요.`, id); return; }
   const topBread = id === "bread" && nx === "bread" && v.plate.length + (v.fly ? 1 : 0) === layers.length - 1;
   if (t.cook === 0 || topBread) { // 바로 접시로 (치즈·양배추·위 식빵). 단, 그림 순서여야 한다
     if (nx !== id) { serveNote(v, `지금은 ${v.plate.length + (v.fly ? 1 : 0) + 1}번 ${toastIng(nx).name} 차례예요.`, id); return; }
@@ -6772,11 +6804,12 @@ function serveTapGrill(s, px, py) { // 철판 칸 누르기
   v.hand = { id: null, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 300, spatula: true };
   playTone("gather"); serveRender();
 }
-function serveHandOver(s) { // 건네기
+function serveHandOver(s) { // 건네기: 주문서가 다 되면 떼어지고 손님이 받아 간다
   const v = s.serve;
-  if (!serveReady(v)) return;
+  if (!serveAllDone(v)) return;
   const g = SERVE_GUESTS[v.q];
-  v.made++; v.n++; v.visits[g.name] = (v.visits[g.name] | 0) + 1; serveSave(v);
+  v.served++; v.visits[g.name] = (v.visits[g.name] | 0) + 1; serveSave(v);
+  const first = $("serveSlips").firstElementChild; if (first) first.classList.add("peel");
   v.given = { until: performance.now() + 900 };
   serveHearts(3);
   playTone(v.n === SERVE_GOAL ? "dex" : "ding");
@@ -6791,7 +6824,7 @@ function serveFinishRound(s) {
   const record = v.made > v.best;
   if (record) v.best = v.made;
   serveSave(v);
-  v.result = `90초 동안 토스트 ${v.made}개!` + (record && v.made ? " 내 최고 기록!" : v.best ? ` (최고 ${v.best}개)` : "");
+  v.result = `90초 동안 토스트 ${v.made}개, 손님 ${v.served}명!` + (record && v.made ? " 내 최고 기록!" : v.best ? ` (최고 ${v.best}개)` : "");
   playTone(record && v.made ? "dex" : "ding");
   serveRender();
 }
@@ -6810,6 +6843,10 @@ function serveTick(now) {
   if (!v) return;
   if (v.phase === "play" && now >= v.endAt) { serveFinishRound(s); return; }
   if (v.phase === "play" && !v.hidden && now >= v.showUntil) { v.hidden = true; serveRender(); }
+  if (v.phase === "play" && serveReady(v)) { // 다 쌓인 토스트는 잠깐 뒤 봉지로 (주문서 한 줄 ✓)
+    if (!v.packAt) v.packAt = now + 500;
+    else if (now >= v.packAt) { const i = v.order.done.indexOf(false); v.order.done[i] = true; v.made++; v.n++; serveSave(v); v.plate = []; v.packAt = 0; v.note = "봉지에 담았어요!"; v.noteUntil = now + 1200; playTone(serveAllDone(v) ? "ding" : "gather"); serveRender(); return; }
+  }
   let dirty = false;
   v.grill.forEach((g) => { // 반씩 굽는다: 앞면 다 되면 뒤집을 때, 뒷면 다 되면 완성
     if (!g || g.burnt) return;
