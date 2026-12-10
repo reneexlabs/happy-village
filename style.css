@@ -893,7 +893,9 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 }
 
 /* ---------- 머랭 케이크 ---------- */
-.bake-card { max-height: calc(100vh - 40px); overflow-y: auto; }
+.bake-card { max-height: calc(100vh - 24px); overflow-y: auto; }
+@supports (height: 100dvh) { .bake-card { max-height: calc(100dvh - 24px); } } /* 휴대폰 주소창이 보여도 카드 아래(큰 버튼)가 잘리지 않게 */
+#bake.modal { padding: 12px; }
 /* 1층 → 2층 → 3층: 지금 층은 노란 테두리, 끝난 층은 초록 ✓ */
 .bake-tiers { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; }
 .tier-chip {
@@ -1246,8 +1248,13 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-top { top: 50px; right: 12px; gap: 6px; }
   .serve-badge { font-size: 14px; padding: 4px 8px; }
   .serve-shelfbtn { font-size: 12px; padding: 3px 7px; }
+  .serve-shop { height: 206px; }
   .serve-cust { width: 120px; height: 144px; left: 8px; } .serve-cust canvas { width: 120px; height: 144px; }
-  .serve-bub { left: 128px; max-width: calc(100% - 136px); padding: 6px 8px; }
+  .serve-bub { left: 128px; top: 8px; max-width: calc(100% - 136px); padding: 5px 8px; }
+  .serve-card { margin-top: 4px; }
+  .serve-lab { margin: 8px 4px 4px; }
+  .serve-msg { margin: 6px 4px 2px; }
+  .serve-btns { padding: 10px 6px 8px; }
   .serve-seqrow { font-size: 13px; gap: 5px; }
   .serve-bub .head { font-size: 15px; }
   .serve-given { left: 150px; }
@@ -1255,4 +1262,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-cnt { display: none; }
   .serve-big { width: 74px; height: 74px; }
   .serve-slotbox { font-size: 13px; }
+}
+@media (max-height: 700px) { /* 키 작은 휴대폰: 큰 버튼까지 한 화면에 들어가게 */
+  .serve-work { height: 112px; width: 269px; }
+  .serve-big { width: 64px; height: 64px; }
+  .serve-slotbox { min-height: 50px; font-size: 12px; } .serve-slotbox canvas { width: 26px; height: 26px; }
+  .serve-shop { height: 192px; } .bake-card.serve { padding-bottom: 10px; }
 }

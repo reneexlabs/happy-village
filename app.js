@@ -3403,6 +3403,7 @@ let myCaught = "";
    - 신호가 못 가도(와이파이 끊김 등) 1분 30초 뒤에는 서버가 저절로 지운다 */
 const HERE_MS = 40000;
 let leavingVillage = false; // [나가기]를 눌러 첫 화면으로 가는 중
+function inBakery() { return !$("bake").classList.contains("hidden"); }
 function sendLeave() {
   if (!ONLINE() || !me.id) return;
   const body = JSON.stringify({ action: "leave", class: CLASS, id: me.id });
@@ -6093,6 +6094,7 @@ function openBake() {
   };
   $("bake").classList.remove("hidden");
   sendLeave(); // 빵집에 들어가면 친구 화면에서 사라진다
+  [2500, 6000].forEach((ms) => setTimeout(() => { if (inBakery()) sendLeave(); }, ms)); // 직전에 보낸 위치가 늦게 도착해도 지워지게
   bake.step = "serve"; serveStart(bake); // 빵집은 손님 받기 하나로 (예전 굽기 화면은 쓰지 않는다)
   const loop = () => {
     if ($("bake").classList.contains("hidden")) { bake = null; sendMyPos(true); return; } // 나오면 다시 보인다
@@ -11667,7 +11669,7 @@ function loop(now) {
   for (const L of LANDINGS) items.push({ y: L.boat.y - 1, draw: () => drawDockedBoat(L) }); // 선착장마다 매어 둔 배
   items.push({ y: (DOCK_SIGN.r + 1) * TILE - 4, draw: drawDockSign }); // "소보로섬 선착장" 팻말
   for (const fr of friends) items.push({ y: dispY(fr), draw: () => drawCharacter(fr, false, now) });
-  items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) });
+  if (!inBakery()) items.push({ y: dispY(me), draw: () => drawCharacter(me, true, now) }); // 빵집 안에 있으면 마을에 없다
   items.sort((a, b) => a.y - b.y);
   for (const it of items) {
     it.draw();
