@@ -1159,85 +1159,102 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 /* 눈 뭉치기 (크리스마스 기간): 눈 더미 바로 위에 뜬다 */
 .enter-btn.snow-btn { background: #DFF3FF; }
 
-/* ---------- 소보로 빵집 · 손님 받기 (큰 버튼 3개로 순서표대로 두드리기) ---------- */
+/* ---------- 소보로 빵집 · 토스트 철판 (1인칭 알바 방식) ---------- */
 .bake-card.serve { padding: 16px 12px 14px; max-width: 480px; }
 .bake-card.serve #bakeCanvas, .bake-card.serve #bakeMsg, .bake-card.serve #bakeInfo, .bake-card.serve #bakeBtns, .bake-card.serve #bakeTiers { display: none; }
 .bake-card.serve h2 { margin: 0 0 8px; padding-left: 0; text-align: left; font-size: 24px; }
 .serve { display: flex; flex-direction: column; gap: 0; text-align: left; }
 .serve.hidden { display: none; }
-.serve-top { position: absolute; top: 14px; right: 64px; display: flex; align-items: center; gap: 8px; } /* 내 선반 · 판 빵 수: 한 줄로 묶어 안 겹치게 */
+.serve-top { position: absolute; top: 14px; right: 64px; display: flex; align-items: center; gap: 8px; } /* 내 선반 · 판 수: 한 줄로 묶어 안 겹치게 */
 .serve-badge { font-size: 15px; white-space: nowrap; font-weight: 800; color: var(--choco); background: var(--butter-light); border: 3px solid #4A2E14; border-radius: 14px; padding: 5px 10px; }
 .serve-shelfbtn { white-space: nowrap; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--choco-light); background: #FFF9EC; border: 2px solid #B49A7A; border-radius: 12px; padding: 4px 9px; cursor: pointer; }
-/* 가게 */
+/* 가게 안: 내가 카운터 뒤에서 손님을 마주 본다. 손님 뒤로 입구·창문·메뉴판이 보여 손님인 게 드러난다 */
 .serve-shop { position: relative; height: 250px; border: 3px solid #4A2E14; border-radius: 16px; overflow: hidden;
-  background: linear-gradient(#FFF9EC, #FBEFD9 70%); background-image: repeating-linear-gradient(0deg, rgba(91,58,30,0.05) 0 2px, transparent 2px 22px), linear-gradient(#FFF9EC, #FBEFD9 70%); }
-.serve-shelf { position: absolute; left: 12px; width: 150px; top: 12px; height: 46px; display: flex; align-items: flex-end; justify-content: center; gap: 8px; padding: 0 6px 2px;
-  border-bottom: 6px solid #B97A45; box-shadow: 0 5px 0 #8A5A33; }
-.serve-shelf canvas { width: 34px; height: 34px; image-rendering: pixelated; }
-.serve-shelf::after { content: "오늘의 빵"; position: absolute; left: 50%; top: -4px; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: #FFF4E0; background: #8A5A33; border-radius: 6px; padding: 1px 6px; }
-.serve-counter { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; z-index: 2; background: repeating-linear-gradient(90deg, #C8955A 0 26px, #B97A45 26px 28px); border-top: 6px solid #8A5A33; }
+  background: linear-gradient(#FBEFD9 0 150px, #E6D2B2 150px); }
+.serve-shop::before { content: ""; position: absolute; left: 0; right: 0; top: 150px; bottom: 0; /* 바닥 타일 */
+  background: repeating-linear-gradient(90deg, rgba(91,58,30,0.12) 0 2px, transparent 2px 30px), repeating-linear-gradient(0deg, rgba(91,58,30,0.12) 0 2px, transparent 2px 22px); }
+.serve-door { position: absolute; left: 14px; top: 26px; width: 58px; height: 124px; background: #8A5A33; border: 3px solid #4A2E14; border-bottom: 0; border-radius: 8px 8px 0 0; z-index: 0; }
+.serve-door::before { content: ""; position: absolute; left: 6px; top: 8px; width: 40px; height: 44px; background: linear-gradient(#CFE8F7, #9ECBEA); border: 2px solid #4A2E14; }
+.serve-door::after { content: ""; position: absolute; right: 8px; top: 66px; width: 6px; height: 6px; background: #FFD66B; border-radius: 50%; }
+.serve-door span { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: #FFF4E0; background: #8A5A33; border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.serve-window { position: absolute; left: 92px; top: 30px; width: 70px; height: 54px; background: linear-gradient(#CFE8F7, #9ECBEA); border: 3px solid #4A2E14; z-index: 0; }
+.serve-window::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: #4A2E14; }
+.serve-window::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: #4A2E14; }
+.serve-menu { position: absolute; right: 14px; top: 34px; width: 78px; padding: 4px 6px 6px; background: #3B2A1A; border: 3px solid #4A2E14; border-radius: 6px; z-index: 0; }
+.serve-menu b { display: block; font-size: 10px; color: #FFE08A; text-align: center; margin-bottom: 4px; }
+.serve-menu i { display: block; height: 4px; margin: 4px 2px; background: #D9C4A3; border-radius: 2px; opacity: 0.7; }
+.serve-menu i:nth-child(3) { width: 70%; } .serve-menu i:nth-child(4) { width: 85%; }
+/* 낮은 카운터: 손님 발만 가려서 "카운터 앞에 선 손님"으로 보인다 */
+.serve-counter { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; z-index: 2; background: repeating-linear-gradient(90deg, #C8955A 0 26px, #B97A45 26px 28px); border-top: 6px solid #8A5A33; }
 .serve-counter::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 8px; background: #E2B26E; border-top: 3px solid #4A2E14; }
-.serve-cust { position: absolute; left: 20px; bottom: 4px; width: 160px; height: 192px; z-index: 1; } /* 카운터가 허리 아래를 가린다 */
-.serve-cust canvas { width: 160px; height: 192px; image-rendering: pixelated; display: block; }
+.serve-register { position: absolute; right: 70px; top: -40px; width: 44px; height: 30px; background: #6B7280; border: 3px solid #2A1708; border-radius: 6px 6px 2px 2px; }
+.serve-register::before { content: ""; position: absolute; left: 6px; top: 4px; width: 26px; height: 9px; background: #BFF5C8; border: 2px solid #2A1708; }
+.serve-register::after { content: ""; position: absolute; left: 6px; top: 18px; width: 28px; height: 4px; background: repeating-linear-gradient(90deg, #D1D5DB 0 4px, #6B7280 4px 6px); }
+.serve-cust { position: absolute; left: 74px; bottom: 38px; width: 150px; height: 180px; z-index: 1; }
+.serve-cust canvas { width: 150px; height: 180px; image-rendering: pixelated; display: block; }
 .serve-cust.in { animation: serveWalkIn 0.7s ease-out; }
 @keyframes serveWalkIn { from { transform: translateX(-200px); } to { transform: translateX(0); } }
 .serve-cust.out { animation: serveWalkOut 0.6s ease-in forwards; }
 @keyframes serveWalkOut { to { transform: translateX(-220px); } }
-.serve-wait { position: absolute; right: 16px; bottom: 30px; display: flex; gap: 4px; opacity: 0.8; z-index: 1; }
-.serve-wait canvas { width: 60px; height: 72px; image-rendering: pixelated; display: block; }
-.serve-name, .serve-cnt { position: absolute; bottom: 18px; z-index: 3; font-size: 14px; font-weight: 800; color: var(--cream); background: rgba(74,46,20,0.55); padding: 2px 8px; border-radius: 8px; }
+.serve-wait { position: absolute; left: 4px; bottom: 60px; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 0; opacity: 0.9; z-index: 0; } /* 문에서부터 줄을 선다: 앞사람일수록 가깝고 크다 */
+.serve-wait canvas { image-rendering: pixelated; display: block; }
+.serve-wait canvas:nth-child(1) { width: 60px; height: 72px; margin-bottom: 0; }
+.serve-wait canvas:nth-child(2) { width: 50px; height: 60px; margin-bottom: 8px; margin-right: -14px; }
+.serve-wait canvas:nth-child(3) { width: 42px; height: 50px; margin-bottom: 16px; margin-right: -12px; }
+.serve-name, .serve-cnt { position: absolute; bottom: 8px; z-index: 3; font-size: 14px; font-weight: 800; color: var(--cream); background: rgba(74,46,20,0.55); padding: 2px 8px; border-radius: 8px; }
 .serve-name { left: 30px; } .serve-cnt { right: 18px; font-weight: 700; }
-/* 말풍선 = 주문 한 줄 + 순서표(아래가 1번) */
-.serve-bub { position: absolute; left: 186px; top: 10px; width: 232px; max-width: calc(100% - 196px); z-index: 3; background: var(--white); border: 3px solid #4A2E14; border-radius: 16px; padding: 8px 10px; color: var(--choco); }
+/* 말풍선 = 주문 이름 + 들어가는 재료 칩 */
+.serve-bub { position: absolute; left: 196px; top: 10px; width: 232px; max-width: calc(100% - 206px); z-index: 3; background: var(--white); border: 3px solid #4A2E14; border-radius: 16px; padding: 8px 10px; color: var(--choco); }
 .serve-bub::after { content: ""; position: absolute; left: -16px; top: 34px; border: 10px solid transparent; border-right-color: #4A2E14; border-left: 0; }
 .serve-bub .head { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.serve-bub .head.pic { display: flex; align-items: center; gap: 6px; }
+.serve-bub .head.pic canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
 .serve-bub .sub { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--choco-light); line-height: 1.3; }
-.serve-card { margin-top: 6px; background: #FFF9EC; border: 2px solid #D9C4A3; border-radius: 10px; padding: 4px 6px; }
-.serve-card .lab { font-size: 11px; font-weight: 800; color: #9A8468; margin-bottom: 2px; }
-.serve-seq { display: flex; flex-direction: column; gap: 2px; }
-.serve-seqrow { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px; border-radius: 8px; font-size: 14px; font-weight: 800; color: var(--choco); white-space: nowrap; }
-.serve-seqrow i { width: 18px; height: 18px; border-radius: 50%; background: #B49A7A; color: #FFF; font-style: normal; font-size: 11px; font-weight: 800; display: grid; place-items: center; flex: none; }
-.serve-seqrow canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
-.serve-seqrow.now { background: #FFF3CF; outline: 2px solid #E0A000; }
-.serve-seqrow.done { opacity: 0.45; }
-.serve-seqrow.done i { background: #3DAA6E; }
-.serve-seq.hid .serve-seqrow span { color: #B49A7A; font-size: 18px; }
+.serve-card { margin-top: 6px; background: #FFF9EC; border: 2px solid #D9C4A3; border-radius: 10px; padding: 4px 6px 6px; }
+.serve-card .lab { font-size: 11px; font-weight: 800; color: #9A8468; margin-bottom: 4px; }
+.serve-ordercv { display: block; width: 170px; height: 104px; margin: 0 auto; image-rendering: pixelated; }
+.serve-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.serve-chip { display: flex; align-items: center; gap: 3px; height: 26px; padding: 0 6px 0 3px; border-radius: 8px; border: 2px solid #D9C4A3; background: #FFFFFF; font-size: 13px; font-weight: 800; color: var(--choco); white-space: nowrap; }
+.serve-chip canvas { width: 20px; height: 20px; image-rendering: pixelated; }
+.serve-chip.cook { border-color: #F6C244; background: #FFF3CF; }
+.serve-chip.done { border-color: #3DAA6E; background: #E6F6EA; opacity: 0.8; text-decoration: line-through; }
+.serve-chip.hid { color: #B49A7A; font-size: 16px; padding: 0 9px; }
 .serve-given { position: absolute; left: 200px; bottom: 62px; z-index: 3; }
-.serve-given canvas { width: 58px; height: 58px; image-rendering: pixelated; display: block; }
 .serve-given.hidden { display: none; }
 .serve-hearts { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .serve-heart { position: absolute; width: 16px; height: 16px; background: #F06C8C; transform: rotate(45deg); animation: serveHeart 1.3s ease-out forwards; }
 .serve-heart::before, .serve-heart::after { content: ""; position: absolute; width: 16px; height: 16px; background: #F06C8C; border-radius: 50%; }
 .serve-heart::before { left: -8px; top: 0; } .serve-heart::after { top: -8px; left: 0; }
 @keyframes serveHeart { 0% { opacity: 0; transform: rotate(45deg) scale(0.4) translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(45deg) scale(1) translate(-40px, -40px); } }
-/* 작업대 */
+/* 철판 */
 .serve-lab { margin: 12px 4px 4px; display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: var(--choco-light); }
-.serve-timer { font-variant-numeric: tabular-nums; color: var(--choco); }
-.serve-work { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; border: 3px solid #4A2E14; border-radius: 16px; background: #FFF9EC; image-rendering: pixelated; }
+.serve-timer { font-variant-numeric: tabular-nums; color: var(--choco); white-space: nowrap; }
+.serve-timer.warn { color: #E5484D; }
+.serve-work { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; border: 3px solid #4A2E14; border-radius: 16px; background: #C8955A; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
 .serve-msg { min-height: 24px; margin: 8px 4px 4px; text-align: center; font-size: 15px; font-weight: 700; color: var(--choco); }
 .serve-msg.warn { color: #C0392B; }
-/* 큰 버튼 3개 (오락실 돔 버튼) */
-.serve-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; padding: 14px 6px 16px; background: var(--choco); border-radius: 18px; }
-.serve-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* 재료통 5개 (오락실 돔 버튼) */
+.serve-btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; padding: 12px 6px 12px; background: var(--choco); border-radius: 18px; }
+.serve-slot { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .serve-slot.dim { opacity: 0.5; }
 .serve-slot.shake { animation: serveShake 0.35s; }
 @keyframes serveShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.serve-big { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: grid; place-items: center;
-  background-image: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.5) 0 12px, transparent 13px); transition: transform 0.05s, box-shadow 0.05s; }
-.serve-big canvas { width: 48px; height: 48px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
-.serve-waitbar { position: absolute; left: 30px; bottom: 44px; width: 110px; height: 8px; z-index: 3; background: rgba(74,46,20,0.35); border-radius: 4px; overflow: hidden; }
-.serve-waitbar i { display: block; height: 100%; width: 100%; background: #3DAA6E; transition: width 0.3s linear; }
-.serve-waitbar.hidden { display: none; }
-.serve-big:active, .serve-slot.shake .serve-big { transform: translateY(7px); box-shadow: 0 1px 0 #2A1708 !important; }
-
+.serve-big { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: grid; place-items: center;
+  background-image: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.5) 0 8px, transparent 9px); transition: transform 0.05s, box-shadow 0.05s; }
+.serve-big canvas { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
+.serve-slot span { font-size: 13px; font-weight: 800; color: #F3D9A4; white-space: nowrap; }
+.serve-big:active, .serve-slot.shake .serve-big { transform: translateY(5px); box-shadow: 0 1px 0 #2A1708 !important; }
 .serve-hand { margin-top: 10px; height: 60px; width: 100%; border: 3px solid #4A2E14; border-radius: 18px; background: var(--butter-light); color: var(--choco); font-size: 21px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .serve-hand:active { transform: translateY(2px); }
+.serve-hand:disabled { opacity: 0.45; cursor: default; }
+.serve-hand.go { background: #FFD23F; animation: serveGo 0.8s ease-in-out infinite alternate; }
+@keyframes serveGo { from { box-shadow: 0 0 0 0 rgba(255,210,63,0.6); } to { box-shadow: 0 0 0 8px rgba(255,210,63,0); } }
 .serve-hand.hidden { display: none; }
 /* 오늘 목표를 채우면 가게가 꾸며진다 */
-.serve-sign { position: absolute; right: 14px; top: 10px; font-size: 12px; font-weight: 800; color: #B49A7A; background: #FFF9EC; border: 2px solid #B49A7A; border-radius: 8px; padding: 2px 8px; z-index: 1; }
+.serve-sign { position: absolute; left: 24px; top: 6px; font-size: 12px; font-weight: 800; color: #B49A7A; background: #FFF9EC; border: 2px solid #B49A7A; border-radius: 8px; padding: 2px 8px; z-index: 1; }
 .serve-shop.lit .serve-sign { color: #5B3A1E; background: #FFD66B; border-color: #4A2E14; box-shadow: 0 0 10px 3px rgba(255,214,107,0.8); animation: serveSign 1.4s ease-in-out infinite alternate; }
 @keyframes serveSign { from { box-shadow: 0 0 6px 2px rgba(255,214,107,0.6); } to { box-shadow: 0 0 14px 5px rgba(255,214,107,0.95); } }
-.serve-plant { position: absolute; right: 24px; bottom: 44px; width: 22px; height: 28px; z-index: 3; display: none;
+.serve-plant { position: absolute; right: 24px; bottom: 30px; width: 22px; height: 28px; z-index: 3; display: none;
   background:
     radial-gradient(circle at 6px 8px, #4FA86A 5px, transparent 5.5px), radial-gradient(circle at 16px 7px, #3C8F55 5px, transparent 5.5px), radial-gradient(circle at 11px 3px, #5CBA76 5px, transparent 5.5px),
     linear-gradient(#C96A3A, #C96A3A) 4px 16px / 14px 12px no-repeat; }
@@ -1251,22 +1268,27 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-top { top: 50px; right: 12px; gap: 6px; }
   .serve-badge { font-size: 14px; padding: 4px 8px; }
   .serve-shelfbtn { font-size: 12px; padding: 3px 7px; }
-  .serve-shop { height: 206px; }
-  .serve-cust { width: 120px; height: 144px; left: 8px; } .serve-cust canvas { width: 120px; height: 144px; }
-  .serve-bub { left: 128px; top: 8px; max-width: calc(100% - 136px); padding: 5px 8px; }
+  .serve-shop { height: 214px; background: linear-gradient(#FBEFD9 0 130px, #E6D2B2 130px); } .serve-shop::before { top: 130px; }
+  .serve-door { height: 104px; width: 48px; left: 10px; } .serve-window { left: 74px; width: 50px; height: 44px; } .serve-menu { display: none; }
+  .serve-cust { width: 120px; height: 144px; left: 18px; bottom: 34px; } .serve-cust canvas { width: 120px; height: 144px; }
+  .serve-bub { left: 136px; top: 8px; max-width: calc(100% - 144px); padding: 5px 8px; }
+  .serve-bub .head { font-size: 15px; } .serve-bub .head.pic canvas { width: 34px; height: 34px; }
+  .serve-chip { height: 24px; font-size: 12px; } .serve-chip canvas { width: 18px; height: 18px; }
+  .serve-ordercv { width: 150px; height: 92px; }
   .serve-card { margin-top: 4px; }
-  .serve-lab { margin: 8px 4px 4px; }
-  .serve-msg { margin: 6px 4px 2px; }
-  .serve-btns { padding: 10px 6px 8px; }
-  .serve-seqrow { font-size: 13px; gap: 5px; }
-  .serve-bub .head { font-size: 15px; }
+  .serve-register { right: 20px; }
+  .serve-lab { margin: 8px 4px 4px; font-size: 13px; }
+  .serve-msg { margin: 6px 4px 2px; font-size: 14px; }
+  .serve-btns { padding: 10px 4px 8px; gap: 4px; }
   .serve-given { left: 150px; }
   .serve-wait { display: none; }
   .serve-cnt { display: none; }
-  .serve-big { width: 86px; height: 86px; } .serve-big canvas { width: 44px; height: 44px; }
+  .serve-big { width: 56px; height: 56px; } .serve-big canvas { width: 32px; height: 32px; }
+  .serve-slot span { font-size: 12px; }
 }
-@media (max-height: 700px) { /* 키 작은 휴대폰: 큰 버튼까지 한 화면에 들어가게 */
-  .serve-work { height: 112px; width: 269px; }
-  .serve-big { width: 78px; height: 78px; } .serve-big canvas { width: 40px; height: 40px; }
-  .serve-shop { height: 192px; } .bake-card.serve { padding-bottom: 10px; }
+@media (max-height: 700px) { /* 키 작은 휴대폰 */
+  .serve-work { max-width: 300px; }
+  .serve-big { width: 52px; height: 52px; } .serve-big canvas { width: 30px; height: 30px; }
+  .serve-shop { height: 186px; } .bake-card.serve { padding-bottom: 10px; }
+  .serve-hand { height: 50px; font-size: 19px; }
 }
