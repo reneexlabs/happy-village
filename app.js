@@ -4806,17 +4806,26 @@ function parseBag(text) {
 // 선반의 빵 한 개 ↔ 짧은 글자 (s / g.모양.눈단추입 / m.크림.토핑+토핑.뿌리기)
 function shelfToText(e) {
   if (e.kind === "salt") return "s";
-  if (e.kind === "cake") return "k." + ((e.tops || []).map((t) => `${t.id}@${t.x}@${t.y}`).join("+") || "-");
-  if (e.kind === "cookie") return "c." + (e.tops || []).map((t) => t || "-").join("+");
+  // 케이크·쿠키는 시트가 받는 글자(영문·숫자·-)로 짧게: 재료 1글자(ITEMS 순서, 36진수) + 자리 2글자
+  if (e.kind === "cake") return "k." + ((e.tops || []).map((t) => shelfCode(t.id) + shelfPos(t.x) + shelfPos(t.y)).join("") || "-");
+  if (e.kind === "cookie") return "c." + (e.tops || []).map((t) => (t ? shelfCode(t) : "-")).join("");
   if (e.kind === "meringue") return ["m", e.cream || "-", (e.tops || []).join("+") || "-", e.drizzle || "-"].join(".");
   const d = e.decor || {};
   return ["g", e.shape || "man", `${d.eyes ? 1 : 0}${d.buttons ? 1 : 0}${d.mouth ? 1 : 0}`].join(".");
 }
+const shelfCode = (id) => Math.max(0, ITEMS.findIndex((v) => v.id === id)).toString(36); // 새 재료는 ITEMS 끝에만 더한다 (순서가 곧 저장 글자)
+const shelfId = (ch) => { const i = parseInt(ch, 36); return Number.isNaN(i) || !ITEMS[i] ? null : ITEMS[i].id; };
+const shelfPos = (n) => Math.round((Math.max(-100, Math.min(100, n)) + 100) / 200 * 35).toString(36); // -100~100 → 0~z
+const shelfUnpos = (ch) => { const i = parseInt(ch, 36); return Number.isNaN(i) ? 0 : Math.round(i / 35 * 200 - 100); };
 function shelfFromText(t) {
   const p = String(t || "").split(".");
   if (p[0] === "s") return { kind: "salt" };
-  if (p[0] === "k") return { kind: "cake", tops: (p[1] || "").split("+").map((t) => /^([a-z]+)@(-?\d+)@(-?\d+)$/.exec(t)).filter((m) => m && ITEMS.some((v) => v.id === m[1])).map((m) => ({ id: m[1], x: Math.max(-100, Math.min(100, +m[2])), y: Math.max(-100, Math.min(100, +m[3])) })).slice(0, 10) };
-  if (p[0] === "c") return { kind: "cookie", tops: (p[1] || "").split("+").slice(0, 6).map((t) => (ITEMS.some((v) => v.id === t) ? t : null)) };
+  if (p[0] === "k") {
+    const v = p[1] || "", tops = [];
+    for (let i = 0; i + 2 < v.length && tops.length < 10; i += 3) { const id = shelfId(v[i]); if (id) tops.push({ id, x: shelfUnpos(v[i + 1]), y: shelfUnpos(v[i + 2]) }); }
+    return { kind: "cake", tops };
+  }
+  if (p[0] === "c") return { kind: "cookie", tops: (p[1] || "").slice(0, 6).split("").map((ch) => shelfId(ch)).concat([null, null, null, null, null, null]).slice(0, 6) };
   if (p[0] === "m") {
     return {
       kind: "meringue",
