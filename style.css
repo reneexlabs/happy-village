@@ -1331,6 +1331,12 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .work-msg { min-height: 2.6em; margin: 0 0 8px; font-size: 16px; font-weight: 700; line-height: 1.35; color: #5B3A1E; }
 .work-msg.warn { color: #C0392B; }
 .work-canvas { display: block; width: 100%; height: auto; border-radius: 14px; border: 3px solid #4A2E14; image-rendering: pixelated; touch-action: none; cursor: pointer; background: #E9DFD2; }
+.work-wall { display: block; width: 100%; height: auto; margin-bottom: -3px; border: 3px solid #4A2E14; border-bottom: 0; border-radius: 14px 14px 0 0; image-rendering: pixelated; }
+.work-wall + .work-canvas { border-radius: 0 0 14px 14px; }
+.work-parts { display: flex; gap: 6px; width: 100%; margin-bottom: 2px; }
+.work-part { flex: 1; padding: 7px 0; font: inherit; font-size: 15px; font-weight: 800; color: #5B3A1E; background: #FFFDF8; border: 2px solid #D9C4A3; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+.work-part.on { color: #FFF; background: #8A5A33; border-color: #8A5A33; }
+.work-tray.deco .work-item canvas { width: 44px; height: 44px; }
 .work-need { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .work-need:empty, .work-tray:empty { display: none; }
 .work-need-t { width: 100%; font-size: 13px; font-weight: 800; color: #9A8468; }

@@ -4808,7 +4808,11 @@ function shelfToText(e) {
   if (e.kind === "salt") return "s";
   // 케이크·쿠키는 시트가 받는 글자(영문·숫자·-)로 짧게: 재료 1글자(ITEMS 순서, 36진수) + 자리 2글자
   if (e.kind === "cake") return "k." + ((e.tops || []).map((t) => shelfCode(t.id) + shelfPos(t.x) + shelfPos(t.y)).join("") || "-");
-  if (e.kind === "cookie") return "c." + (e.tops || []).map((t) => (t ? shelfCode(t) : "-")).join("");
+  if (e.kind === "cookie") return "c." + (e.tops || []).map((t) => {
+    const c = typeof t === "string" ? { shape: "O", top: t } : t || { shape: "O" };
+    const f = c.face || {};
+    return c.shape === "M" ? "M" + [f.e, f.n, f.m, f.b].map((v) => Math.min(9, v | 0)).join("") : (c.shape || "O") + (c.top ? shelfCode(c.top) : "-");
+  }).join("");
   if (e.kind === "meringue") return ["m", e.cream || "-", (e.tops || []).join("+") || "-", e.drizzle || "-"].join(".");
   const d = e.decor || {};
   return ["g", e.shape || "man", `${d.eyes ? 1 : 0}${d.buttons ? 1 : 0}${d.mouth ? 1 : 0}`].join(".");
@@ -4825,7 +4829,18 @@ function shelfFromText(t) {
     for (let i = 0; i + 2 < v.length && tops.length < 10; i += 3) { const id = shelfId(v[i]); if (id) tops.push({ id, x: shelfUnpos(v[i + 1]), y: shelfUnpos(v[i + 2]) }); }
     return { kind: "cake", tops };
   }
-  if (p[0] === "c") return { kind: "cookie", tops: (p[1] || "").slice(0, 6).split("").map((ch) => shelfId(ch)).concat([null, null, null, null, null, null]).slice(0, 6) };
+  if (p[0] === "c") {
+    const v = p[1] || "", tops = [];
+    if (/^[OMSH]/.test(v)) { // 새 글자: 모양 + 재료(또는 얼굴 4자리)
+      for (let i = 0; i < v.length && tops.length < 6;) {
+        const sh = v[i];
+        if (sh === "M") { const d = v.slice(i + 1, i + 5).split("").map((ch) => parseInt(ch, 10) || 0); tops.push({ shape: "M", top: null, face: { e: d[0] || 0, n: d[1] || 0, m: d[2] || 0, b: d[3] || 0 } }); i += 5; }
+        else if ("OSH".includes(sh)) { tops.push({ shape: sh, top: shelfId(v[i + 1]), face: null }); i += 2; }
+        else i++;
+      }
+    } else v.slice(0, 6).split("").forEach((ch) => tops.push({ shape: "O", top: ch === "-" ? null : shelfId(ch), face: null })); // 예전 글자: 동그란 쿠키
+    return { kind: "cookie", tops };
+  }
   if (p[0] === "m") {
     return {
       kind: "meringue",
@@ -7076,28 +7091,46 @@ function serveWorkDraw(v, now) { // 철판 + 접시 + 내 손 (1인칭으로 내
 
 /* ---------- 소보로 공방 (케이크 꾸미기 · 소금빵 · 쿠키) ----------
    반죽은 미리 되어 있다. 모아 온 재료(가방 아이템)를 골라 올리고, 구울 건 오븐에 넣으면 끝.
-   쓴 재료는 바로 가방에서 줄어든다. 없으면 구하는 곳을 알려 준다. */
+   쓴 재료는 바로 가방에서 줄어든다. 없으면 구하는 곳을 알려 준다.
+   쿠키: 넓게 밀어 둔 반죽을 틀(동그라미·사람·별·하트)로 찍는다 → 동그라미·별·하트는 재료를 올리고 오븐에
+         → 사람 모양은 실제처럼 구운 다음에 눈·코·입·단추를 꾸민다 (진저브레드) */
 const WORK_KINDS = [
-  { id: "cake",   name: "케이크",  base: ["wheat", "egg", "sugar", "milk"], tops: ["strawberry", "blueberry", "cherry", "banana", "apple", "chocolate", "almond", "walnut", "coconut"],
-    ready: "구워 둔 시트에 생크림을 발라 두었어요.", max: 10 },
-  { id: "salt",   name: "소금빵",  base: ["wheat"], tops: ["butter", "salt"], ready: "돌돌 만 반죽 4개를 팬에 올려 두었어요." },
-  { id: "cookie", name: "쿠키",    base: ["wheat", "butter", "sugar"], tops: ["chocolate", "walnut", "almond", "blueberry", "cherry", "coconut", "strawberry"],
-    ready: "동그란 쿠키 반죽 6개를 팬에 올려 두었어요." },
+  { id: "cake",   name: "케이크",  base: ["wheat", "egg", "sugar", "milk"], tops: ["strawberry", "blueberry", "cherry", "banana", "apple", "chocolate", "almond", "walnut", "coconut"], max: 10 },
+  { id: "salt",   name: "소금빵",  base: ["wheat"], tops: ["butter", "salt"] },
+  { id: "cookie", name: "쿠키",    base: ["wheat", "butter", "sugar"], tops: ["chocolate", "walnut", "almond", "blueberry", "cherry", "coconut", "strawberry"] },
 ];
 const WORK_OVEN_MS = 4200;
 const WORK_ROLLS = [[112, 112], [248, 112], [112, 176], [248, 176]]; // 소금빵 반죽 자리
-const WORK_COOKIES = [[92, 112], [180, 112], [268, 112], [92, 180], [180, 180], [268, 180]]; // 쿠키 반죽 자리
+const WORK_COOKIES = [[92, 112], [180, 112], [268, 112], [92, 180], [180, 180], [268, 180]]; // 쿠키 자리
 const WORK_CAKE = { cx: 180, cy: 108, rx: 112, ry: 40, h: 66 }; // 케이크 윗면 (타원) + 옆면 높이
+const CUTTERS = [ // 쿠키 틀 (저장 글자: 대문자 한 글자)
+  { id: "O", name: "동그라미" }, { id: "M", name: "사람" }, { id: "S", name: "별" }, { id: "H", name: "하트" },
+];
+// 진저브레드 꾸미기: 부위마다 여러 가지. item이 있으면 그 재료를 1개 쓴다 (바꾸면 돌려받는다). 0번은 "없음"
+const GINGER_PARTS = [
+  { id: "e", name: "눈", opts: [
+    { name: "없음" }, { name: "아이싱 점" }, { name: "초콜릿", item: "chocolate" }, { name: "블루베리", item: "blueberry" },
+    { name: "웃는 눈" }, { name: "윙크" }, { name: "하트 눈" } ] },
+  { id: "n", name: "코", opts: [
+    { name: "없음" }, { name: "아이싱 점" }, { name: "체리", item: "cherry" }, { name: "아몬드", item: "almond" }, { name: "초콜릿", item: "chocolate" } ] },
+  { id: "m", name: "입", opts: [
+    { name: "없음" }, { name: "웃는 입" }, { name: "활짝 웃음" }, { name: "동그란 입" }, { name: "메롱" }, { name: "수염" } ] },
+  { id: "b", name: "옷", opts: [
+    { name: "없음" }, { name: "아이싱 단추" }, { name: "초콜릿 단추", item: "chocolate" }, { name: "체리 단추", item: "cherry" },
+    { name: "블루베리 단추", item: "blueberry" }, { name: "나비넥타이" }, { name: "목도리" } ] },
+];
 let work = null;
 
 const workKind = () => WORK_KINDS.find((k) => k.id === work.kind);
 const itemCol = (id) => (ITEMS.find((v) => v.id === id) || {}).c || "#999";
+const eul = (w) => w + josaOf(w, "을", "를").slice(-1);
 function inWorkshop() { return !$("work").classList.contains("hidden"); }
+const newFace = () => ({ e: 0, n: 0, m: 0, b: 0 });
 
 function openWorkshop(f) {
   $("workTitle").textContent = f.name;
-  work = { kind: "cake", phase: "pick", sel: null, tops: [], butter: [false, false, false, false], salted: false, cookies: [null, null, null, null, null, null],
-    ovenT0: 0, pop: null, dirty: false, note: "", noteUntil: 0 };
+  work = { kind: "cake", phase: "pick", step: "", sel: null, tops: [], butter: [false, false, false, false], salted: false, cookies: [null, null, null, null, null, null],
+    deco: 0, part: "e", ovenT0: 0, pop: null, press: null, dirty: false, note: "", noteUntil: 0 };
   $("work").classList.remove("hidden");
   sendLeave();
   [2500, 6000].forEach((ms) => setTimeout(() => { if (inWorkshop()) sendLeave(); }, ms));
@@ -7112,14 +7145,18 @@ function openWorkshop(f) {
 
 function workNote(text) { work.note = text; work.noteUntil = performance.now() + 1600; playTone("nope"); workRender(); }
 function workUse(id) { bagAdd(id, -1); work.dirty = true; saveLocalBag(); }
-function workGive(id) { bagAdd(id, 1); saveLocalBag(); }
+function workGive(id) { bagAdd(id, 1); work.dirty = true; saveLocalBag(); }
+const firstHave = (ids) => ids.find((id) => bagCount(id) > 0) || null; // 시작할 때 첫 재료를 미리 골라 둔다
+const manIdx = () => work.cookies.map((c, i) => (c && c.shape === "M" ? i : -1)).filter((i) => i >= 0);
 
 function workStart() { // 기본 재료를 쓰고 만들기 시작
   const k = workKind();
   const miss = k.base.filter((id) => bagCount(id) < 1).concat(k.id === "salt" ? k.tops.filter((id) => bagCount(id) < 1) : []);
   if (miss.length) { workNote(`${itemName(miss[0])}${josaOf(itemName(miss[0]), "이", "가").slice(-1)} 없어요. ${itemHint(miss[0])}.`); return; }
   k.base.forEach(workUse);
-  Object.assign(work, { phase: "make", sel: k.id === "salt" ? "butter" : null, tops: [], butter: [false, false, false, false], salted: false, cookies: [null, null, null, null, null, null], pop: null });
+  Object.assign(work, { phase: "make", step: k.id === "cookie" ? "cut" : "", tops: [], butter: [false, false, false, false], salted: false,
+    cookies: [null, null, null, null, null, null], pop: null, press: null, deco: 0, part: "e",
+    sel: k.id === "salt" ? "butter" : k.id === "cookie" ? "O" : firstHave(k.tops) });
   playTone("drop");
   workRender();
 }
@@ -7135,7 +7172,7 @@ function workTap(px, py) { // 작업대 누르기
     const hit = w.tops.map((t, i) => ({ i, d: Math.hypot(cx + t.x / 100 * (rx - 12) - px, cy + t.y / 100 * (ry - 6) - py) })).filter((o) => o.d < 18).sort((a, b) => a.d - b.d)[0];
     if (hit) { const t = w.tops.splice(hit.i, 1)[0]; workGive(t.id); w.pop = { x: px, y: py, t0: now }; playTone("drop"); workRender(); return; } // 올린 재료를 다시 누르면 빠진다
     if (!w.sel) { workNote("아래에서 올릴 재료를 먼저 골라요."); return; }
-    if (bagCount(w.sel) < 1) { workNote(`${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 다 썼어요. ${itemHint(w.sel)}.`); return; }
+    if (bagCount(w.sel) < 1) { workNote(`${eul(itemName(w.sel))} 다 썼어요. ${itemHint(w.sel)}.`); return; }
     if (w.tops.length >= workKind().max) { workNote("케이크가 가득 찼어요. 완성을 눌러요."); return; }
     workUse(w.sel);
     w.tops.push({ id: w.sel, x: Math.round(dx * 100), y: Math.round(dy * 100) });
@@ -7156,22 +7193,45 @@ function workTap(px, py) { // 작업대 누르기
     if (w.butter.every(Boolean)) w.sel = "salt";
     playTone("drop"); workRender(); return;
   }
-  // 쿠키: 고른 재료를 쿠키 하나에 올린다 (재료 1개 = 쿠키 1개)
+  // 쿠키
+  if (w.step === "cut") { // 틀로 찍기: 누른 곳에서 가장 가까운 빈 자리에 찍힌다
+    if (px < 38 || px > 322 || py < 78 || py > 206) return;
+    const free = WORK_COOKIES.map(([x, y], i) => ({ i, d: Math.hypot(px - x, py - y) })).filter((o) => !w.cookies[o.i]).sort((a, b) => a.d - b.d)[0];
+    if (!free) return;
+    const [cx, cy] = WORK_COOKIES[free.i];
+    w.cookies[free.i] = { shape: w.sel || "O", top: null, face: newFace() };
+    w.press = { x: cx, y: cy, shape: w.sel || "O", t0: now };
+    playTone("drop");
+    if (w.cookies.every(Boolean)) { // 다 찍었다: 남은 반죽을 걷어 낸다
+      setTimeout(() => { if (work !== w) return; w.step = "top"; w.sel = firstHave(workKind().tops); w.pop = { x: 180, y: 140, t0: performance.now() }; workRender(); }, 420);
+    }
+    workRender(); return;
+  }
   const i = WORK_COOKIES.findIndex(([x, y]) => Math.hypot(px - x, py - y) < 34);
   if (i < 0) return;
-  if (w.cookies[i]) { workGive(w.cookies[i]); w.cookies[i] = null; w.pop = { x: WORK_COOKIES[i][0], y: WORK_COOKIES[i][1], t0: now }; playTone("drop"); workRender(); return; } // 다시 누르면 빠진다
+  const c = w.cookies[i];
+  if (c.shape === "M") { workNote("사람 모양은 구운 다음에 얼굴을 꾸며요."); return; }
+  if (c.top) { workGive(c.top); c.top = null; w.pop = { x: WORK_COOKIES[i][0], y: WORK_COOKIES[i][1], t0: now }; playTone("drop"); workRender(); return; } // 다시 누르면 빠진다
   if (!w.sel) { workNote("아래에서 올릴 재료를 먼저 골라요."); return; }
-  if (bagCount(w.sel) < 1) { workNote(`${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 다 썼어요. ${itemHint(w.sel)}.`); return; }
+  if (bagCount(w.sel) < 1) { workNote(`${eul(itemName(w.sel))} 다 썼어요. ${itemHint(w.sel)}.`); return; }
   workUse(w.sel);
-  w.cookies[i] = w.sel; w.pop = { x: WORK_COOKIES[i][0], y: WORK_COOKIES[i][1], t0: now };
+  c.top = w.sel; w.pop = { x: WORK_COOKIES[i][0], y: WORK_COOKIES[i][1], t0: now };
   playTone("drop"); workRender();
 }
 
-function workUndo() { // 케이크·쿠키: 마지막에 올린 걸 빼고 재료를 돌려받는다
-  const w = work;
-  if (w.kind === "cake" && w.tops.length) workGive(w.tops.pop().id);
-  else if (w.kind === "cookie") { for (let i = 5; i >= 0; i--) if (w.cookies[i]) { workGive(w.cookies[i]); w.cookies[i] = null; break; } }
-  workRender();
+function workSetPart(part, idx) { // 진저브레드 꾸미기: 지금 쿠키의 한 부위를 바꾼다
+  const w = work, list = manIdx(), c = w.cookies[list[w.deco]];
+  if (!c) return;
+  const P = GINGER_PARTS.find((p) => p.id === part), now = performance.now();
+  const before = P.opts[c.face[part]], after = P.opts[idx];
+  if (c.face[part] === idx) return;
+  if (after.item && bagCount(after.item) < 1) { workNote(`${eul(itemName(after.item))} 다 썼어요. ${itemHint(after.item)}.`); return; }
+  if (before.item) workGive(before.item);
+  if (after.item) workUse(after.item);
+  c.face[part] = idx;
+  if (idx && !after.item) w.pipe = { part, idx, t0: now }; // 아이싱은 짤주머니가 직접 짜 준다
+  else { w.pipe = null; w.pop = { x: 180, y: 100, t0: now }; }
+  playTone("drop"); workRender();
 }
 
 function workFinish() { // 케이크는 바로 진열장, 소금빵·쿠키는 오븐에 넣는다
@@ -7181,6 +7241,7 @@ function workFinish() { // 케이크는 바로 진열장, 소금빵·쿠키는 �
     workDone(); return;
   }
   if (w.kind === "salt" && !(w.salted && w.butter.every(Boolean))) { workNote(w.butter.every(Boolean) ? "소금을 골라 팬을 눌러 솔솔 뿌려요." : "버터를 반죽 4개에 다 넣어요."); return; }
+  if (w.kind === "cookie" && w.step === "cut") { workNote("틀로 쿠키 6개를 다 찍어요."); return; }
   w.phase = "oven"; w.ovenT0 = performance.now();
   playTone("gather"); workRender();
 }
@@ -7190,7 +7251,7 @@ function workDone() {
   w.phase = "done";
   const entry = w.kind === "cake" ? { kind: "cake", tops: w.tops.slice(), t: Date.now() }
     : w.kind === "salt" ? { kind: "salt", t: Date.now() }
-    : { kind: "cookie", tops: w.cookies.slice(), t: Date.now() };
+    : { kind: "cookie", tops: w.cookies.map((c) => ({ shape: c.shape, top: c.top, face: { ...c.face } })), t: Date.now() };
   w.first = !me.breads.has(w.kind);
   me.breads.add(w.kind);
   saveBakeEntry(entry);
@@ -7203,7 +7264,11 @@ function workDone() {
 function workTick(now) {
   const w = work;
   if (!w) return;
-  if (w.phase === "oven" && now - w.ovenT0 >= WORK_OVEN_MS) { playTone("ding"); workDone(); }
+  if (w.phase === "oven" && now - w.ovenT0 >= WORK_OVEN_MS) {
+    playTone("ding");
+    if (w.kind === "cookie" && manIdx().length) { w.phase = "deco"; w.deco = 0; w.part = "e"; workRender(); } // 사람 모양은 구운 다음에 꾸민다
+    else workDone();
+  }
   if (w.note && now > w.noteUntil) { w.note = ""; workRender(); }
   workDraw(now);
 }
@@ -7213,13 +7278,12 @@ function workRender() {
   const w = work;
   if (!w) return;
   const k = workKind();
-  // 위 칸: 케이크 · 소금빵 · 쿠키 (만드는 중에는 잠긴다)
   const tabs = $("workTabs"); tabs.innerHTML = "";
   WORK_KINDS.forEach((kk) => {
     const b = document.createElement("button"); b.type = "button";
     b.className = "work-tab" + (kk.id === w.kind ? " on" : "");
     b.textContent = kk.name;
-    b.disabled = w.phase === "make" || w.phase === "oven";
+    b.disabled = w.phase === "make" || w.phase === "oven" || w.phase === "deco";
     b.addEventListener("click", () => { work.kind = kk.id; work.phase = "pick"; work.sel = null; workRender(); });
     tabs.appendChild(b);
   });
@@ -7227,15 +7291,18 @@ function workRender() {
   const msg = $("workMsg");
   msg.classList.toggle("warn", !!w.note);
   if (w.note) msg.textContent = w.note;
-  else if (w.phase === "pick") msg.textContent = k.id === "cake" ? "생크림 케이크 위에 모아 온 과일과 견과를 올려 꾸며요." : k.id === "salt" ? "반죽에 버터를 넣고 소금을 뿌려 오븐에 구워요." : "쿠키 반죽 위에 재료를 하나씩 올려 오븐에 구워요.";
+  else if (w.phase === "pick") msg.textContent = k.id === "cake" ? "생크림 케이크 위에 모아 온 과일과 견과를 올려 꾸며요." : k.id === "salt" ? "반죽에 버터를 넣고 소금을 뿌려 오븐에 구워요." : "밀어 둔 반죽을 틀로 찍고, 재료를 올려 오븐에 구워요.";
   else if (w.phase === "oven") msg.textContent = "오븐에서 굽고 있어요. 창으로 지켜봐요.";
+  else if (w.phase === "deco") msg.textContent = `진저브레드 ${w.deco + 1}번을 꾸며요. 아래에서 고르면 바로 바뀌어요.`;
   else if (w.phase === "done") msg.textContent = k.id === "cake" ? "케이크 완성! 내 진열장에 놓았어요." : `${k.name}${josaOf(k.name, "이", "가").slice(-1)} 맛있게 구워졌어요! 내 진열장에 놓았어요.`;
-  else if (k.id === "cake") msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 놓을 자리를 눌러요. 올린 걸 다시 누르면 빠져요.` : "올릴 재료를 고르고, 케이크 위 놓을 자리를 눌러요.";
+  else if (k.id === "cake") msg.textContent = w.sel ? `${eul(itemName(w.sel))} 놓을 자리를 눌러요. 올린 걸 다시 누르면 빠져요.` : "올릴 재료를 고르고, 케이크 위 놓을 자리를 눌러요.";
   else if (k.id === "salt") msg.textContent = !w.butter.every(Boolean) ? "반죽을 하나씩 눌러 버터를 쏙 넣어요." : !w.salted ? "소금을 골랐어요. 팬을 눌러 솔솔 뿌려요." : "준비 끝! 오븐에 넣어요.";
-  else msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 올릴 쿠키를 눌러요. 다시 누르면 빠져요.` : "올릴 재료를 고르고, 쿠키를 눌러요.";
+  else if (w.step === "cut") msg.textContent = `${(CUTTERS.find((c) => c.id === w.sel) || CUTTERS[0]).name} 틀로 반죽을 눌러 찍어요 (${w.cookies.filter(Boolean).length}/6)`;
+  else msg.textContent = w.sel ? `${eul(itemName(w.sel))} 올릴 쿠키를 눌러요. 사람 모양은 구운 다음에 꾸며요.` : "올릴 재료를 고르고 쿠키를 눌러요. 그냥 구워도 돼요.";
   // 아래 칸
   const need = $("workNeed"), tray = $("workTray"), btns = $("workBtns");
   need.innerHTML = ""; tray.innerHTML = ""; btns.innerHTML = "";
+  tray.classList.toggle("deco", w.phase === "deco");
   const chip = (id, n, sub) => {
     const c = document.createElement("div"); c.className = "work-chip" + (n < 1 ? " miss" : "");
     const cv = document.createElement("canvas"); cv.width = 16; cv.height = 16; const x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(itemSprite(id), 0, 0);
@@ -7246,35 +7313,65 @@ function workRender() {
     return c;
   };
   const btn = (text, cls, fn, off) => { const b = document.createElement("button"); b.type = "button"; b.className = "bake-btn " + (cls || ""); b.textContent = text; b.disabled = !!off; b.addEventListener("click", fn); btns.appendChild(b); return b; };
+  const pickBtn = (cv, name, on, count, lock, fn) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "work-item" + (on ? " on" : "") + (lock ? " lock" : "");
+    const t = document.createElement("span"); t.textContent = name;
+    b.append(cv, t);
+    if (count !== "") { const c = document.createElement("b"); c.textContent = count; b.appendChild(c); }
+    b.addEventListener("click", () => { if (!lock) fn(); });
+    tray.appendChild(b);
+  };
+  const itemCv = (id) => { const cv = document.createElement("canvas"); cv.width = 16; cv.height = 16; const x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(itemSprite(id), 0, 0); return cv; };
   if (w.phase === "pick") {
     const ids = k.base.concat(k.id === "salt" ? k.tops : []);
     const h = document.createElement("div"); h.className = "work-need-t"; h.textContent = "필요한 재료"; need.appendChild(h);
     ids.forEach((id) => need.appendChild(chip(id, bagCount(id), itemHint(id))));
     const ok = ids.every((id) => bagCount(id) >= 1);
-    const useTxt = k.base.map(itemName).join("·");
-    btn(ok ? `만들기 시작 (${useTxt} 1개씩 써요)` : "재료를 모아 와요", "primary wide", workStart, !ok);
+    btn(ok ? `만들기 시작 (${k.base.map(itemName).join("·")} 1개씩 써요)` : "재료를 모아 와요", "primary wide", workStart, !ok);
+  } else if (w.phase === "make" && k.id === "cookie" && w.step === "cut") {
+    CUTTERS.forEach((c) => {
+      const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64; const x = cv.getContext("2d");
+      x.translate(32, 34); x.scale(0.82, 0.82); drawCutter(x, c.id);
+      pickBtn(cv, c.name, w.sel === c.id, "", false, () => { work.sel = c.id; playTone("drop"); workRender(); });
+    });
+    btn("오븐에 넣기", "primary wide", workFinish, true);
   } else if (w.phase === "make") {
-    const ids = k.tops;
-    const have = ids.filter((id) => bagCount(id) > 0 || (k.id === "salt"));
+    const have = k.tops.filter((id) => bagCount(id) > 0 || k.id === "salt");
     if (k.id !== "salt" && !have.length) {
       const e = document.createElement("p"); e.className = "work-empty"; e.textContent = "올릴 재료가 없어요. 나무를 흔들어 과일을, 반짝이에서 초콜릿을 모아 와요."; tray.appendChild(e);
     }
     have.forEach((id) => {
-      const b = document.createElement("button"); b.type = "button";
-      const n = bagCount(id), lock = k.id === "salt" && ((id === "salt" && !w.butter.every(Boolean)) || (id === "butter" && w.butter.every(Boolean)));
-      b.className = "work-item" + (w.sel === id ? " on" : "") + (lock ? " lock" : "");
-      const cv = document.createElement("canvas"); cv.width = 16; cv.height = 16; const x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(itemSprite(id), 0, 0);
-      const t = document.createElement("span"); t.textContent = itemName(id);
-      const c = document.createElement("b"); c.textContent = k.id === "salt" ? "" : `${n}`;
-      b.append(cv, t); if (c.textContent) b.appendChild(c);
-      b.addEventListener("click", () => { if (lock) return; work.sel = id; playTone("drop"); workRender(); });
-      tray.appendChild(b);
+      const lock = k.id === "salt" && ((id === "salt" && !w.butter.every(Boolean)) || (id === "butter" && w.butter.every(Boolean)));
+      pickBtn(itemCv(id), itemName(id), w.sel === id, k.id === "salt" ? "" : `${bagCount(id)}`, lock, () => { work.sel = id; playTone("drop"); workRender(); });
     });
-    if (k.id === "cake") {
-      btn("완성!", "primary wide", workFinish, !w.tops.length);
-    } else if (k.id === "cookie") {
-      btn("오븐에 넣기", "primary wide", workFinish);
-    } else btn("오븐에 넣기", "primary wide", workFinish, !(w.salted && w.butter.every(Boolean)));
+    if (k.id === "cake") btn("완성!", "primary wide", workFinish, !w.tops.length);
+    else if (k.id === "cookie") btn("오븐에 넣기", "primary wide", workFinish);
+    else btn("오븐에 넣기", "primary wide", workFinish, !(w.salted && w.butter.every(Boolean)));
+  } else if (w.phase === "deco") {
+    const list = manIdx(), c = w.cookies[list[w.deco]];
+    // 부위 고르기 (눈·코·입·옷)
+    const parts = document.createElement("div"); parts.className = "work-parts";
+    GINGER_PARTS.forEach((p) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "work-part" + (w.part === p.id ? " on" : ""); b.textContent = p.name;
+      b.addEventListener("click", () => { work.part = p.id; workRender(); });
+      parts.appendChild(b);
+    });
+    tray.appendChild(parts);
+    const P = GINGER_PARTS.find((p) => p.id === w.part);
+    P.opts.forEach((o, idx) => {
+      const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64; const x = cv.getContext("2d");
+      const face = newFace(); face[P.id] = idx;
+      const zoom = P.id === "b" ? [32, 18, 1.5] : [32, 48, 2]; // 옷은 몸통, 나머지는 얼굴을 크게
+      x.translate(zoom[0], zoom[1]); x.scale(zoom[2], zoom[2]);
+      drawCookieShape(x, 0, 0, "M", true, null, face, 1);
+      pickBtn(cv, o.name, c.face[P.id] === idx, o.item ? `${bagCount(o.item)}` : "", o.item && c.face[P.id] !== idx && bagCount(o.item) < 1, () => workSetPart(P.id, idx));
+    });
+    if (list.length > 1) {
+      btn("◀ 앞", "", () => { work.deco = (w.deco + list.length - 1) % list.length; workRender(); });
+      btn("다음 ▶", "", () => { work.deco = (w.deco + 1) % list.length; workRender(); });
+    }
+    btn("다 꾸몄어요", "primary wide", workDone);
   } else if (w.phase === "done") {
     btn("하나 더 만들기", "primary", () => { work.phase = "pick"; work.sel = null; workRender(); });
     btn("내 진열장 보기", "", () => { $("work").classList.add("hidden"); openShelfFromWork(); });
@@ -7289,30 +7386,72 @@ function openShelfFromWork() { // 빵집 선반 화면을 그대로 빌려 쓴�
 function workDraw(now) {
   const cv = $("workCanvas"), x2 = cv.getContext("2d"), W = cv.width, H = cv.height, w = work;
   x2.imageSmoothingEnabled = false;
-  // 작업대: 따뜻한 원목 + 대리석 상판
-  x2.fillStyle = "#E9DFD2"; x2.fillRect(0, 0, W, H);
-  x2.fillStyle = "#DCD0C1"; for (let i = 0; i < 7; i++) x2.fillRect((i * 67 + 20) % W, 0, 2, H); // 대리석 결
-  x2.fillStyle = "rgba(255,255,255,0.35)"; x2.fillRect(0, 0, W, 6);
-  x2.fillStyle = "#B98A5C"; x2.fillRect(0, H - 14, W, 14); x2.fillStyle = "#9C6E44"; x2.fillRect(0, H - 14, W, 2);
+  workDrawWall(now);
+  // 작업대: 밀가루가 살짝 묻은 원목 도마
+  x2.fillStyle = "#D9B48A"; x2.fillRect(0, 0, W, H);
+  x2.fillStyle = "#CFA77A"; for (let i = 0; i < W; i += 40) x2.fillRect(i, 0, 2, H);
+  x2.fillStyle = "#E3C29C"; for (let i = 0; i < 9; i++) x2.fillRect((i * 83 + 17) % W, (i * 47) % H, 22, 2);
+  x2.fillStyle = "rgba(255,255,255,0.35)"; for (let i = 0; i < 26; i++) x2.fillRect((i * 97 + 11) % W, (i * 61 + 7) % H, 2, 2); // 밀가루
+  x2.fillStyle = "#A87C52"; x2.fillRect(0, H - 14, W, 14); x2.fillStyle = "#8C6440"; x2.fillRect(0, H - 14, W, 2);
   if (w.phase === "oven") { workDrawOven(x2, W, H, now); return; }
-  const baked = w.phase === "done";
-  if (w.kind === "cake") workDrawCake(x2, w.phase === "pick" ? [] : w.tops, now);
+  const baked = w.phase === "done" || w.phase === "deco";
+  if (w.phase === "deco") { workDrawDeco(x2, W, H, now); }
+  else if (w.kind === "cake") workDrawCake(x2, w.phase === "pick" ? [] : w.tops, now);
   else if (w.kind === "salt") workDrawSaltPan(x2, w, baked);
-  else workDrawCookiePan(x2, w.phase === "pick" ? [null, null, null, null, null, null] : w.cookies, baked);
-  if (w.phase === "pick") { // 아직 시작 전: 살짝 흐리게 + 안내
-    x2.fillStyle = "rgba(233,223,210,0.55)"; x2.fillRect(0, 0, W, H);
-  }
+  else workDrawCookiePan(x2, w, baked, now);
+  if (w.phase === "pick") { x2.fillStyle = "rgba(217,180,138,0.5)"; x2.fillRect(0, 0, W, H); } // 시작 전: 살짝 흐리게
   if (w.pop && now - w.pop.t0 < 500) { // 올릴 때 반짝
     const t = (now - w.pop.t0) / 500;
     x2.fillStyle = `rgba(255,255,255,${0.8 * (1 - t)})`;
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, r = 10 + t * 22; x2.fillRect(w.pop.x + Math.cos(a) * r - 2, w.pop.y + Math.sin(a) * r * 0.6 - 2, 4, 4); }
     if (w.pop.salt) { x2.fillStyle = `rgba(255,255,255,${1 - t})`; for (let i = 0; i < 40; i++) x2.fillRect(60 + (i * 53) % 240, 70 + ((i * 37) % 130) + t * 10, 2, 2); }
   }
-  if (baked) { // 다 됐어요: 은은한 김
+  if (w.phase === "done") { // 다 됐어요: 은은한 김
     x2.fillStyle = "rgba(255,255,255,0.5)";
     for (let i = 0; i < 4; i++) { const ph = ((now / 900) + i * 0.25) % 1; x2.fillRect(120 + i * 40 + Math.sin(ph * 6.3) * 4, 70 - ph * 40, 4, 4); }
   }
 }
+
+// 공방 벽: 창문·따뜻한 등·도구 걸이·재료 선반 (유리병은 내 가방 개수만큼 차 있다)
+const WALL_JARS = [["wheat", "#F3E9D2"], ["sugar", "#FFFFFF"], ["salt", "#EEF1F4"], ["chocolate", "#6B4226"], ["strawberry", "#E8453C"], ["blueberry", "#5B6FD0"], ["almond", "#D9A868"], ["honey", "#F2A33C"]];
+function workDrawWall(now) {
+  const cv = $("workWall");
+  if (!cv) return;
+  const x = cv.getContext("2d"), W = cv.width, H = cv.height, O = "#3B2A1A";
+  x.imageSmoothingEnabled = false;
+  const b = (c, r, w, h, col) => { x.fillStyle = col; x.fillRect(c, r, w, h); };
+  b(0, 0, W, H, "#F1E2CB");                                         // 회벽
+  b(0, H - 26, W, 26, "#C9A27A"); for (let i = 0; i < W; i += 18) b(i, H - 26, 1, 26, "#B38B63"); b(0, H - 27, W, 2, "#A57D56"); // 아래 나무 벽
+  // 창문 (왼쪽): 낮빛 + 화분
+  b(12, 12, 62, 52, O); b(14, 14, 58, 48, "#BFE3F2"); b(14, 14, 58, 10, "#D8F0F8");
+  b(42, 14, 2, 48, "#FFFDF8"); b(14, 37, 58, 2, "#FFFDF8");
+  x.fillStyle = "rgba(255,255,255,0.5)"; x.fillRect(18, 18, 6, 14); x.fillRect(48, 42, 5, 10);
+  b(8, 62, 70, 5, "#A57D56"); b(30, 52, 16, 11, "#C0643C"); b(31, 53, 14, 3, "#D97A4E");
+  b(28, 42, 6, 10, "#4E9A5A"); b(36, 38, 6, 14, "#3E8A4A"); b(42, 44, 6, 8, "#5BAF67");
+  // 재료 선반 (가운데): 유리병 8개
+  b(88, 40, 176, 4, "#8C6440"); b(88, 72, 176, 4, "#8C6440");
+  WALL_JARS.forEach(([id, col], i) => {
+    const jx = 94 + (i % 4) * 43, jy = i < 4 ? 14 : 46, n = bagCount(id), fill = Math.min(1, n / 5);
+    b(jx, jy + 3, 26, 23, O); b(jx + 2, jy + 5, 22, 19, "rgba(255,255,255,0.75)");
+    if (fill > 0) { const fh = Math.max(3, Math.round(19 * fill)); b(jx + 2, jy + 24 - fh, 22, fh, col); if (col === "#FFFFFF" || col === "#EEF1F4") b(jx + 2, jy + 24 - fh, 22, 1, "#D9D2C4"); }
+    b(jx + 4, jy + 7, 3, 12, "rgba(255,255,255,0.7)");             // 유리 반사
+    b(jx + 5, jy, 16, 5, O); b(jx + 6, jy + 1, 14, 3, "#B98A5C");   // 나무 뚜껑
+  });
+  // 도구 걸이 (오른쪽): 밀대·거품기·쿠키 틀
+  b(280, 14, 68, 3, "#8C6440");
+  b(286, 17, 2, 6, O); b(282, 23, 10, 46, O); b(283, 24, 8, 44, "#D9A868"); b(283, 21, 8, 3, "#B98A5C"); b(283, 68, 8, 3, "#B98A5C"); // 밀대
+  b(304, 17, 2, 8, O); b(303, 25, 4, 16, "#8C6440");                 // 거품기 손잡이
+  x.strokeStyle = "#AEB7C2"; x.lineWidth = 2; for (let i = -2; i <= 2; i++) { x.beginPath(); x.ellipse(305, 52, 3 + Math.abs(i) * 2.2, 12, 0, 0, Math.PI * 2); x.stroke(); }
+  x.save(); x.translate(331, 34); x.scale(0.32, 0.32); x.strokeStyle = "#AEB7C2"; x.lineWidth = 6; cutterPath(x, "S"); x.stroke(); x.restore(); // 별 틀
+  x.save(); x.translate(331, 60); x.scale(0.32, 0.32); x.strokeStyle = "#AEB7C2"; x.lineWidth = 6; cutterPath(x, "H"); x.stroke(); x.restore(); // 하트 틀
+  // 따뜻한 등 두 개
+  [130, 222].forEach((lx) => {
+    b(lx, 0, 2, 8, O); b(lx - 9, 8, 20, 6, "#4A4E57"); b(lx - 5, 14, 12, 3, "#FFE3A3");
+    const gl = 0.16 + 0.03 * Math.sin(now / 700 + lx);
+    x.fillStyle = `rgba(255,214,140,${gl})`; x.beginPath(); x.ellipse(lx + 1, 34, 34, 22, 0, 0, Math.PI * 2); x.fill();
+  });
+}
+
 function workTopDraw(x2, id, px, py, S) { // 재료 하나를 작업대 위에 (아이템 그림을 또렷하게 키워서)
   const sp = itemSprite(id);
   x2.fillStyle = "rgba(59,42,26,0.25)"; x2.beginPath(); x2.ellipse(px, py + S * 0.4, S * 0.42, S * 0.14, 0, 0, Math.PI * 2); x2.fill();
@@ -7320,28 +7459,22 @@ function workTopDraw(x2, id, px, py, S) { // 재료 하나를 작업대 위에 (
 }
 function workDrawCake(x2, tops, now) {
   const { cx, cy, rx, ry, h } = WORK_CAKE, O = "#3B2A1A";
-  // 케이크 받침 (흰 도자기 + 다리)
   x2.fillStyle = "#C9BBA8"; x2.fillRect(cx - 18, cy + h + 26, 36, 20);
   x2.fillStyle = O; x2.beginPath(); x2.ellipse(cx, cy + h + 22, rx + 26, ry * 0.55 + 4, 0, 0, Math.PI * 2); x2.fill();
   x2.fillStyle = "#FFFFFF"; x2.beginPath(); x2.ellipse(cx, cy + h + 20, rx + 24, ry * 0.55, 0, 0, Math.PI * 2); x2.fill();
-  // 옆면 (생크림)
   x2.fillStyle = O; x2.fillRect(cx - rx - 2, cy, rx * 2 + 4, h);
   x2.beginPath(); x2.ellipse(cx, cy + h, rx + 2, ry + 2, 0, 0, Math.PI); x2.fill();
   x2.fillStyle = "#FFF7EC"; x2.fillRect(cx - rx, cy, rx * 2, h);
   x2.beginPath(); x2.ellipse(cx, cy + h, rx, ry, 0, 0, Math.PI); x2.fill();
-  x2.fillStyle = "#F1E3CF"; x2.fillRect(cx + rx * 0.55, cy, rx * 0.45, h); x2.beginPath(); x2.ellipse(cx, cy + h, rx, ry, 0, 0, Math.PI * 0.32); x2.lineTo(cx + rx * 0.55, cy + h); x2.fill(); // 오른쪽 그늘
-  // 아래 테두리 짤주머니 크림
+  x2.fillStyle = "#F1E3CF"; x2.fillRect(cx + rx * 0.55, cy, rx * 0.45, h); x2.beginPath(); x2.ellipse(cx, cy + h, rx, ry, 0, 0, Math.PI * 0.32); x2.lineTo(cx + rx * 0.55, cy + h); x2.fill();
   x2.fillStyle = "#FFFFFF";
   for (let a = 0.05; a < Math.PI; a += 0.19) { const px = cx + Math.cos(a) * rx, py = cy + h + Math.sin(a) * ry; x2.beginPath(); x2.arc(px, py - 2, 6, 0, Math.PI * 2); x2.fill(); }
-  // 윗면
   x2.fillStyle = O; x2.beginPath(); x2.ellipse(cx, cy, rx + 2, ry + 2, 0, 0, Math.PI * 2); x2.fill();
   x2.fillStyle = "#FFFDF8"; x2.beginPath(); x2.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x2.fill();
   x2.fillStyle = "#F6EBDD"; x2.beginPath(); x2.ellipse(cx + 6, cy + 4, rx - 14, ry - 8, 0, 0, Math.PI * 2); x2.fill();
   x2.fillStyle = "#FFFDF8"; x2.beginPath(); x2.ellipse(cx - 4, cy - 2, rx - 22, ry - 13, 0, 0, Math.PI * 2); x2.fill();
-  // 윗면 가장자리 크림 방울
   x2.fillStyle = "#FFFFFF";
   for (let a = 0; a < Math.PI * 2; a += 0.33) { const px = cx + Math.cos(a) * (rx - 6), py = cy + Math.sin(a) * (ry - 3); x2.beginPath(); x2.arc(px, py, 5, 0, Math.PI * 2); x2.fill(); x2.fillStyle = "#EDE0CF"; x2.fillRect(px - 1, py + 2, 3, 2); x2.fillStyle = "#FFFFFF"; }
-  // 올린 재료 (뒤에서 앞으로)
   tops.slice().sort((a, b) => a.y - b.y).forEach((t) => workTopDraw(x2, t.id, cx + t.x / 100 * (rx - 12), cy + t.y / 100 * (ry - 6), 36));
 }
 function workDrawPan(x2) { // 오븐 팬 + 종이 호일
@@ -7350,66 +7483,175 @@ function workDrawPan(x2) { // 오븐 팬 + 종이 호일
   x2.fillStyle = "#8C9097"; x2.fillRect(28, 68, 304, 146);
   x2.fillStyle = "#A9ADB4"; x2.fillRect(28, 68, 304, 4);
   x2.fillStyle = "#F4ECDD"; x2.fillRect(38, 78, 284, 128);
-  x2.fillStyle = "#E7DCC8"; for (let i = 0; i < 6; i++) x2.fillRect(44 + i * 48, 80 + (i % 2) * 70, 30, 2); // 종이 주름
+  x2.fillStyle = "#E7DCC8"; for (let i = 0; i < 6; i++) x2.fillRect(44 + i * 48, 80 + (i % 2) * 70, 30, 2);
 }
 function workDrawSaltPan(x2, w, baked) {
   workDrawPan(x2);
   WORK_ROLLS.forEach(([x, y], i) => {
-    const sp = saltBreadSprite(w.salted || baked ? 3 : 0, baked);
-    x2.drawImage(sp, x - 52, y - 44, 104, 104);
-    if (w.butter[i] && !baked) { // 반죽 끝으로 살짝 보이는 버터
+    x2.drawImage(saltBreadSprite(w.salted || baked ? 3 : 0, baked), x - 52, y - 44, 104, 104);
+    if (w.butter[i] && !baked) {
       x2.fillStyle = "#3B2A1A"; x2.fillRect(x - 46, y - 2, 14, 12);
       x2.fillStyle = "#FFE680"; x2.fillRect(x - 44, y, 10, 8); x2.fillStyle = "#FFF6C0"; x2.fillRect(x - 44, y, 10, 2);
     }
-    if (w.phase === "make" && !w.butter[i]) { // 넣을 자리 표시 (은은하게)
+    if (w.phase === "make" && !w.butter[i]) {
       x2.strokeStyle = "rgba(217,164,0,0.75)"; x2.setLineDash([4, 4]); x2.lineWidth = 2; x2.strokeRect(x - 54, y - 24, 108, 48); x2.setLineDash([]);
     }
   });
 }
-function workDrawCookiePan(x2, tops, baked) {
+
+// 쿠키 모양 길 (가운데 0,0 · 크기 약 60)
+function cutterPath(x, shape) {
+  x.beginPath();
+  if (shape === "M") { // 사람 (진저브레드)
+    x.arc(0, -19, 11, 0, Math.PI * 2);
+    x.roundRect(-10, -10, 20, 24, 6);
+    x.roundRect(-25, -8, 50, 10, 5);
+    x.roundRect(-11, 8, 9, 20, 4.5); x.roundRect(2, 8, 9, 20, 4.5);
+  } else if (shape === "S") { // 별
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 13 : 30; i ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r + 2) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r + 2); }
+    x.closePath();
+  } else if (shape === "H") { // 하트
+    x.moveTo(0, 26); x.bezierCurveTo(-30, 6, -30, -22, -14, -24); x.bezierCurveTo(-5, -25, 0, -16, 0, -12);
+    x.bezierCurveTo(0, -16, 5, -25, 14, -24); x.bezierCurveTo(30, -22, 30, 6, 0, 26); x.closePath();
+  } else x.arc(0, 0, 28, 0, Math.PI * 2);
+}
+function drawCutter(x, shape) { // 쇠 쿠키 틀 (버튼·찍을 때)
+  x.lineJoin = "round";
+  x.strokeStyle = "#3B2A1A"; x.lineWidth = 9; cutterPath(x, shape); x.stroke();
+  x.strokeStyle = "#C3CAD3"; x.lineWidth = 5; cutterPath(x, shape); x.stroke();
+  x.strokeStyle = "#E9EDF2"; x.lineWidth = 1.5; cutterPath(x, shape); x.stroke();
+}
+// 쿠키 하나: 모양 · 구움 · 올린 재료 · (사람이면) 얼굴. s = 크기 배율
+function drawCookieShape(x2, cx, cy, shape, baked, top, face, s) {
+  const O = "#3B2A1A", body = baked ? "#C98A45" : "#EBCB94", edge = baked ? "#9C6230" : "#D2AE70", light = baked ? "#E0A866" : "#F5DDB0";
+  x2.save(); x2.translate(cx, cy); x2.scale(s || 1, s || 1);
+  x2.lineJoin = "round";
+  x2.strokeStyle = O; x2.lineWidth = 5; cutterPath(x2, shape); x2.stroke();
+  x2.fillStyle = edge; cutterPath(x2, shape); x2.fill();
+  x2.save(); x2.scale(0.86, 0.86); x2.translate(-1, -2); x2.fillStyle = body; cutterPath(x2, shape); x2.fill(); x2.restore();
+  x2.save(); cutterPath(x2, shape); x2.clip(); x2.fillStyle = light; x2.beginPath(); x2.arc(-8, shape === "M" ? -22 : -10, 9, 0, Math.PI * 2); x2.fill(); x2.restore();
+  if (baked && shape !== "M") { x2.fillStyle = "#B57837"; [[8, 6], [-10, 10], [10, -8]].forEach(([a, b]) => x2.fillRect(a, b, 6, 2)); }
+  if (shape === "M" && face) drawGingerFace(x2, face, baked);
+  x2.restore();
+  if (top && shape !== "M") { // 재료 조각 몇 개 + 가운데 큰 것 하나
+    const k = s || 1;
+    [[-14, 6], [12, 8], [6, -14]].forEach(([a, b]) => { x2.fillStyle = O; x2.fillRect(cx + a * k - 1, cy + b * k - 1, 7, 7); x2.fillStyle = itemCol(top); x2.fillRect(cx + a * k, cy + b * k, 5, 5); });
+    workTopDraw(x2, top, cx, cy + 2, 28 * k);
+  }
+}
+function drawGingerFace(x, f, baked) { // 진저브레드 얼굴·옷 (사람 모양 좌표 그대로)
+  const W = "#FFFFFF", dot = (px, py, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill(); };
+  const icing = (fn) => { x.strokeStyle = W; x.lineWidth = 1.8; x.lineCap = "round"; x.beginPath(); fn(); x.stroke(); };
+  const any = f.e || f.n || f.m || f.b;
+  if (any && baked) { // 손목·발목 아이싱 물결 (꾸미기 시작하면 생긴다)
+    icing(() => { for (const sx of [-21, 21]) { x.moveTo(sx, -7); for (let i = 1; i <= 3; i++) x.lineTo(sx + (i % 2 ? 1.6 : -1.6), -7 + i * 2.4); } });
+    icing(() => { for (const lx of [-6.5, 6.5]) { x.moveTo(lx - 3, 24); for (let i = 1; i <= 3; i++) x.lineTo(lx - 3 + i * 2, 24 + (i % 2 ? 1.6 : -0)); } });
+  }
+  // 눈
+  const E = [-4.2, 4.2], ey = -21;
+  if (f.e === 1) E.forEach((ex) => dot(ex, ey, 1.6, W));
+  else if (f.e === 2) E.forEach((ex) => { dot(ex, ey, 2.4, "#3E2414"); dot(ex - 0.7, ey - 0.8, 0.7, "#8A5A33"); });
+  else if (f.e === 3) E.forEach((ex) => { dot(ex, ey, 2.4, "#4B5FC0"); dot(ex - 0.7, ey - 0.8, 0.7, "#AFC0FF"); });
+  else if (f.e === 4) icing(() => E.forEach((ex) => { x.moveTo(ex - 2.2, ey + 0.8); x.quadraticCurveTo(ex, ey - 2.4, ex + 2.2, ey + 0.8); }));
+  else if (f.e === 5) { dot(E[0], ey, 1.6, W); icing(() => { x.moveTo(E[1] - 2.2, ey); x.lineTo(E[1] + 2.2, ey); }); }
+  else if (f.e === 6) E.forEach((ex) => { x.fillStyle = "#F77C9A"; x.beginPath(); x.moveTo(ex, ey + 2.2); x.bezierCurveTo(ex - 3.2, ey, ex - 2, ey - 2.6, ex, ey - 1); x.bezierCurveTo(ex + 2, ey - 2.6, ex + 3.2, ey, ex, ey + 2.2); x.fill(); });
+  // 코
+  const ny = -17.5;
+  if (f.n === 1) dot(0, ny, 1.3, W);
+  else if (f.n === 2) { dot(0, ny, 2.3, "#C0392B"); dot(-0.7, ny - 0.8, 0.7, "#FF9B8F"); }
+  else if (f.n === 3) { x.fillStyle = "#3B2A1A"; x.beginPath(); x.ellipse(0, ny, 2.2, 3, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = "#D9A868"; x.beginPath(); x.ellipse(0, ny, 1.6, 2.4, 0, 0, Math.PI * 2); x.fill(); }
+  else if (f.n === 4) dot(0, ny, 2, "#3E2414");
+  // 입
+  const my = -13.5;
+  if (f.m === 1) icing(() => { x.moveTo(-4, my - 1); x.quadraticCurveTo(0, my + 2.6, 4, my - 1); });
+  else if (f.m === 2) { x.fillStyle = W; x.beginPath(); x.moveTo(-4.5, my - 1.5); x.quadraticCurveTo(0, my + 4.5, 4.5, my - 1.5); x.closePath(); x.fill(); }
+  else if (f.m === 3) { x.strokeStyle = W; x.lineWidth = 1.5; x.beginPath(); x.arc(0, my, 1.8, 0, Math.PI * 2); x.stroke(); }
+  else if (f.m === 4) { icing(() => { x.moveTo(-4, my - 1); x.quadraticCurveTo(0, my + 2.4, 4, my - 1); }); x.fillStyle = "#F77C9A"; x.beginPath(); x.ellipse(1.5, my + 1.8, 1.6, 1.9, 0, 0, Math.PI * 2); x.fill(); }
+  else if (f.m === 5) { icing(() => { x.moveTo(-5.5, my - 0.5); x.quadraticCurveTo(-2.5, my - 3, 0, my - 1.2); x.quadraticCurveTo(2.5, my - 3, 5.5, my - 0.5); }); icing(() => { x.moveTo(-2, my + 1.8); x.lineTo(2, my + 1.8); }); }
+  // 옷
+  const B = [-3, 2.5, 8];
+  if (f.b === 1) B.forEach((by) => dot(0, by, 1.4, W));
+  else if (f.b === 2) B.forEach((by) => { dot(0, by, 2.2, "#3E2414"); dot(-0.6, by - 0.7, 0.6, "#8A5A33"); });
+  else if (f.b === 3) B.forEach((by) => { dot(0, by, 2.2, "#C0392B"); dot(-0.6, by - 0.7, 0.6, "#FF9B8F"); });
+  else if (f.b === 4) B.forEach((by) => { dot(0, by, 2.2, "#4B5FC0"); dot(-0.6, by - 0.7, 0.6, "#AFC0FF"); });
+  else if (f.b === 5) { x.fillStyle = "#D94A5C"; x.beginPath(); x.moveTo(0, -8); x.lineTo(-5, -10.5); x.lineTo(-5, -5.5); x.closePath(); x.fill(); x.beginPath(); x.moveTo(0, -8); x.lineTo(5, -10.5); x.lineTo(5, -5.5); x.closePath(); x.fill(); dot(0, -8, 1.4, "#B8323F"); B.slice(1).forEach((by) => dot(0, by, 1.3, W)); }
+  else if (f.b === 6) { x.fillStyle = "#3DAA6E"; x.fillRect(-9, -10, 18, 4); x.fillRect(4, -7, 4, 9); x.fillStyle = W; for (let i = -8; i < 9; i += 4) x.fillRect(i, -9, 1.5, 2); }
+}
+function workDrawCookiePan(x2, w, baked, now) {
   workDrawPan(x2);
-  WORK_COOKIES.forEach(([x, y], i) => {
-    const O = "#3B2A1A", body = baked ? "#C98A45" : "#EBCB94", edge = baked ? "#9C6230" : "#D2AE70", top = baked ? "#E0A866" : "#F5DDB0";
-    x2.fillStyle = O; x2.beginPath(); x2.arc(x, y, 31, 0, Math.PI * 2); x2.fill();
-    x2.fillStyle = edge; x2.beginPath(); x2.arc(x, y, 29, 0, Math.PI * 2); x2.fill();
-    x2.fillStyle = body; x2.beginPath(); x2.arc(x - 1, y - 2, 26, 0, Math.PI * 2); x2.fill();
-    x2.fillStyle = top; x2.beginPath(); x2.arc(x - 6, y - 8, 12, 0, Math.PI * 2); x2.fill();
-    if (baked) { x2.fillStyle = "#B57837"; [[8, 6], [-10, 10], [12, -10]].forEach(([a, b]) => x2.fillRect(x + a, y + b, 6, 2)); } // 갈라진 결
-    if (tops[i]) { // 재료 조각 몇 개 + 가운데 큰 것 하나
-      x2.fillStyle = itemCol(tops[i]); [[-14, 6], [12, 8], [6, -14]].forEach(([a, b]) => { x2.fillStyle = O; x2.fillRect(x + a - 1, y + b - 1, 7, 7); x2.fillStyle = itemCol(tops[i]); x2.fillRect(x + a, y + b, 5, 5); });
-      workTopDraw(x2, tops[i], x, y + 2, 28);
+  if (w.phase === "make" && w.step === "cut") { // 넓게 밀어 둔 반죽
+    const O = "#3B2A1A";
+    x2.fillStyle = O; x2.beginPath(); x2.roundRect(42, 80, 276, 124, 18); x2.fill();
+    x2.fillStyle = "#EBCB94"; x2.beginPath(); x2.roundRect(44, 82, 272, 120, 16); x2.fill();
+    x2.fillStyle = "#F5DDB0"; x2.fillRect(60, 88, 120, 4); x2.fillRect(200, 190, 90, 3);
+    x2.fillStyle = "rgba(255,255,255,0.4)"; for (let i = 0; i < 18; i++) x2.fillRect(52 + (i * 71) % 256, 90 + (i * 37) % 104, 2, 2);
+    WORK_COOKIES.forEach(([x, y], i) => { const c = w.cookies[i]; if (c) { x2.fillStyle = "rgba(59,42,26,0.18)"; x2.save(); x2.translate(x, y); cutterPath(x2, c.shape); x2.fill(); x2.restore(); x2.save(); x2.translate(x, y); x2.lineJoin = "round"; x2.strokeStyle = "#C9A46A"; x2.lineWidth = 3; cutterPath(x2, c.shape); x2.stroke(); x2.restore(); } });
+    if (w.press && now - w.press.t0 < 380) { // 틀이 꾹 눌렸다 올라간다
+      const t = (now - w.press.t0) / 380, lift = Math.abs(Math.sin(t * Math.PI)) < 0.5 ? (1 - Math.sin(t * Math.PI)) * 14 : (1 - Math.sin(t * Math.PI)) * 14;
+      x2.save(); x2.translate(w.press.x, w.press.y - lift); drawCutter(x2, w.press.shape); x2.restore();
     }
+    return;
+  }
+  WORK_COOKIES.forEach(([x, y], i) => {
+    const c = w.phase === "pick" ? { shape: "O" } : w.cookies[i];
+    if (!c) return;
+    drawCookieShape(x2, x, y, c.shape, baked, c.top, c.face, 1);
+  });
+}
+function workDrawDeco(x2, W, H, now) { // 진저브레드 꾸미기: 지금 쿠키를 크게 + 옆에 다른 쿠키 작게
+  const w = work, list = manIdx(), cur = w.cookies[list[w.deco]];
+  x2.fillStyle = "#F4ECDD"; x2.beginPath(); x2.roundRect(70, 14, 220, 206, 18); x2.fill(); // 종이 호일
+  x2.fillStyle = "rgba(59,42,26,0.12)"; x2.beginPath(); x2.ellipse(180, 206, 70, 8, 0, 0, Math.PI * 2); x2.fill();
+  const PIPE_MS = 750, PIPE_BOX = { e: [-8, 8, -21], n: [-3, 3, -17.5], m: [-7, 7, -13.5], b: [-10, 10, 0] }; // 부위별 짜는 자리 (쿠키 좌표)
+  const pp = w.pipe && now - w.pipe.t0 < PIPE_MS && cur.face[w.pipe.part] === w.pipe.idx ? w.pipe : null;
+  if (!pp) drawCookieShape(x2, 180, 120, "M", true, null, cur.face, 3.1);
+  else { // 짜는 중: 이 부위만 왼쪽부터 조금씩 나타나고, 그 끝에 짤주머니
+    const t = (now - pp.t0) / PIPE_MS, [u0, u1, uy] = PIPE_BOX[pp.part], S = 3.1;
+    const rest = { ...cur.face, [pp.part]: 0 }, only = { e: 0, n: 0, m: 0, b: 0, [pp.part]: pp.idx };
+    drawCookieShape(x2, 180, 120, "M", true, null, rest, S);
+    const xa = 180 + u0 * S, xb = 180 + u1 * S, px = xa + (xb - xa) * t;
+    x2.save(); x2.beginPath(); x2.rect(xa - 12, 120 + (uy - 14) * S, px - xa + 12, 28 * S); x2.clip();
+    x2.translate(180, 120); x2.scale(S, S); drawGingerFace(x2, only, true); x2.restore();
+    const py = 120 + uy * S + Math.sin(t * Math.PI * 4) * 3;
+    x2.save(); x2.translate(px, py); x2.rotate(0.65); x2.scale(0.8, 0.8); // 짤주머니: 쇠 깍지 + 하얀 아이싱이 든 비닐
+    x2.fillStyle = "#3B2A1A"; x2.beginPath(); x2.moveTo(0, 0); x2.lineTo(-7, -14); x2.lineTo(7, -14); x2.closePath(); x2.fill();
+    x2.fillStyle = "#C3CAD3"; x2.beginPath(); x2.moveTo(0, -2); x2.lineTo(-5, -13); x2.lineTo(5, -13); x2.closePath(); x2.fill();
+    x2.fillStyle = "#3B2A1A"; x2.beginPath(); x2.moveTo(-9, -13); x2.lineTo(9, -13); x2.lineTo(15, -48); x2.quadraticCurveTo(0, -56, -15, -48); x2.closePath(); x2.fill();
+    x2.fillStyle = "#F4F7FB"; x2.beginPath(); x2.moveTo(-7, -15); x2.lineTo(7, -15); x2.lineTo(12, -46); x2.quadraticCurveTo(0, -53, -12, -46); x2.closePath(); x2.fill();
+    x2.fillStyle = "rgba(255,255,255,0.9)"; x2.fillRect(-6, -42, 3, 22); x2.fillStyle = "#D9DEE6"; x2.fillRect(4, -40, 3, 20);
+    x2.fillStyle = "#E58FA6"; x2.fillRect(-13, -52, 26, 4); // 묶은 끈
+    x2.restore();
+  }
+  list.forEach((ci, k) => { // 다른 진저브레드 (작게, 지금 것은 노란 테두리)
+    const sx = 30, sy = 40 + k * 56;
+    if (sy > H - 30) return;
+    if (k === w.deco) { x2.strokeStyle = "#E0A000"; x2.lineWidth = 3; x2.strokeRect(sx - 24, sy - 26, 48, 52); }
+    drawCookieShape(x2, sx, sy, "M", true, null, w.cookies[ci].face, 0.7);
   });
 }
 function workDrawOven(x2, W, H, now) {
   const w = work, t = Math.min(1, (now - w.ovenT0) / WORK_OVEN_MS), O = "#3B2A1A";
-  // 오븐 몸통 (스테인리스)
   x2.fillStyle = O; x2.fillRect(46, 10, 268, 212);
   x2.fillStyle = "#B8BCC3"; x2.fillRect(48, 12, 264, 208);
   x2.fillStyle = "#D3D6DB"; x2.fillRect(48, 12, 264, 6);
-  // 위 조작판: 다이얼 2개 + 불빛
   x2.fillStyle = "#8F949C"; x2.fillRect(58, 22, 244, 26);
   [[96, 35], [140, 35]].forEach(([dx, dy], i) => { x2.fillStyle = O; x2.beginPath(); x2.arc(dx, dy, 10, 0, Math.PI * 2); x2.fill(); x2.fillStyle = "#E6E8EB"; x2.beginPath(); x2.arc(dx, dy, 8, 0, Math.PI * 2); x2.fill(); const a = -Math.PI / 2 + (i ? t * 5 : 1.2); x2.fillStyle = O; x2.fillRect(dx + Math.cos(a) * 5 - 1, dy + Math.sin(a) * 5 - 1, 3, 3); });
   x2.fillStyle = Math.floor(now / 400) % 2 ? "#FF8A3D" : "#FFB36B"; x2.fillRect(272, 31, 14, 8);
-  // 문 + 창
   x2.fillStyle = O; x2.fillRect(66, 58, 228, 140); x2.fillStyle = "#9DA2AA"; x2.fillRect(68, 60, 224, 136);
   x2.fillStyle = O; x2.fillRect(86, 74, 188, 94);
   const glow = 0.55 + 0.15 * Math.sin(now / 180);
   x2.fillStyle = `rgba(255,${Math.round(150 + 40 * glow)},70,1)`; x2.fillRect(88, 76, 184, 90);
-  x2.fillStyle = `rgba(255,236,170,${0.25 + 0.2 * glow})`; x2.fillRect(88, 76, 184, 10); // 위 열선 빛
-  x2.fillStyle = "#C0392B"; for (let i = 0; i < 6; i++) x2.fillRect(94 + i * 30, 78, 18, 3); // 열선
-  // 창 안: 팬 위 빵 (반쯤 지나면 노릇하게)
+  x2.fillStyle = `rgba(255,236,170,${0.25 + 0.2 * glow})`; x2.fillRect(88, 76, 184, 10);
+  x2.fillStyle = "#C0392B"; for (let i = 0; i < 6; i++) x2.fillRect(94 + i * 30, 78, 18, 3);
   const baked = t > 0.55;
   x2.save(); x2.beginPath(); x2.rect(88, 76, 184, 90); x2.clip();
   x2.fillStyle = "#6E7279"; x2.fillRect(92, 146, 176, 8);
   if (w.kind === "salt") [[126, 128], [176, 128], [226, 128]].forEach(([x, y]) => x2.drawImage(saltBreadSprite(3, baked), x - 26, y - 22, 52, 52));
-  else [[112, 136], [150, 136], [188, 136], [226, 136]].forEach(([x, y], i) => { x2.fillStyle = baked ? "#C98A45" : "#EBCB94"; x2.beginPath(); x2.ellipse(x, y, 16, 7, 0, 0, Math.PI * 2); x2.fill(); const tp = w.cookies.filter(Boolean)[i]; if (tp) { x2.fillStyle = itemCol(tp); x2.fillRect(x - 4, y - 4, 8, 4); } });
+  else w.cookies.slice(0, 4).forEach((c, i) => { if (c) drawCookieShape(x2, 120 + i * 40, 128, c.shape, baked, c.top, null, 0.5); });
   x2.fillStyle = `rgba(255,170,60,${0.18 + 0.1 * glow})`; x2.fillRect(88, 76, 184, 90);
   x2.restore();
-  x2.fillStyle = "rgba(255,255,255,0.25)"; x2.fillRect(96, 80, 40, 4); x2.fillRect(96, 88, 20, 3); // 유리 반사
-  // 손잡이
+  x2.fillStyle = "rgba(255,255,255,0.25)"; x2.fillRect(96, 80, 40, 4); x2.fillRect(96, 88, 20, 3);
   x2.fillStyle = O; x2.fillRect(96, 176, 168, 10); x2.fillStyle = "#E6E8EB"; x2.fillRect(98, 178, 164, 6);
-  // 굽는 시간 막대
   x2.fillStyle = O; x2.fillRect(96, 204, 168, 10); x2.fillStyle = "#F1E7DA"; x2.fillRect(98, 206, 164, 6);
   x2.fillStyle = "#F08A24"; x2.fillRect(98, 206, 164 * t, 6);
 }
@@ -7421,28 +7663,26 @@ function cakeSprite(tops) {
   if (workSpriteCache[key]) return workSpriteCache[key];
   const cv = document.createElement("canvas"); cv.width = 26; cv.height = 26; const x = cv.getContext("2d");
   const O = "#3B2A1A", b = (c, r, w, h, col) => { x.fillStyle = col; x.fillRect(c, r, w, h); };
-  b(2, 22, 22, 2, O); b(3, 21, 20, 1, "#FFFFFF");               // 받침
-  b(3, 11, 20, 10, O); b(4, 12, 18, 9, "#FFF7EC"); b(17, 12, 5, 9, "#F1E3CF"); // 옆면
+  b(2, 22, 22, 2, O); b(3, 21, 20, 1, "#FFFFFF");
+  b(3, 11, 20, 10, O); b(4, 12, 18, 9, "#FFF7EC"); b(17, 12, 5, 9, "#F1E3CF");
   b(4, 20, 18, 1, "#FFFFFF");
-  b(4, 8, 18, 1, O); b(3, 9, 20, 3, O); b(4, 9, 18, 3, "#FFFDF8");             // 윗면
+  b(4, 8, 18, 1, O); b(3, 9, 20, 3, O); b(4, 9, 18, 3, "#FFFDF8");
   (tops || []).slice(0, 10).forEach((t) => { const c = Math.round(13 + t.x / 100 * 7), r = Math.round(10 + t.y / 100 * 1.4); b(c - 1, r - 2, 3, 3, itemCol(t.id)); b(c - 1, r - 2, 1, 1, "rgba(255,255,255,0.6)"); });
   workSpriteCache[key] = cv;
   return cv;
 }
-function cookieTraySprite(tops) {
-  const key = "c" + (tops || []).join(",");
+function cookieTraySprite(tops) { // 진열장 쿠키: 앞의 세 개를 모양대로 (예전 글자: 재료 id만, 새 글자: {shape, top, face})
+  const list = (tops || []).map((t) => (typeof t === "string" ? { shape: "O", top: t } : t)).filter(Boolean);
+  const key = "c" + list.map((c) => c.shape + (c.top || "-") + (c.face ? c.face.e + "" + c.face.n + c.face.m + c.face.b : "")).join(",");
   if (workSpriteCache[key]) return workSpriteCache[key];
-  const cv = document.createElement("canvas"); cv.width = 26; cv.height = 26; const x = cv.getContext("2d");
-  const O = "#3B2A1A", list = (tops || []).filter(Boolean);
-  [[7, 17], [19, 17], [13, 10]].forEach(([cx, cy], i) => {
-    x.fillStyle = O; x.beginPath(); x.arc(cx, cy, 6.5, 0, Math.PI * 2); x.fill();
-    x.fillStyle = "#C98A45"; x.beginPath(); x.arc(cx, cy, 5.5, 0, Math.PI * 2); x.fill();
-    x.fillStyle = "#E0A866"; x.fillRect(cx - 3, cy - 3, 3, 2);
-    const tp = list[i];
-    if (tp) { x.fillStyle = itemCol(tp); x.fillRect(cx - 1, cy - 1, 3, 3); x.fillRect(cx + 2, cy + 2, 2, 2); }
-  });
-  workSpriteCache[key] = cv;
-  return cv;
+  const cv = document.createElement("canvas"); cv.width = 52; cv.height = 52; const x = cv.getContext("2d");
+  const show = (list.length ? list : [{ shape: "O" }, { shape: "O" }, { shape: "O" }]).slice(0, 3);
+  while (show.length < 3) show.push({ shape: "O" });
+  [[14, 35], [38, 35], [26, 17]].forEach(([cx, cy], i) => drawCookieShape(x, cx, cy, show[i].shape, true, null, show[i].face || null, 0.36));
+  show.forEach((c, i) => { if (c.top && c.shape !== "M") { const [cx, cy] = [[14, 35], [38, 35], [26, 17]][i]; x.fillStyle = itemCol(c.top); x.fillRect(cx - 2, cy - 2, 4, 4); x.fillRect(cx + 3, cy + 2, 3, 3); } });
+  const out = document.createElement("canvas"); out.width = 26; out.height = 26; const o = out.getContext("2d"); o.drawImage(cv, 0, 0, 26, 26);
+  workSpriteCache[key] = out;
+  return out;
 }
 
 $("closeWork").addEventListener("click", () => $("work").classList.add("hidden"));
