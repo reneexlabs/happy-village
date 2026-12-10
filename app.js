@@ -6532,34 +6532,46 @@ function drawToastIng(x2, cx, cy, id, prog, S) {
   x2.restore();
 }
 // 옆에서 본 토스트: 아래 식빵 → 속 → 위 식빵. layers는 아래부터
-function drawToastSide(x2, cx, baseY, layers, W, alphaOf) { // alphaOf(i): 층마다 진하기 (아직 안 올린 층은 흐리게)
-  const P = Math.max(2, Math.round(W / 24));
+function drawToastSide(x2, cx, baseY, layers, W, alphaOf) { // alphaOf(i): 층마다 진하기 (아직 안 올린 층은 흐리게). 층마다 테두리를 둘러 한눈에 구분되게
+  const P = Math.max(2, Math.round(W / 24)), O = "#3B2A1A";
   let y = baseY;
   layers.forEach((id, i) => {
     const k = toastIng(id);
     x2.globalAlpha = alphaOf ? alphaOf(i) : 1;
-    if (id === "bread") {
-      x2.fillStyle = "#8A5A2B"; x2.fillRect(cx - W / 2, y - P * 5, W, P * 5);
-      x2.fillStyle = "#F2C27A"; x2.fillRect(cx - W / 2 + P, y - P * 4, W - P * 2, P * 3);
-      x2.fillStyle = "#FFE6B0"; x2.fillRect(cx - W / 2 + P * 2, y - P * 4, W - P * 4, P);
-      y -= P * 5;
-    } else if (id === "egg") {
-      x2.fillStyle = "#F0E6CC"; x2.fillRect(cx - W / 2 - P, y - P * 3, W + P * 2, P * 3);
-      x2.fillStyle = "#FFFFFF"; x2.fillRect(cx - W / 2, y - P * 3, W, P * 2);
-      x2.fillStyle = "#FFD23F"; x2.fillRect(cx - P * 3, y - P * 4, P * 6, P * 2);
-      y -= P * 3;
-    } else if (id === "ham") {
-      x2.fillStyle = k.dark; x2.fillRect(cx - W / 2 - P, y - P * 3, W + P * 2, P * 3);
-      x2.fillStyle = k.col; x2.fillRect(cx - W / 2, y - P * 3, W, P * 2);
-      y -= P * 3;
-    } else if (id === "cheese") {
-      x2.fillStyle = k.dark; x2.fillRect(cx - W / 2 - P * 2, y - P * 2, W + P * 4, P * 2); x2.fillRect(cx - W / 2 - P * 2, y, P * 2, P * 2); x2.fillRect(cx + W / 2, y, P * 2, P * 2);
-      x2.fillStyle = k.col; x2.fillRect(cx - W / 2 - P, y - P * 2, W + P * 2, P);
-      y -= P * 2;
-    } else {
-      x2.fillStyle = k.dark; x2.fillRect(cx - W / 2 - P, y - P * 3, W + P * 2, P * 3);
-      x2.fillStyle = k.col; for (let i = 0; i < W / P + 2; i += 2) x2.fillRect(cx - W / 2 - P + i * P, y - P * 3 + (i % 4 ? 0 : P), P, P * 2);
-      y -= P * 3;
+    if (id === "bread") { // 식빵: 갈색 껍질 + 연한 속, 윗면은 둥글게
+      const h = P * 5;
+      x2.fillStyle = O; x2.fillRect(cx - W / 2 - P, y - h, W + P * 2, h); x2.fillRect(cx - W / 2, y - h - P, W, P);
+      x2.fillStyle = "#8A5A2B"; x2.fillRect(cx - W / 2, y - h, W, h);
+      x2.fillStyle = "#F2C27A"; x2.fillRect(cx - W / 2 + P, y - h + P, W - P * 2, h - P * 2);
+      x2.fillStyle = "#FFE6B0"; x2.fillRect(cx - W / 2 + P * 2, y - h + P, W - P * 4, P);
+      y -= h + P;
+    } else if (id === "egg") { // 달걀 프라이: 하얀 흰자 + 가운데 큰 노른자
+      const h = P * 4;
+      x2.fillStyle = O; x2.fillRect(cx - W / 2 - P * 2, y - h, W + P * 4, h);
+      x2.fillStyle = "#FFFFFF"; x2.fillRect(cx - W / 2 - P, y - h + P, W + P * 2, h - P * 2);
+      x2.fillStyle = O; x2.fillRect(cx - P * 5, y - h - P * 2, P * 10, P * 3);
+      x2.fillStyle = "#FFC21A"; x2.fillRect(cx - P * 4, y - h - P, P * 8, P * 3); x2.fillRect(cx - P * 3, y - h - P * 2 + P, P * 6, P);
+      x2.fillStyle = "#FFE680"; x2.fillRect(cx - P * 3, y - h - P, P * 2, P);
+      y -= h;
+    } else if (id === "ham") { // 햄: 진분홍, 위에 연한 줄
+      const h = P * 4;
+      x2.fillStyle = O; x2.fillRect(cx - W / 2 - P * 2, y - h, W + P * 4, h);
+      x2.fillStyle = "#E8457A"; x2.fillRect(cx - W / 2 - P, y - h + P, W + P * 2, h - P * 2);
+      x2.fillStyle = "#FF9BBF"; x2.fillRect(cx - W / 2 + P, y - h + P, W - P * 2, P);
+      x2.fillStyle = "#A80F3C"; x2.fillRect(cx - W / 2 + P, y - P * 2, W - P * 2, P);
+      y -= h;
+    } else if (id === "cheese") { // 치즈: 주황, 양옆으로 흘러내린다
+      const h = P * 3;
+      x2.fillStyle = O; x2.fillRect(cx - W / 2 - P * 3, y - h, W + P * 6, h); x2.fillRect(cx - W / 2 - P * 3, y, P * 3, P * 2); x2.fillRect(cx + W / 2, y, P * 3, P * 2);
+      x2.fillStyle = "#FFB000"; x2.fillRect(cx - W / 2 - P * 2, y - h + P, W + P * 4, h - P); x2.fillRect(cx - W / 2 - P * 2, y, P * 2, P); x2.fillRect(cx + W / 2, y, P * 2, P);
+      x2.fillStyle = "#FFE05C"; x2.fillRect(cx - W / 2, y - h + P, W, P);
+      y -= h;
+    } else { // 양배추: 초록, 들쭉날쭉
+      const h = P * 4;
+      x2.fillStyle = O; x2.fillRect(cx - W / 2 - P * 2, y - h, W + P * 4, h);
+      x2.fillStyle = "#3E8A2E"; x2.fillRect(cx - W / 2 - P, y - h + P, W + P * 2, h - P * 2);
+      x2.fillStyle = "#9EDC86"; for (let j = 0; j < (W + P * 2) / P; j += 2) x2.fillRect(cx - W / 2 - P + j * P, y - h + P + (j % 4 ? P : 0), P, P);
+      y -= h;
     }
   });
   x2.globalAlpha = 1;
@@ -6574,7 +6586,7 @@ const serveOrderCache = {};
 function toastOrderPic(menu) { // 말풍선용 완성 토스트 그림 (48×48)
   if (serveOrderCache[menu.name]) return serveOrderCache[menu.name];
   const cv = document.createElement("canvas"); cv.width = 48; cv.height = 48;
-  drawToastSide(cv.getContext("2d"), 24, 44, toastLayers(menu.ings, true), 40);
+  drawToastSide(cv.getContext("2d"), 24, 46, toastLayers(menu.ings, true), 36);
   serveOrderCache[menu.name] = cv;
   return cv;
 }
@@ -6654,13 +6666,13 @@ function serveRender() {
     head.textContent = v.regular ? `늘 먹던 ${v.order.name}요!` : `${v.order.name} ${v.line}`;
     const card = document.createElement("div"); card.className = "serve-card";
     const lab = document.createElement("div"); lab.className = "lab"; lab.textContent = v.regular ? (v.hidden ? "기억해서 만들어요!" : "잠깐만 보여요") : "이렇게 만들어요";
-    const cv = document.createElement("canvas"); cv.className = "serve-ordercv"; cv.width = 170; cv.height = 104;
+    const cv = document.createElement("canvas"); cv.className = "serve-ordercv"; cv.width = 170; cv.height = 122;
     const x2 = cv.getContext("2d"), layers = toastLayers(v.order.ings, true), done = toastLayerDone(v);
-    if (v.hidden) { x2.fillStyle = "#EADFC8"; x2.fillRect(45, 12, 80, 80); x2.fillStyle = "#8A5A33"; x2.font = "800 44px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("?", 85, 68); }
+    if (v.hidden) { x2.fillStyle = "#EADFC8"; x2.fillRect(45, 20, 80, 80); x2.fillStyle = "#8A5A33"; x2.font = "800 44px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("?", 85, 68); }
     else {
-      const P = 5, hs = layers.map((id) => id === "bread" ? P * 5 : id === "cheese" ? P * 2 : P * 3);
-      drawToastSide(x2, 95, 98, layers, 120, (i) => done[i] ? 1 : 0.3);
-      let y = 98; x2.font = "800 12px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center";
+      const P = 5, hs = layers.map((id) => id === "bread" ? P * 6 : id === "cheese" ? P * 3 : P * 4);
+      drawToastSide(x2, 95, 116, layers, 120, (i) => done[i] ? 1 : 0.35);
+      let y = 116; x2.font = "800 12px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center";
       layers.forEach((id, i) => { const cy = y - hs[i] / 2; x2.fillStyle = done[i] ? "#3DAA6E" : "#B49A7A"; x2.beginPath(); x2.arc(14, cy, 8, 0, Math.PI * 2); x2.fill(); x2.fillStyle = "#FFF"; x2.fillText(String(i + 1), 14, cy + 4); y -= hs[i]; });
     }
     card.append(lab, cv);
