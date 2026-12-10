@@ -3861,8 +3861,9 @@ function clickFacility(f) {
 }
 
 // 시설 열기: 사무소는 미션 대화, 게시판은 게시판 창, 나머지는 시설 카드
+const MISSION_ON = false; // 오늘의 미션(촌장 대화) 끔: 반 모아서 파티하는 수업이라 쓰지 않는다 (2026-12-10)
 function openFacility(f, asMission) {
-  if (f.id === "plaza") { startMissionDialog(); return; }
+  if (f.id === "plaza") { if (MISSION_ON) startMissionDialog(); return; }
   if (f.id === "cafe") { $("bakeTitle").textContent = f.name; openBake(); return; } // 마을 제빵소: 진저브레드 굽기 (창 제목은 시트의 이름)
   if (f.id === "photo" || f.id === "dessert" || f.id === "music") { enterGallery(f); return; } // 마을 미술관·디저트 전시관: 걸어 다니는 전시관 안으로
   if (f.board) openBoard(f);
@@ -3877,6 +3878,7 @@ function clickNpc(npc) {
 
 function openNpc(npc) {
   pendingNpc = null;
+  if (!MISSION_ON) { showHostTip(); return; } // 미션이 없으면 촌장은 도움말 한 줄만
   let seen = "";
   try { seen = localStorage.getItem(MISSION_SEEN_KEY) || ""; } catch (e) { /* 무시 */ }
   if (seen === todayStr()) {
@@ -3982,7 +3984,7 @@ function updateMission() {
   if (!dialog && $("dialog").classList.contains("hidden") && noModalOpen() && $("notice").classList.contains("fade")) {
     let seen = "";
     try { seen = localStorage.getItem(MISSION_SEEN_KEY) || ""; } catch (e) { /* 무시 */ }
-    if (seen !== todayStr() && Math.hypot(me.x - NPCS[0].x, me.y - NPCS[0].y) < TILE * 2.4) startMissionDialog();
+    if (MISSION_ON && seen !== todayStr() && Math.hypot(me.x - NPCS[0].x, me.y - NPCS[0].y) < TILE * 2.4) startMissionDialog();
   }
   // 목적지에 도착하면 반짝 효과와 함께 미션 카드가 열린다
   if (missionTarget && Math.hypot(me.x - missionTarget.doorX, me.y - missionTarget.doorY) < TILE * 2.2) {
