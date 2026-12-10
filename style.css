@@ -1217,16 +1217,19 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
 .serve-msg { min-height: 24px; margin: 8px 4px 4px; text-align: center; font-size: 15px; font-weight: 700; color: var(--choco); }
 .serve-msg.warn { color: #C0392B; }
 /* 큰 버튼 3개 (오락실 돔 버튼) */
-.serve-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; padding: 12px 6px 10px; background: var(--choco); border-radius: 18px; }
+.serve-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; padding: 14px 6px 16px; background: var(--choco); border-radius: 18px; }
 .serve-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .serve-slot.dim { opacity: 0.5; }
 .serve-slot.shake { animation: serveShake 0.35s; }
 @keyframes serveShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.serve-big { width: 84px; height: 84px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  background-image: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.55) 0 14px, transparent 15px); transition: transform 0.05s, box-shadow 0.05s; }
+.serve-big { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #2A1708; cursor: pointer; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; display: grid; place-items: center;
+  background-image: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.5) 0 12px, transparent 13px); transition: transform 0.05s, box-shadow 0.05s; }
+.serve-big canvas { width: 48px; height: 48px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
+.serve-waitbar { position: absolute; left: 30px; bottom: 44px; width: 110px; height: 8px; z-index: 3; background: rgba(74,46,20,0.35); border-radius: 4px; overflow: hidden; }
+.serve-waitbar i { display: block; height: 100%; width: 100%; background: #3DAA6E; transition: width 0.3s linear; }
+.serve-waitbar.hidden { display: none; }
 .serve-big:active, .serve-slot.shake .serve-big { transform: translateY(7px); box-shadow: 0 1px 0 #2A1708 !important; }
-.serve-slotbox { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 58px; border: 3px solid; border-radius: 12px; background: #FFF9EC; font-size: 14px; font-weight: 800; color: var(--choco); padding: 4px 2px; text-align: center; }
-.serve-slotbox canvas { width: 30px; height: 30px; image-rendering: pixelated; }
+
 .serve-hand { margin-top: 10px; height: 60px; width: 100%; border: 3px solid #4A2E14; border-radius: 18px; background: var(--butter-light); color: var(--choco); font-size: 21px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .serve-hand:active { transform: translateY(2px); }
 .serve-hand.hidden { display: none; }
@@ -1260,12 +1263,10 @@ h1 .ui-ico, h2 .ui-ico { width: 26px; height: 26px; vertical-align: -3px; }
   .serve-given { left: 150px; }
   .serve-wait { display: none; }
   .serve-cnt { display: none; }
-  .serve-big { width: 74px; height: 74px; }
-  .serve-slotbox { font-size: 13px; }
+  .serve-big { width: 86px; height: 86px; } .serve-big canvas { width: 44px; height: 44px; }
 }
 @media (max-height: 700px) { /* 키 작은 휴대폰: 큰 버튼까지 한 화면에 들어가게 */
   .serve-work { height: 112px; width: 269px; }
-  .serve-big { width: 64px; height: 64px; }
-  .serve-slotbox { min-height: 50px; font-size: 12px; } .serve-slotbox canvas { width: 26px; height: 26px; }
+  .serve-big { width: 78px; height: 78px; } .serve-big canvas { width: 40px; height: 40px; }
   .serve-shop { height: 192px; } .bake-card.serve { padding-bottom: 10px; }
 }
