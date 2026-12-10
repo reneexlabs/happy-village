@@ -7,7 +7,7 @@
   <!-- 즐겨찾기·탭 아이콘: 첫 화면의 단팥빵 캐릭터 (휴대폰 홈 화면용은 크림색 바탕) -->
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="style.css?v=20261209173042" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
+  <link rel="stylesheet" href="style.css?v=20261210185851" /> <!-- v: GitHub에 올릴 때마다 바뀐다 (휴대폰이 예전 파일을 쓰지 않게) -->
 </head>
 <body>
 
@@ -145,12 +145,39 @@
   <div id="bake" class="modal hidden">
     <div class="card bake-card">
       <button class="close-x" id="closeBake">✕</button>
-      <h2 id="bakeTitle">마을 제빵소</h2>
+      <h2 id="bakeTitle">소보로 빵집</h2>
       <div id="bakeTiers" class="bake-tiers hidden" aria-label="머랭 케이크 층"></div>
       <p id="bakeMsg" class="bake-msg"></p>
       <canvas id="bakeCanvas" width="360" height="230"></canvas>
       <div id="bakeInfo" class="bake-info"></div>
       <div id="bakeBtns" class="bake-btns"></div>
+      <!-- 손님 받기: 손님이 주문하면 재료를 넣고 구워서 건넨다 (빵집 알바 체험) -->
+      <div id="serve" class="serve hidden">
+        <button class="serve-shelfbtn" id="serveShelfBtn" type="button">내 선반</button>
+        <div class="serve-badge" id="serveBadge">오늘 판 빵 0</div>
+        <div class="serve-shop">
+          <div class="serve-lights"></div>
+          <div class="serve-sign">OPEN</div>
+          <div class="serve-shelf" id="serveShelf"></div>
+          <div class="serve-plant"></div>
+          <div class="serve-counter"></div>
+          <div class="serve-cust" id="serveCust"></div>
+          <div class="serve-wait" id="serveWait"></div>
+          <div class="serve-name" id="serveName"></div>
+          <div class="serve-cnt" id="serveCnt"></div>
+          <div class="serve-bub" id="serveBub"></div>
+          <div class="serve-given" id="serveGiven"></div>
+          <div class="serve-hearts" id="serveHearts"></div>
+        </div>
+        <div class="serve-lab" id="serveOvenLab">작업대 · 오븐 3칸</div>
+        <div class="serve-ovens" id="serveOvens"></div>
+        <button class="serve-hand" id="serveHand" type="button"></button>
+        <div class="serve-lab" id="serveIngLab">재료 · 눌러서 반죽 그릇에 넣어요</div>
+        <div class="serve-bowl" id="serveBowl"></div>
+        <canvas id="serveWork" class="serve-work hidden" width="360" height="170"></canvas>
+        <div class="serve-ings" id="serveIngs"></div>
+        <div class="serve-steps" id="serveSteps"></div>
+      </div>
     </div>
   </div>
 
@@ -283,6 +310,6 @@
   <!-- 알림 토스트 -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=20261209173042"></script>
+  <script src="app.js?v=20261210185851"></script>
 </body>
 </html>

@@ -47,7 +47,7 @@ const FACILITIES = [
   { id: "studio",  name: "마을 방송국", emoji: "📺", open: false,
     task: "홍보 영상을 만들어요.", link: "",
     roof: "#9FDCC2", wall: "#FBEFD7", c0: 31, r0: 24 },
-  { id: "cafe",    name: "마을 제빵소", emoji: "🥐", open: true,
+  { id: "cafe",    name: "소보로 빵집", emoji: "🥐", open: true,
     task: "진저브레드 쿠키를 구워요.", link: "",
     roof: "#C98A6B", wall: "#FBEFD7", c0: 13, r0: 17 },
   { id: "board",   name: "마을 게시판", emoji: "📌", open: true,
@@ -1765,7 +1765,7 @@ function playTone(kind) {
   if (!soundEnabled()) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const notes = kind === "mission" ? [659, 880] : kind === "dex" ? [523, 659, 784, 1047] : [523, 784];
+    const notes = kind === "mission" ? [659, 880] : kind === "dex" ? [523, 659, 784, 1047] : kind === "drop" ? [392] : kind === "ding" ? [784, 1047] : kind === "nope" ? [247] : [523, 784];
     notes.forEach((f, i) => {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
@@ -2895,7 +2895,7 @@ const friends = [
 /* ---------- 마을 설정(시트에서 바꿀 수 있는 값) ---------- */
 const VILLAGE_CFG = {
   missionName: "반죽 촌장",
-  missionLines: ["{닉네임}님, 반가워요!", "오늘 마을 제빵소가 문을 열었어요.", "진저브레드 쿠키를 구워 볼래요?"],
+  missionLines: ["{닉네임}님, 반가워요!", "오늘 소보로 빵집이 문을 열었어요.", "손님을 받아 볼래요?"],
   missionDest: "cafe",
   gatherOpen: true,    // 쉬는 시간 여부 (시트의 쉬는시간/쉬는시간표로 정해짐)
   restMin: 20,         // 한 사람이 같은 나무에서 다시 딸 수 있을 때까지(분)
@@ -6069,8 +6069,8 @@ function openBake() {
     whisk: 0, whiskAt: 0, cream: null, creamAt: 0, tops: [], topAt: [], drizzle: null, drizzleAt: 0, note: "", // 머랭 케이크
   };
   $("bake").classList.remove("hidden");
-  sendLeave(); // 제빵소에 들어가면 친구 화면에서 사라진다
-  bakeRender();
+  sendLeave(); // 빵집에 들어가면 친구 화면에서 사라진다
+  bake.step = "serve"; serveStart(bake); // 빵집은 손님 받기 하나로 (예전 굽기 화면은 쓰지 않는다)
   const loop = () => {
     if ($("bake").classList.contains("hidden")) { bake = null; sendMyPos(true); return; } // 나오면 다시 보인다
     bakeTick(performance.now());
@@ -6082,11 +6082,15 @@ function openBake() {
 function bakeRender() {
   if (!bake) return;
   const s = bake;
+  if (s.step === "start") s.step = "serve"; // 빵집은 손님 받기 하나 (선반에서 돌아와도 손님 받기로)
   const startWeigh = () => { s.step = "weigh"; s.ingIdx = 0; s.grams = s.recipe[0].start; s.needle = 0; s.touched = false; bakeRender(); };
   renderTiers(s); // 머랭 케이크: 1층 → 2층 → 3층 표시
   const card = $("bake").querySelector(".bake-card");
   if (card) card.classList.toggle("topping", s.kind === "meringue" && s.step === "topping");
   if (card) card.classList.toggle("shelf", s.step === "shelf"); // 선반 화면에서는 진열장만 크게
+  if (card) card.classList.toggle("serve", s.step === "serve"); // 손님 받기 화면
+  $("serve").classList.toggle("hidden", s.step !== "serve");
+  if (s.step === "serve") { serveRender(); return; }
   if (s.kind === "meringue" && meringueRender(s, startWeigh)) return;
   if (s.step === "start") {
     bakeUI("무엇을 구울까요?", "", [
@@ -6312,6 +6316,7 @@ function bakeTick(now) {
   };
   const drawSalt = (salt, baked, size) =>
     x2.drawImage(saltBreadSprite(salt, baked), w / 2 - size / 2, h / 2 - size / 2 + 8, size, size);
+  if (s.step === "serve") { serveTick(now); return; } // 손님 받기 화면
   if (s.kind === "meringue" && meringueTick(s, x2, w, h, now)) return; // 머랭 케이크 화면
   if (s.step === "start") { // 세 가지를 나란히
     x2.drawImage(cookieSprite("man", { eyes: true, buttons: true, mouth: true }, true), w / 2 - 172, h / 2 - 52, 104, 104);
@@ -6403,7 +6408,384 @@ function bakeTick(now) {
   }
 }
 
+/* ---------- 제빵소 · 손님 받기 (빵집 알바 체험) ----------
+   손님이 주문하면 재료를 그릇에 넣고 → 반죽을 두드리고 → 오븐에서 때맞춰 꺼내고 → (케이크는 층을 쌓고) → 건넨다.
+   실패 없음: 틀린 재료는 "안 들어가요", 탄 빵도 손님은 받아 준다(하트가 적을 뿐). 시간제한 없음.
+   가게 재료는 가게 것이라 가방에서 빼지 않는다. 판 빵 수·단골 기록은 이 기기에만 남는다. */
+const SERVE_MENU = [
+  { kind: "salt",     name: "소금빵",        ings: ["wheat", "butter", "milk", "salt"],  sprite: () => saltBreadSprite(3, true), knead: 5, roll: 3 },
+  { kind: "ginger",   name: "진저브레드 쿠키", ings: ["wheat", "butter", "egg", "sugar"], sprite: () => cookieSprite("man", { eyes: true, buttons: true, mouth: true }, true), knead: 5 },
+  { kind: "meringue", name: "머랭 케이크",    ings: ["egg", "sugar"],                    sprite: () => meringueSprite("fresh", ["strawberry"]), whisk: 5, stack: true },
+];
+// 케이크 층 쌓기(비시바시 햄버거처럼): 작업대 위 견본을 보고 아래부터 순서대로 층 칸을 누른다.
+// 단골 손님은 "기억력 도전": 견본이 3초 뒤 사라진다. 틀려도 실패는 없다. 걸린 시간을 알려 준다
+const SERVE_TOPS = ["strawberry", "blueberry", "cherry"];
+const SERVE_SHOW_MS = 3000;
+const SERVE_LAYERS = [ // 층 칸 8개: 크림 4 · 토핑 3 · 슈가파우더
+  ...CREAMS.map((c) => ({ id: c.id, type: "cream", name: c.name, sprite: () => meringueSprite(c.id, [], { noBase: true }) })),
+  ...SERVE_TOPS.map((id) => ({ id, type: "top", name: itemName(id), sprite: () => itemSprite(id) })),
+  { id: "sugar", type: "drizzle", name: "슈가파우더", sprite: () => itemSprite("sugar") },
+];
+const serveLayerName = (L) => (SERVE_LAYERS.find((x) => x.type === L.type && x.id === L.id) || { name: "" }).name;
+const SERVE_TRAY = ["wheat", "butter", "milk", "egg", "salt", "sugar", "strawberry", "chocolate"]; // 재료 선반 8칸
+const SERVE_GUESTS = [ // 마을 친구들이 돌아가며 온다
+  { name: "크림이", bread: "bun",       hex: COLORS[1].hex, prop: "ribbon" },
+  { name: "소라빵", bread: "croissant", hex: COLORS[3].hex, prop: null },
+  { name: "모카",   bread: "donut",     hex: COLORS[2].hex, prop: "scarf" },
+  { name: "꽈배기", bread: "loaf",      hex: COLORS[5].hex, prop: "santahat" },
+];
+const SERVE_LINES = ["하나 주세요!", "하나 부탁해요.", "오늘은 이걸로요!"];
+const SERVE_BAKE_MS = 5000;       // 이만큼 지나면 노릇하게 익는다
+const SERVE_BAKE_GOOD = [0.8, 1.18]; // 이 사이에 꺼내면 "딱 좋아요"
+const SERVE_GOAL = 5;             // 오늘 목표
+const serveKey = () => `happybread_serve_${CLASS}_${me.id || me.name || "guest"}`;
+function serveLoad() {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(serveKey()) || "null"); } catch (e) { /* 없으면 새로 */ }
+  if (!v || typeof v !== "object") v = {};
+  return { n: v.d === todayStr() ? (v.n | 0) : 0, visits: v.visits || {}, likes: v.likes || {} };
+}
+function serveSave(v) { try { localStorage.setItem(serveKey(), JSON.stringify({ d: todayStr(), n: v.n, visits: v.visits, likes: v.likes })); } catch (e) { /* 저장이 안 돼도 그대로 */ } }
+const serveSpriteCache = {};
+function serveGuestSprite(g, dir, frame, blink) { // 손님 전신 (40×48: 모자가 위로 솟아도 잘리지 않게)
+  const key = [g.name, dir, frame, blink ? 1 : 0].join("_");
+  if (serveSpriteCache[key]) return serveSpriteCache[key];
+  const cv = document.createElement("canvas");
+  cv.width = 40; cv.height = 48;
+  const x = cv.getContext("2d");
+  x.imageSmoothingEnabled = false;
+  drawBread(x, g.bread, g.hex, { head: g.prop }, 0, 8, 40, dir, frame, blink, false);
+  serveSpriteCache[key] = cv;
+  return cv;
+}
+function serveStart(s) {
+  const saved = serveLoad();
+  s.serve = { q: Math.floor(Math.random() * SERVE_GUESTS.length), order: null, bowl: [], ovens: [null, null, null],
+    phase: "order", n: saved.n, visits: saved.visits, likes: saved.likes, goalHit: saved.n >= SERVE_GOAL,
+    note: "", line: "", thanks: "", walk: 0, given: null, lastFrame: -1,
+    knead: 0, roll: 0, kneadAt: 0, stack: null, ready: null, regular: false };
+  serveNextGuest(s, true);
+}
+function serveOrderSprite(o) { return o.kind === "meringue" ? meringueSprite(o.cream, o.tops, { drizzle: o.drizzle || null }) : o.menu.sprite(); }
+function serveMakeOrder(v, kindWanted) {
+  let m = SERVE_MENU[Math.floor(Math.random() * SERVE_MENU.length)];
+  if (kindWanted) m = SERVE_MENU.find((x) => x.kind === kindWanted) || m;
+  else if (v.order && SERVE_MENU.length > 1) while (m.kind === v.order.kind) m = SERVE_MENU[Math.floor(Math.random() * SERVE_MENU.length)]; // 같은 주문이 연달아 오지 않게
+  const o = { kind: m.kind, menu: m, name: m.name, ings: m.ings.slice(), cream: null, tops: [], drizzle: null, layers: [] };
+  if (m.stack) { // 케이크: 크림·토핑·슈가파우더가 손님마다 바뀐다. 단골은 토핑을 하나 더 시킨다
+    const cream = CREAMS[Math.floor(Math.random() * CREAMS.length)];
+    o.cream = cream.id;
+    const tops = SERVE_TOPS.slice().sort(() => Math.random() - 0.5);
+    o.tops = tops.slice(0, v.regular ? 2 : 1);
+    o.drizzle = Math.random() < 0.5 ? "sugar" : null;
+    o.layers = [{ type: "cream", id: o.cream }, ...o.tops.map((id) => ({ type: "top", id }))];
+    if (o.drizzle) o.layers.push({ type: "drizzle", id: "sugar" });
+  }
+  return o;
+}
+function serveNextGuest(s, first) {
+  const v = s.serve;
+  if (!first) v.q = (v.q + 1) % SERVE_GUESTS.length;
+  const g = SERVE_GUESTS[v.q];
+  const visits = v.visits[g.name] | 0;
+  v.regular = visits >= 2; // 세 번째부터 단골
+  let fav = null;
+  if (v.regular && v.likes[g.name]) { const L = v.likes[g.name]; fav = Object.keys(L).sort((a, b) => L[b] - L[a])[0] || null; }
+  v.order = serveMakeOrder(v, fav);
+  v.bowl = []; v.phase = "order"; v.note = ""; v.given = null; v.knead = 0; v.roll = 0; v.stack = null; v.ready = null;
+  v.line = SERVE_LINES[Math.floor(Math.random() * SERVE_LINES.length)];
+  v.walk = performance.now() + 700; // 걸어 들어오는 동안
+  const cust = $("serveCust");
+  cust.classList.remove("out"); void cust.offsetWidth; cust.classList.add("in");
+  bakeRender();
+}
+function serveBowlDone(v) { return v.order.ings.every((id) => v.bowl.includes(id)); }
+function serveDoneOven(v) { return v.ovens.findIndex((o) => o && o.done && o.kind === v.order.kind); }
+function serveCanHand(v) { return v.phase !== "thanks" && (!!v.ready || (!v.order.menu.stack && serveDoneOven(v) >= 0)); }
+function servePhaseNo(v) { // 아래 띠 표시용
+  if (v.phase === "thanks" || serveCanHand(v)) return 4;
+  if (v.phase === "stack" || v.phase === "oven" || v.ovens.some((o) => o && o.kind === v.order.kind)) return 3;
+  if (v.phase === "knead" || v.bowl.length) return 2;
+  return 1;
+}
+function serveMini(sprite, cls) { const c = document.createElement("canvas"); c.width = sprite.width; c.height = sprite.height; const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(sprite, 0, 0); if (cls) c.className = cls; return c; }
+function serveGrade(k) { return k < SERVE_BAKE_GOOD[0] ? "raw" : k <= SERVE_BAKE_GOOD[1] ? "good" : "burnt"; }
+function serveRender() {
+  const s = bake, v = s && s.serve;
+  if (!v) return;
+  const g = SERVE_GUESTS[v.q], o = v.order, m = o.menu;
+  $("serveBadge").textContent = v.n >= SERVE_GOAL ? `오늘 판 빵 ${v.n} · 목표 달성!` : `오늘 판 빵 ${v.n} / ${SERVE_GOAL}`;
+  const shelf = $("serveShelf"); shelf.innerHTML = ""; SERVE_MENU.forEach((x) => shelf.appendChild(serveMini(x.sprite()))); // 진열장
+  const shop = $("serve").querySelector(".serve-shop");
+  shop.classList.toggle("lit", v.n >= SERVE_GOAL);   // 간판 불
+  shop.classList.toggle("plant", v.n >= 2);          // 화분
+  shop.classList.toggle("lights", v.n >= 8);         // 전구 줄
+  // 손님
+  const cust = $("serveCust");
+  cust.innerHTML = ""; cust.appendChild(serveGuestSprite(g, "down", 0, false)); v.lastFrame = -1;
+  $("serveName").textContent = `${v.regular ? "단골" : "손님"} · ${g.name}`;
+  const wait = $("serveWait");
+  wait.innerHTML = "";
+  for (let i = 1; i <= 2; i++) wait.appendChild(serveGuestSprite(SERVE_GUESTS[(v.q + i) % SERVE_GUESTS.length], "down", 0, false));
+  $("serveCnt").textContent = "다음 손님 2명";
+  // 말풍선
+  const bub = $("serveBub");
+  bub.innerHTML = "";
+  const sub = document.createElement("div"); sub.className = "sub";
+  if (v.phase === "thanks") {
+    bub.classList.remove("long");
+    bub.append(v.given && v.given.grade === "burnt" ? "조금 탔지만 고마워요!" : "고맙습니다!");
+    sub.style.fontSize = "16px"; sub.textContent = v.thanks;
+  } else {
+    const showing = v.phase === "stack" && v.stack && performance.now() < v.stack.showUntil;
+    const hidden = v.phase === "stack" && v.stack && !showing;
+    bub.append(showing ? "이 순서로 쌓아 주세요!" : hidden ? "순서 기억나죠?" : v.regular ? "또 왔어요! 늘 먹던 거요." : `${o.name} ${v.line}`);
+    bub.classList.toggle("long", showing);
+    if (showing) sub.append(v.regular ? "기억력 도전! 3초 뒤에 견본이 사라져요." : "작업대 견본을 보고 아래부터 눌러요."); // 견본은 작업대에 크게
+    else if (hidden) sub.append("아래 칸에서 순서대로 눌러요.");
+    else { sub.appendChild(serveMini(serveOrderSprite(o))); sub.append(o.ings.map((id) => serveName(id)).join(" · ")); }
+  }
+  bub.appendChild(sub);
+  const given = $("serveGiven");
+  given.classList.toggle("hidden", v.phase !== "thanks");
+  given.innerHTML = ""; if (v.phase === "thanks" && v.given) { const c = serveMini(v.given.sprite); c.style.transform = `rotate(${v.given.tilt || 0}deg)`; given.appendChild(c); }
+  // 오븐 3칸
+  const ovens = $("serveOvens");
+  ovens.innerHTML = "";
+  const doughReady = v.phase === "oven";
+  v.ovens.forEach((ov, i) => {
+    const d = document.createElement("div");
+    if (!ov) {
+      d.className = "serve-oven " + (doughReady ? "hint" : "empty");
+      d.textContent = doughReady ? "반죽을 여기에 올려요" : "비어 있어요";
+      if (doughReady) d.addEventListener("click", () => {
+        v.ovens[i] = { kind: o.kind, order: o, t0: performance.now(), done: false, grade: null };
+        v.phase = "bake"; v.note = ""; playTone("gather"); serveRender();
+      });
+    } else {
+      d.className = "serve-oven " + (ov.done ? "done" : "hot");
+      const c = serveMini(serveOrderSprite(ov.order)); c.className = "serve-bread"; d.appendChild(c);
+      const bar = document.createElement("div"); bar.className = "serve-bar"; const fill = document.createElement("i"); bar.appendChild(fill); d.appendChild(bar);
+      const t = document.createElement("span"); t.textContent = ov.done ? (ov.grade === "good" ? "딱 좋아요!" : ov.grade === "burnt" ? "조금 탔어요" : "조금 덜 익었어요") : "굽는 중"; d.appendChild(t);
+      if (!ov.done) d.addEventListener("click", () => { // 때맞춰 꺼내기
+        const k = (performance.now() - ov.t0) / SERVE_BAKE_MS;
+        if (k < 0.45) { v.note = "아직 하얘요. 조금만 더 기다려요."; serveRender(); return; }
+        ov.done = true; ov.grade = serveGrade(k); v.note = "";
+        playTone(ov.grade === "good" ? "ding" : "drop");
+        if (ov.order.menu.stack) { // 케이크: 층 쌓기로
+          v.ovens[v.ovens.indexOf(ov)] = null;
+          v.stack = { grade: ov.grade, placed: [], drop: null, note: "", t0: performance.now(), showUntil: v.regular ? performance.now() + SERVE_SHOW_MS : Infinity, shown: true };
+          v.phase = "stack";
+        }
+        serveRender();
+      });
+    }
+    ovens.appendChild(d);
+  });
+  // 건네기 버튼
+  const hand = $("serveHand");
+  const canHand = serveCanHand(v);
+  hand.className = "serve-hand" + (v.phase === "thanks" || canHand ? " go" : "");
+  hand.textContent = v.phase === "thanks" ? "다음 손님 받기 ▶" : canHand ? `${o.name} 건네기` : "건네기 · 다 만들면 켜져요";
+  hand.onclick = () => {
+    if (v.phase === "thanks") { // 손님이 나가고 다음 손님
+      const c = $("serveCust"); c.classList.remove("in"); c.classList.add("out");
+      hand.onclick = null; hand.className = "serve-hand";
+      setTimeout(() => { if (bake === s && s.step === "serve") serveNextGuest(s, false); }, 620);
+      return;
+    }
+    if (!serveCanHand(v)) return;
+    let grade, tilt = 0;
+    let secs = 0;
+    if (v.ready) { grade = v.ready.grade; tilt = v.ready.tilt; secs = v.ready.secs || 0; v.ready = null; }
+    else { const idx = serveDoneOven(v); grade = v.ovens[idx].grade; v.ovens[idx] = null; }
+    v.given = { sprite: serveOrderSprite(o), grade, tilt };
+    v.thanks = grade === "good" ? "딱 좋게 구웠네요!" : grade === "burnt" ? "다음엔 조금 일찍 꺼내 줘요." : "따끈따끈하네요 😊";
+    if (o.menu.stack && grade !== "burnt") v.thanks = secs ? `${secs}초 만에 예쁘게 쌓았네요!` : "순서대로 예쁘게 쌓았네요!";
+    v.phase = "thanks"; v.n += 1;
+    v.visits[g.name] = (v.visits[g.name] | 0) + 1;
+    v.likes[g.name] = v.likes[g.name] || {}; v.likes[g.name][o.kind] = (v.likes[g.name][o.kind] | 0) + 1;
+    serveSave(v);
+    const goalNow = v.n === SERVE_GOAL;
+    playTone(goalNow ? "dex" : "gather"); serveHearts(grade === "good" ? 7 : grade === "burnt" ? 1 : 3);
+    serveRender();
+    if (goalNow) $("serveBowl").textContent = `오늘 목표 ${SERVE_GOAL}개 달성! 간판에 불이 켜졌어요.`;
+  };
+  // 그릇 안내 줄
+  const bowl = $("serveBowl");
+  bowl.innerHTML = "";
+  if (v.phase === "thanks") bowl.textContent = `${o.name}을 건넸어요. 오늘 판 빵 ${v.n}개!`;
+  else if (v.phase === "knead") bowl.textContent = m.whisk ? "그릇을 톡톡 눌러 거품을 내요." : v.knead >= m.knead && m.roll ? "반죽을 눌러 돌돌 말아요." : "그릇을 톡톡 눌러 반죽해요.";
+  else if (v.phase === "oven") bowl.textContent = "반죽 완성! 오븐 칸을 눌러 올려요.";
+  else if (v.phase === "bake") bowl.textContent = v.note || "노릇해지면 오븐을 눌러 꺼내요. 빨간 칸에 들어가면 타요!";
+  else if (v.phase === "stack") bowl.textContent = v.stack.note || (v.stack.showUntil === Infinity ? "견본의 왼쪽(맨 아래 층)부터 차례로 눌러요." : performance.now() < v.stack.showUntil ? "순서를 잘 봐 두세요. 곧 사라져요!" : "기억한 순서대로 층을 눌러요. 틀려도 다시 도전하면 돼요.");
+  else if (canHand) bowl.textContent = "다 됐어요! 건네기를 눌러요.";
+  else if (v.bowl.length) { bowl.append("그릇: "); v.bowl.forEach((id) => bowl.appendChild(serveMini(itemSprite(id)))); if (v.note) { const n = document.createElement("span"); n.className = "note"; n.textContent = v.note; bowl.appendChild(n); } }
+  else bowl.textContent = v.note || "주문에 맞는 재료를 눌러요.";
+  // 작업대(반죽·층 쌓기) ↔ 재료 선반
+  const work = $("serveWork"), ings = $("serveIngs");
+  const onWork = v.phase === "knead" || v.phase === "stack" || (v.phase === "ready" && !!v.stack); // 다 쌓은 케이크는 건넬 때까지 보여 준다
+  const stacking = v.phase === "stack";
+  work.classList.toggle("hidden", !onWork); ings.classList.toggle("hidden", onWork && !stacking);
+  $("serve").classList.toggle("stacking", stacking); // 층 쌓는 동안은 오븐 줄을 접는다
+  work.height = v.phase === "stack" ? 200 : v.phase === "ready" ? 130 : 170; // 선반 3단이 들어갈 자리
+  $("serveIngLab").textContent = onWork ? (v.phase === "ready" ? "작업대 · 완성!" : stacking ? `작업대 · 층 쌓기 ${v.stack.placed.length}/${o.layers.length}` : (v.knead >= m.knead && m.roll ? `작업대 · 돌돌 말기 ${v.roll}/${m.roll}` : `작업대 · ${m.whisk ? "거품 내기" : "반죽하기"} ${v.knead}/${m.knead || m.whisk}`)) : v.phase === "thanks" ? "재료" : "재료 · 눌러서 반죽 그릇에 넣어요";
+  work.onclick = () => serveWorkTap(s);
+  ings.innerHTML = "";
+  if (stacking) { // 층 8칸: 기억한 순서대로 누른다
+    const st = v.stack, next = o.layers[st.placed.length], canTap = (st.showUntil === Infinity || performance.now() >= st.showUntil) && !st.drop;
+    SERVE_LAYERS.forEach((L) => {
+      const b = document.createElement("button"); b.type = "button";
+      const used = st.placed.some((p) => p.type === L.type && p.id === L.id);
+      b.className = "serve-ing" + (used ? " on" : "") + (canTap ? "" : " dim");
+      b.appendChild(serveMini(L.sprite()));
+      const t = document.createElement("span"); t.textContent = (used ? "✓ " : "") + L.name; b.appendChild(t);
+      b.addEventListener("click", () => {
+        if (!canTap || !next || used) return;
+        if (L.type !== next.type || L.id !== next.id) { st.note = "음, 그 층은 아니에요. 괜찮아요, 다시 도전!"; playTone("nope"); serveRender(); return; }
+        st.note = ""; st.drop = { type: L.type, id: L.id, t0: performance.now() }; playTone("drop"); serveRender();
+      });
+      ings.appendChild(b);
+    });
+    return serveSteps(v);
+  }
+  // 재료 8칸
+  const tapOK = v.phase === "order";
+  SERVE_TRAY.forEach((id) => {
+    const b = document.createElement("button"); b.type = "button";
+    const inBowl = v.bowl.includes(id), need = tapOK && o.ings.includes(id) && !inBowl;
+    b.className = "serve-ing" + (inBowl ? " on" : need ? " need" : "") + (tapOK ? "" : " dim");
+    b.appendChild(serveMini(itemSprite(id)));
+    const t = document.createElement("span"); t.textContent = (inBowl ? "✓ " : "") + serveName(id); b.appendChild(t);
+    b.addEventListener("click", () => {
+      if (!tapOK) return;
+      if (inBowl) { v.bowl = v.bowl.filter((x) => x !== id); v.note = ""; playTone("drop"); serveRender(); return; }
+      if (!o.ings.includes(id)) { v.note = `${serveName(id)}은(는) 안 들어가요.`; playTone("nope"); serveRender(); return; }
+      v.bowl.push(id); v.note = ""; playTone("drop");
+      if (serveBowlDone(v)) { v.phase = "knead"; v.knead = 0; v.roll = 0; v.kneadAt = 0; }
+      serveRender();
+    });
+    ings.appendChild(b);
+  });
+  serveSteps(v);
+}
+function serveSteps(v) { // 아래 단계 띠
+  const ph = servePhaseNo(v);
+  $("serveSteps").innerHTML = ["① 주문 보기", "② 재료·반죽", "③ 굽기", "④ 건네기"].map((t, i) => i + 1 === ph ? `<b>${t}${ph === 4 && v.phase === "thanks" ? " ✓" : ""}</b>` : `<span>${t}</span>`).join("");
+}
+function serveWorkTap(s) { // 작업대를 눌렀을 때: 반죽 두드리기 / 돌돌 말기 / 층 떨어뜨리기
+  const v = s.serve, m = v.order.menu;
+  if (v.phase === "knead") {
+    v.kneadAt = performance.now();
+    if (v.knead < (m.knead || m.whisk)) { v.knead++; playTone("drop"); }
+    else if (m.roll && v.roll < m.roll) { v.roll++; playTone("drop"); }
+    const done = v.knead >= (m.knead || m.whisk) && (!m.roll || v.roll >= m.roll);
+    if (done) { playTone("gather"); setTimeout(() => { if (bake === s && v.phase === "knead") { v.phase = "oven"; serveRender(); } }, 700); }
+    else serveRender();
+  }
+}
+function serveName(id) { const it = ITEMS.find((x) => x.id === id); return it ? (id === "wheat" ? "밀가루" : it.name) : id; }
+function serveHearts(n) {
+  const box = $("serveHearts");
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement("div"); h.className = "serve-heart";
+    h.style.left = (110 + Math.random() * 130) + "px"; h.style.top = (30 + Math.random() * 100) + "px";
+    h.style.animationDelay = (i * 0.1) + "s";
+    box.appendChild(h);
+    setTimeout(() => h.remove(), 2000);
+  }
+}
+function serveTick(now) {
+  const s = bake, v = s && s.serve;
+  if (!v) return;
+  // 오븐: 바는 노릇한 구간(초록)까지 차고, 더 두면 빨간 구간(탄다)
+  v.ovens.forEach((o, i) => {
+    if (!o) return;
+    const d = $("serveOvens").children[i];
+    if (!d) return;
+    const k = o.done ? (o.k || 0) : (now - o.t0) / SERVE_BAKE_MS;
+    if (!o.done) o.k = k;
+    const f = d.querySelector(".serve-bar i");
+    if (f) { f.style.width = Math.min(100, Math.round(k / 1.4 * 100)) + "%"; f.style.background = k > SERVE_BAKE_GOOD[1] ? "#C0392B" : k >= SERVE_BAKE_GOOD[0] ? "#3DAA6E" : "#F06C3C"; }
+    const br = d.querySelector(".serve-bread");
+    if (br) br.style.filter = k < 0.45 ? "brightness(1.25) saturate(0.6)" : k > SERVE_BAKE_GOOD[1] ? `brightness(${Math.max(0.45, 1 - (k - SERVE_BAKE_GOOD[1]) * 1.2)}) sepia(0.5)` : "";
+    if (!o.done) {
+      const t = d.querySelector("span");
+      const good = k >= SERVE_BAKE_GOOD[0] && k <= SERVE_BAKE_GOOD[1];
+      if (t) t.textContent = k > SERVE_BAKE_GOOD[1] ? "타고 있어요! 꺼내요!" : good ? "지금 꺼내요!" : "굽는 중";
+      d.classList.toggle("now", good);
+    }
+  });
+  if (v.phase === "stack" && v.stack.shown && now >= v.stack.showUntil) { v.stack.shown = false; serveRender(); } // 순서가 사라진다
+  // 작업대 그림
+  if (v.phase === "knead" || v.phase === "stack" || (v.phase === "ready" && v.stack)) serveWorkDraw(v, now);
+  // 손님 걸음·눈 깜빡임
+  const g = SERVE_GUESTS[v.q];
+  const walking = now < v.walk;
+  const frame = walking ? 1 + (Math.floor(now / 160) % 2) : 0;
+  const blink = !walking && (now % 3700) < 140;
+  const key = frame * 2 + (blink ? 1 : 0);
+  if (key !== v.lastFrame) {
+    v.lastFrame = key;
+    const cust = $("serveCust");
+    cust.innerHTML = "";
+    cust.appendChild(serveGuestSprite(g, walking ? "side" : "down", frame, blink));
+  }
+}
+function serveWorkDraw(v, now) {
+  const cv = $("serveWork"), x2 = cv.getContext("2d"), w = cv.width, h = cv.height, m = v.order.menu;
+  x2.imageSmoothingEnabled = false;
+  x2.clearRect(0, 0, w, h);
+  if (v.phase === "knead") {
+    const since = now - v.kneadAt;
+    if (m.whisk) drawWhiskBowl(x2, w, h, v.knead, v.kneadAt ? since : Infinity);
+    else if (m.roll && v.knead >= m.knead) drawSaltRoll(x2, w, h, v.roll);
+    else {
+      const squash = since < 160 ? 1 - 0.08 * Math.sin((since / 160) * Math.PI) : 1; // 누르면 그릇이 출렁
+      x2.save(); x2.translate(w / 2, h); x2.scale(1 / squash, squash); x2.translate(-w / 2, -h);
+      drawSaltBowl(x2, w, h, v.knead);
+      x2.restore();
+    }
+    return;
+  }
+  const st = v.stack, o = v.order;
+  if (!st) return;
+  const cx = w / 2, S = v.phase === "ready" ? 112 : 100, baseY = h - S - 2;
+  x2.fillStyle = "#E8DCC8"; x2.fillRect(cx - 84, h - 10, 168, 6); x2.fillStyle = "#C9B99C"; x2.fillRect(cx - 84, h - 6, 168, 4); // 접시
+  if (v.phase === "ready") { x2.drawImage(serveOrderSprite(o), cx - S / 2, baseY, S, S); return; } // 다 쌓은 케이크
+  if (now < st.showUntil) { // 견본: 아래 층부터 왼쪽 → 오른쪽. 다음에 누를 층은 노란 테두리
+    const n = o.layers.length, cell = Math.min(76, (w - 16) / n), x0 = cx - (cell * n) / 2;
+    x2.textAlign = "center"; x2.font = "700 12px Pretendard, 'Malgun Gothic', sans-serif";
+    o.layers.forEach((L, i) => {
+      const x = x0 + cell * i + cell / 2, sp = L.type === "cream" ? meringueSprite(L.id, [], { noBase: true }) : itemSprite(L.id);
+      if (i === st.placed.length && st.showUntil === Infinity) { x2.fillStyle = "#FFF3CF"; x2.fillRect(x - cell / 2 + 2, 2, cell - 4, 68); x2.strokeStyle = "#E0A000"; x2.lineWidth = 3; x2.strokeRect(x - cell / 2 + 2, 2, cell - 4, 68); }
+      x2.globalAlpha = i < st.placed.length ? 0.35 : 1; // 쌓은 층은 흐리게
+      x2.drawImage(sp, x - 20, L.type === "cream" ? 2 : 10, 40, 40);
+      x2.fillStyle = "#5B3A1E"; x2.fillText(serveLayerName(L), x, 62);
+      x2.globalAlpha = 1;
+      if (i < n - 1) { x2.fillStyle = "#B49A7A"; x2.fillText("→", x + cell / 2, 36); }
+    });
+    if (st.showUntil !== Infinity) { const left = (st.showUntil - now) / SERVE_SHOW_MS; x2.fillStyle = "#F6E3C2"; x2.fillRect(30, 72, w - 60, 6); x2.fillStyle = "#F6C244"; x2.fillRect(30, 72, (w - 60) * left, 6); } // 사라지기까지
+  }
+  const cream = st.placed.find((p) => p.type === "cream"), tops = st.placed.filter((p) => p.type === "top").map((p) => p.id), dz = st.placed.find((p) => p.type === "drizzle");
+  x2.drawImage(meringueSprite(cream ? cream.id : null, tops, { drizzle: dz ? "sugar" : null }), cx - S / 2, baseY, S, S); // 지금까지 쌓인 것
+  if (st.drop) { // 고른 층이 위에서 내려와 얹힌다
+    const k = Math.min(1, (now - st.drop.t0) / 280), topY = -40;
+    const endY = st.drop.type === "cream" ? baseY : baseY - 12;
+    const y = topY + (endY - topY) * k * k;
+    if (st.drop.type === "cream") x2.drawImage(meringueSprite(st.drop.id, [], { noBase: true }), cx - S / 2, y, S, S);
+    else x2.drawImage(itemSprite(st.drop.id), cx - 20, y, 40, 40);
+    if (k >= 1) {
+      st.placed.push({ type: st.drop.type, id: st.drop.id }); st.drop = null;
+      if (st.placed.length >= o.layers.length) { v.ready = { grade: st.grade, tilt: 0, secs: Math.round((now - st.t0) / 100) / 10 }; v.phase = "ready"; playTone("ding"); }
+      else playTone("gather");
+      setTimeout(() => serveRender(), 0);
+    }
+  }
+}
+
 $("closeBake").addEventListener("click", () => $("bake").classList.add("hidden"));
+$("serveShelfBtn").addEventListener("click", () => { if (bake) { bake.step = "shelf"; bakeRender(); } }); // 내가 구운 빵 선반
 
 /* ---------- 재료 도감 창 ---------- */
 let dexTab = "items";
