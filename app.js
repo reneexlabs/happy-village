@@ -5080,7 +5080,7 @@ let rippleGame = null; // { got, filled, misses, speed, tol, waveT0, gapUntil, m
 let myFloatPos = null; // 내 찌 자리 (화면 좌표, drawRod가 매 프레임 적는다)
 
 function needsRipple(got) {
-  return !!(!REDUCED && got.fish); // 물고기는 모두 (재료는 지금처럼 한 번에)
+  return false; // 동그라미 과녁은 쓰지 않는다: 찌가 쏙 잠기면 당기기 한 번으로 낚는다 (2026-12-11)
 }
 function startRipple(got) {
   const now = performance.now();
@@ -7123,6 +7123,8 @@ function workTap(px, py) { // 작업대 누르기
     const { cx, cy, rx, ry } = WORK_CAKE;
     const dx = (px - cx) / (rx - 12), dy = (py - cy) / (ry - 6);
     if (dx * dx + dy * dy > 1) return;
+    const hit = w.tops.map((t, i) => ({ i, d: Math.hypot(cx + t.x / 100 * (rx - 12) - px, cy + t.y / 100 * (ry - 6) - py) })).filter((o) => o.d < 18).sort((a, b) => a.d - b.d)[0];
+    if (hit) { const t = w.tops.splice(hit.i, 1)[0]; workGive(t.id); w.pop = { x: px, y: py, t0: now }; playTone("drop"); workRender(); return; } // 올린 재료를 다시 누르면 빠진다
     if (!w.sel) { workNote("아래에서 올릴 재료를 먼저 골라요."); return; }
     if (bagCount(w.sel) < 1) { workNote(`${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 다 썼어요. ${itemHint(w.sel)}.`); return; }
     if (w.tops.length >= workKind().max) { workNote("케이크가 가득 찼어요. 완성을 눌러요."); return; }
@@ -7148,7 +7150,7 @@ function workTap(px, py) { // 작업대 누르기
   // 쿠키: 고른 재료를 쿠키 하나에 올린다 (재료 1개 = 쿠키 1개)
   const i = WORK_COOKIES.findIndex(([x, y]) => Math.hypot(px - x, py - y) < 34);
   if (i < 0) return;
-  if (w.cookies[i]) { workNote("이 쿠키는 벌써 꾸몄어요. 다른 쿠키를 눌러요."); return; }
+  if (w.cookies[i]) { workGive(w.cookies[i]); w.cookies[i] = null; w.pop = { x: WORK_COOKIES[i][0], y: WORK_COOKIES[i][1], t0: now }; playTone("drop"); workRender(); return; } // 다시 누르면 빠진다
   if (!w.sel) { workNote("아래에서 올릴 재료를 먼저 골라요."); return; }
   if (bagCount(w.sel) < 1) { workNote(`${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 다 썼어요. ${itemHint(w.sel)}.`); return; }
   workUse(w.sel);
@@ -7156,7 +7158,7 @@ function workTap(px, py) { // 작업대 누르기
   playTone("drop"); workRender();
 }
 
-function workUndo() { // 케이크·쿠키: 마지막에 올린 걸 내려놓고 재료를 돌려받는다
+function workUndo() { // 케이크·쿠키: 마지막에 올린 걸 빼고 재료를 돌려받는다
   const w = work;
   if (w.kind === "cake" && w.tops.length) workGive(w.tops.pop().id);
   else if (w.kind === "cookie") { for (let i = 5; i >= 0; i--) if (w.cookies[i]) { workGive(w.cookies[i]); w.cookies[i] = null; break; } }
@@ -7219,9 +7221,9 @@ function workRender() {
   else if (w.phase === "pick") msg.textContent = k.id === "cake" ? "생크림 케이크 위에 모아 온 과일과 견과를 올려 꾸며요." : k.id === "salt" ? "반죽에 버터를 넣고 소금을 뿌려 오븐에 구워요." : "쿠키 반죽 위에 재료를 하나씩 올려 오븐에 구워요.";
   else if (w.phase === "oven") msg.textContent = "오븐에서 굽고 있어요. 창으로 지켜봐요.";
   else if (w.phase === "done") msg.textContent = k.id === "cake" ? "케이크 완성! 내 진열장에 놓았어요." : `${k.name}${josaOf(k.name, "이", "가").slice(-1)} 맛있게 구워졌어요! 내 진열장에 놓았어요.`;
-  else if (k.id === "cake") msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 놓을 자리를 케이크 위에서 눌러요.` : "올릴 재료를 고르고, 케이크 위 놓을 자리를 눌러요.";
+  else if (k.id === "cake") msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 놓을 자리를 눌러요. 올린 걸 다시 누르면 빠져요.` : "올릴 재료를 고르고, 케이크 위 놓을 자리를 눌러요.";
   else if (k.id === "salt") msg.textContent = !w.butter.every(Boolean) ? "반죽을 하나씩 눌러 버터를 쏙 넣어요." : !w.salted ? "소금을 골랐어요. 팬을 눌러 솔솔 뿌려요." : "준비 끝! 오븐에 넣어요.";
-  else msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 올릴 쿠키를 눌러요.` : "올릴 재료를 고르고, 쿠키를 눌러요.";
+  else msg.textContent = w.sel ? `${itemName(w.sel)}${josaOf(itemName(w.sel), "을", "를").slice(-1)} 올릴 쿠키를 눌러요. 다시 누르면 빠져요.` : "올릴 재료를 고르고, 쿠키를 눌러요.";
   // 아래 칸
   const need = $("workNeed"), tray = $("workTray"), btns = $("workBtns");
   need.innerHTML = ""; tray.innerHTML = ""; btns.innerHTML = "";
@@ -7260,11 +7262,9 @@ function workRender() {
       tray.appendChild(b);
     });
     if (k.id === "cake") {
-      btn("하나 내리기", "", workUndo, !w.tops.length);
-      btn("완성!", "primary", workFinish, !w.tops.length);
+      btn("완성!", "primary wide", workFinish, !w.tops.length);
     } else if (k.id === "cookie") {
-      btn("하나 내리기", "", workUndo, !w.cookies.some(Boolean));
-      btn("오븐에 넣기", "primary", workFinish);
+      btn("오븐에 넣기", "primary wide", workFinish);
     } else btn("오븐에 넣기", "primary wide", workFinish, !(w.salted && w.butter.every(Boolean)));
   } else if (w.phase === "done") {
     btn("하나 더 만들기", "primary", () => { work.phase = "pick"; work.sel = null; workRender(); });
@@ -9069,7 +9069,7 @@ function drawRod(x, y, now, bite, jerk, friend) {
   const fk = !friend && !bite && me.fishing && me.fishing.fakeAt ? (now - me.fishing.fakeAt) / 350 : -1;
   const nibble = fk >= 0 && fk < 1 ? Math.sin(Math.PI * fk) * 3 : 0;
   const bob = friend ? (REDUCED ? 0 : Math.sin((now + friend) / 260) * 1.5)
-    : bite ? Math.sin(now / 55) * 4 : Math.sin(now / 260) * 1.5 + nibble;
+    : bite ? 6 + Math.sin(now / 70) * 1.5 : Math.sin(now / 260) * 1.5 + nibble; // 물면 찌가 물속으로 쏙 잠긴다
   const bx = tx + 2 + (bite ? Math.sin(now / 90) * 2 : 0), by = y + 38 + bob; // 찌 (바다 칸 위)
   if (!friend) myFloatPos = { x: bx, y: by }; // 물결 맞추기가 이 자리에 그려진다
   // 젖힐 때는 줄에 끌려 낚싯대가 앞쪽으로 살짝 휜다
@@ -9097,9 +9097,17 @@ function drawRod(x, y, now, bite, jerk, friend) {
     ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - k)})`; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(bx, by + 4, 5 + k * 6, 2 + k * 2, 0, 0, Math.PI * 2); ctx.stroke();
   }
-  ctx.fillStyle = OUTLINE; ctx.fillRect(bx - 4, by - 5, 9, 11);      // 찌 (위 분홍, 아래 흰색)
-  ctx.fillStyle = "#F77C9A"; ctx.fillRect(bx - 3, by - 4, 7, 4);
-  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx - 3, by, 7, 5);
+  if (bite) { // 쏙 잠긴 찌: 분홍 끝만 물 위로 살짝 + 튀는 물방울
+    ctx.fillStyle = OUTLINE; ctx.fillRect(bx - 4, by - 7, 9, 5);
+    ctx.fillStyle = "#F77C9A"; ctx.fillRect(bx - 3, by - 6, 7, 3);
+    ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(bx - 7, by - 2, 15, 2); // 물 표면
+    const d = (now % 700) / 700;
+    if (d < 0.5) { const up = Math.sin(d * 2 * Math.PI / 2) * 8; ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx - 8, by - 4 - up, 2, 2); ctx.fillRect(bx + 7, by - 5 - up * 0.8, 2, 2); }
+  } else {
+    ctx.fillStyle = OUTLINE; ctx.fillRect(bx - 4, by - 5, 9, 11);      // 찌 (위 분홍, 아래 흰색)
+    ctx.fillStyle = "#F77C9A"; ctx.fillRect(bx - 3, by - 4, 7, 4);
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bx - 3, by, 7, 5);
+  }
 }
 
 // 친구가 낚은 것: "i:재료id:..." / "f:물고기id:..." → 그림 (모르는 것이면 null)
