@@ -2911,7 +2911,9 @@ let birthdays = [];   // 오늘 생일인 친구 닉네임
 const NPCS = [
   { id: "mission", name: VILLAGE_CFG.missionName, bread: "loaf", colorIdx: 4, clothes: "#8C8CA0", prop: "chefhat", x: 21.5 * TILE, y: 13.6 * TILE, moving: false }, // 촌장은 회색 옷
 ];
-function activeNpcs() { return GAL.on ? [] : NPCS; }
+const CHIEF_ON = true; // 촌장 보이기 (false면 파티 사회 볼 때만 나온다)
+function chiefShown() { return CHIEF_ON || !!NPCS[0].hosting; }
+function activeNpcs() { return GAL.on || !chiefShown() ? [] : NPCS; }
 
 /* ============================================================
    입장 화면
@@ -3617,7 +3619,7 @@ function updateEnterButton() {
   const bOk = bestB && dB <= bLimit;
   // 반죽 촌장 (파티 중에는 식탁 옆으로 옮겨 가도 따라간다)
   const npc = NPCS[0], dN = Math.hypot(me.x - npc.x, me.y - npc.y);
-  const nOk = dN <= ((nearTarget && nearTarget.type === "npc") ? TILE * 2.6 : TILE * 2.2);
+  const nOk = chiefShown() && dN <= ((nearTarget && nearTarget.type === "npc") ? TILE * 2.6 : TILE * 2.2);
   // 크리스마스 트리 (전등 켜기·끄기)
   const tX = (XMAS_TREE.c + 0.5) * TILE, tY = (XMAS_TREE.r + 1) * TILE;
   const dT = XMAS ? Math.hypot(me.x - tX, me.y - tY) : Infinity;
@@ -3861,9 +3863,9 @@ function clickFacility(f) {
 }
 
 // 시설 열기: 사무소는 미션 대화, 게시판은 게시판 창, 나머지는 시설 카드
-const MISSION_ON = false; // 오늘의 미션(촌장 대화) 끔: 반 모아서 파티하는 수업이라 쓰지 않는다 (2026-12-10)
+const MISSION_ON = false; // 가까이 갈 때 저절로 뜨는 오늘의 미션은 끔. 촌장을 누르면 대화창은 뜬다 (2026-12-10)
 function openFacility(f, asMission) {
-  if (f.id === "plaza") { if (MISSION_ON) startMissionDialog(); return; }
+  if (f.id === "plaza") { startMissionDialog(); return; }
   if (f.id === "cafe") { $("bakeTitle").textContent = f.name; openBake(); return; } // 마을 제빵소: 진저브레드 굽기 (창 제목은 시트의 이름)
   if (f.id === "photo" || f.id === "dessert" || f.id === "music") { enterGallery(f); return; } // 마을 미술관·디저트 전시관: 걸어 다니는 전시관 안으로
   if (f.board) openBoard(f);
@@ -3878,7 +3880,7 @@ function clickNpc(npc) {
 
 function openNpc(npc) {
   pendingNpc = null;
-  if (!MISSION_ON) { showHostTip(); return; } // 미션이 없으면 촌장은 도움말 한 줄만
+  if (!MISSION_ON) { startMissionDialog(); return; } // 저절로는 안 떠도, 촌장을 누르면 언제든 대화창
   let seen = "";
   try { seen = localStorage.getItem(MISSION_SEEN_KEY) || ""; } catch (e) { /* 무시 */ }
   if (seen === todayStr()) {
@@ -3947,9 +3949,27 @@ function todayStr() {
 }
 function noModalOpen() { return !document.querySelector(".modal:not(.hidden)"); }
 
+/* 촌장 마을 안내: 누를 때마다 열려 있는 곳을 하나씩 소개하고 "해 볼래요?" 하고 권한다.
+   "갈래요!"를 누르면 화살표가 그곳을 가리킨다. 시트의 미션 문구(missionLines)는 첫 번째 안내로 그대로 쓴다 */
+let chiefTipIdx = 0;
+function chiefGuides() {
+  const open = (id) => { const f = FACILITIES.find((x) => x.id === id); return !!(f && f.open); };
+  const g = [];
+  g.push({ lines: VILLAGE_CFG.missionLines, dest: VILLAGE_CFG.missionDest }); // 시트 문구(없으면 빵집 소개)
+  if (open("cafe")) g.push({ lines: ["소보로 빵집엔 마을 친구들이 빵을 사러 와요.", "주문대로 굽고 건네면 하트를 줘요.", "오늘은 몇 개나 팔 수 있을까요?"], dest: "cafe" });
+  if (open("photo")) g.push({ lines: ["마을 미술관엔 우리 반 작품이 걸려 있어요.", "친구들 그림을 천천히 구경해 볼래요?"], dest: "photo" });
+  if (open("music")) g.push({ lines: ["마을 음악당에선 친구들이 만든 노래가 나와요.", "무대에 올라가 공연도 할 수 있어요."], dest: "music" });
+  if (open("dessert")) g.push({ lines: ["디저트 전시관엔 우리가 만든 디저트가 모여 있어요.", "구경하러 가 볼래요?"], dest: "dessert" });
+  if (open("board")) g.push({ lines: ["마을 게시판엔 친구들이 남긴 글이 있어요.", "한마디 남겨 볼래요?"], dest: "board" });
+  g.push({ lines: ["광장 크리스마스 트리의 전등을 켜 보세요.", "밤이 되면 더 예뻐요."], dest: null });
+  g.push({ lines: ["바닷가에선 낚시를 할 수 있어요.", "나무를 흔들면 밀이 떨어지고, 닭과 젖소에게선 달걀과 우유를 얻어요.", "모은 재료는 가방에 쌓여요."], dest: null });
+  return g;
+}
 function startMissionDialog() {
-  const lines = VILLAGE_CFG.missionLines.map((s) => String(s).split("{닉네임}").join(me.name));
-  dialog = { lines, idx: 0 };
+  const guides = chiefGuides();
+  const pick = guides[chiefTipIdx % guides.length]; chiefTipIdx++;
+  const lines = pick.lines.map((s) => String(s).split("{닉네임}").join(me.name));
+  dialog = { lines, idx: 0, dest: pick.dest };
   $("dialogName").textContent = NPCS[0].name;
   renderDialog();
   $("dialog").classList.remove("hidden");
@@ -3960,6 +3980,7 @@ function renderDialog() {
   const last = dialog.idx >= dialog.lines.length - 1;
   $("dialogNext").classList.toggle("hidden", last);
   $("dialogGo").classList.toggle("hidden", !last);
+  $("dialogGo").textContent = dialog.dest ? "갈래요!" : "알겠어요";
 }
 function advanceDialog() {
   if (dialog && dialog.idx < dialog.lines.length - 1) { dialog.idx++; renderDialog(); }
@@ -3973,8 +3994,8 @@ $("dialogClose").addEventListener("click", (e) => {
 });
 $("dialogGo").addEventListener("click", () => {
   $("dialog").classList.add("hidden");
-  dialog = null;
-  const dest = FACILITIES.find((f) => f.id === VILLAGE_CFG.missionDest);
+  const destId = dialog && dialog.dest; dialog = null;
+  const dest = destId ? FACILITIES.find((f) => f.id === destId) : null;
   if (dest) { missionTarget = dest; showToast("화살표를 따라가 봐요!"); }
 });
 
@@ -7193,6 +7214,7 @@ function wrapLines(text, maxW) {
 }
 function drawHostBubble(now) {
   const npc = NPCS[0];
+  if (!chiefShown()) return;
   let text = "";
   if (hostTip && now < hostTip.until) text = hostTip.text;
   else { hostTip = null; text = hostPartyLine(Date.now()); }
@@ -8649,6 +8671,7 @@ function drawFloatItem() {
 /* ---------- 미션 담당 "!" 표시와 길잡이 화살표 ---------- */
 function drawNpcMark(now) {
   const npc = NPCS[0];
+  if (!chiefShown()) return;
   if (Math.hypot(me.x - npc.x, me.y - npc.y) > TILE * 4) return;
   const x = npc.x - cam.x;
   const y = (npc._lbl ? npc._lbl.ly : npc.y - cam.y - CHAR_SIZE - 4) - 26 + Math.sin(now / 180) * 3;
