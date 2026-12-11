@@ -3162,6 +3162,12 @@ async function enterVillage() {
       // 닉네임 + 마을 비밀번호로 들어가기 (확인은 서버에서만)
       res = await api({ action: "login", class: CLASS, name: me.name, pin: pin,
                         x: Math.round(me.x), y: Math.round(me.y) });
+      // 시트가 비밀숫자 앞자리 0을 지워 저장한 경우(0805 → 805) 한 번 더 확인
+      if (res && res.error === "wrong_pin" && /^0+\d/.test(pin)) {
+        const res2 = await api({ action: "login", class: CLASS, name: me.name, pin: pin.replace(/^0+/, ""),
+                                 x: Math.round(me.x), y: Math.round(me.y) });
+        if (res2 && res2.ok) res = res2;
+      }
     } else {
       // 처음이에요(새 캐릭터) 또는 내 모습 바꾸기
       res = await api({
@@ -7293,7 +7299,7 @@ function workRender() {
   if (w.note) msg.textContent = w.note;
   else if (w.phase === "pick") msg.textContent = k.id === "cake" ? "생크림 케이크 위에 모아 온 과일과 견과를 올려 꾸며요." : k.id === "salt" ? "반죽에 버터를 넣고 소금을 뿌려 오븐에 구워요." : "밀어 둔 반죽을 틀로 찍고, 재료를 올려 오븐에 구워요.";
   else if (w.phase === "oven") msg.textContent = "오븐에서 굽고 있어요. 창으로 지켜봐요.";
-  else if (w.phase === "deco") msg.textContent = `진저브레드 ${w.deco + 1}번을 꾸며요. 아래에서 고르면 바로 바뀌어요.`;
+  else if (w.phase === "deco") msg.textContent = `진저브레드 ${w.deco + 1}번 꾸미기 · 고르면 바로 바뀌어요`;
   else if (w.phase === "done") msg.textContent = k.id === "cake" ? "케이크 완성! 내 진열장에 놓았어요." : `${k.name}${josaOf(k.name, "이", "가").slice(-1)} 맛있게 구워졌어요! 내 진열장에 놓았어요.`;
   else if (k.id === "cake") msg.textContent = w.sel ? `${eul(itemName(w.sel))} 놓을 자리를 눌러요. 올린 걸 다시 누르면 빠져요.` : "올릴 재료를 고르고, 케이크 위 놓을 자리를 눌러요.";
   else if (k.id === "salt") msg.textContent = !w.butter.every(Boolean) ? "반죽을 하나씩 눌러 버터를 쏙 넣어요." : !w.salted ? "소금을 골랐어요. 팬을 눌러 솔솔 뿌려요." : "준비 끝! 오븐에 넣어요.";
