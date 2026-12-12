@@ -9821,7 +9821,8 @@ function layoutAndDrawLabels(dt) {
     const prop = PROPS.find((p) => p.id === ch.prop);
     const seated = seatedInfo(ch); // 앉아 있으면 이름표 옆에 작은 컵 표시
     // 음악당: 지금 내 무대에서 나오는 노래의 주인공이 객석에 있으면 이름표에 ♪ (내 화면에만)
-    const sing = GAL.on && GAL.kind === "music" && ch.remote && MUS.show && !MUS.show.mine && musCurtain() > 0.02 && MUS.show.song.ch && MUS.show.song.nick === ch.name;
+    if (musFriendIsActor(ch)) continue; // 노래 주인공 친구는 무대 위에만 보인다 (객석의 몸·이름표는 잠깐 숨김)
+    const sing = false;
     const iconW = (prop ? 21 : 0) + (seated ? 21 : 0) + (sing ? 21 : 0);
     const textW = ctx.measureText(ch.name).width;
     const w = textW + 18 + iconW;
@@ -11270,6 +11271,11 @@ function musUpdateShow(dt) {
 }
 // 내 공연: 무대에 올라섰지만 커튼이 아직 닫혀 있다 → 커튼 뒤에 숨어 기다린다 (이름표도 숨김)
 // 친구 노래 듣기에서 내 노래가 나온다: 무대 위에 내 모습이 서 있는 동안 객석의 나는 잠깐 숨는다 (반짝 사라졌다가 끝나면 반짝 나타난다)
+// 친구 노래가 내 화면 무대에서 나오는 동안: 객석에 앉은 그 친구(노래 주인공)도 잠깐 숨는다 (본인 화면과 똑같이)
+function musFriendIsActor(ch) {
+  const S = MUS.show;
+  return !!(GAL.on && GAL.kind === "music" && ch && ch.remote && S && !S.mine && S.song && S.song.ch && S.song.nick && S.song.nick === ch.name && musCurtain() > 0.02);
+}
 function musMeIsActor() {
   const S = MUS.show;
   return !!(GAL.on && GAL.kind === "music" && S && !S.mine && !me.onStage && !me.backstage && S.song && S.song.nick && S.song.nick === me.name && musCurtain() > 0.02);
@@ -12398,6 +12404,8 @@ function musicHallFrame(now, dt) {
   musUpdateShow(dt);
   const meHide = musMeIsActor(); // 숨을 때·다시 나타날 때 그 자리에서 반짝 (동작 줄이기면 반짝 없이)
   if (meHide !== !!MUS.meHidden) { MUS.meHidden = meHide; musPoof(dispX(me), dispY(me)); }
+  const actFr = friends.find((fr) => musFriendIsActor(fr)) || null; // 친구 노래 주인공: 숨을 때·나타날 때 그 자리에서 반짝
+  if ((actFr ? actFr.name : null) !== (MUS.frHidden ? MUS.frHidden.name : null)) { const p = actFr || MUS.frHidden; if (p && friends.includes(p)) musPoof(dispX(p), dispY(p)); MUS.frHidden = actFr; }
   // 노래가 나오는 동안은 아래 안내 자리에 노래 소개(음악 출처)를 보여 준다. 소개가 없거나 공연이 없으면 음악당 안내
   const Sh = MUS.show;
   updateStickyToast(Sh && Sh.song.desc && Sh.phase === "play" ? Sh.song.desc : MUS_NOTE); // 노래가 나오기 시작할 때 소개를 아래에도 한 번 보여 준다
@@ -12446,7 +12454,7 @@ function musicHallFrame(now, dt) {
       if (dispX(ch) < 20.4 * TILE) { drawCharacter(ch, isMe, now); return; }
       ctx.save(); ctx.beginPath(); ctx.rect(-cam.x, -cam.y, (MUS_W - 1) * TILE + 4, GAL_ROWS * TILE); ctx.clip(); drawCharacter(ch, isMe, now); ctx.restore();
     };
-    for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT)) items.push({ y: dispY(fr), draw: () => drawInHall(fr, false) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
+    for (const fr of friends) if (!(dispX(fr) > 19 * TILE && dispY(fr) < MUS_STAGE_FRONT) && !musFriendIsActor(fr)) items.push({ y: dispY(fr), draw: () => drawInHall(fr, false) }); // 객석의 친구들 (무대 옆 커튼 뒤에서 기다리는 친구는 안 보인다)
     if (!me.backstage && !musMeIsActor()) items.push({ y: dispY(me), draw: () => drawInHall(me, true) }); // 무대 뒤에 있으면 안 보인다
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
