@@ -6481,8 +6481,9 @@ function bakeTick(now) {
    틀린 재료는 흔들리고 한 줄만 나온다. 90초가 끝나면 몇 개 만들었는지와 내 최고 기록. 단골은 주문 재료가 3초 뒤 가려진다. */
 const TOAST_ROUND_MS = 90000;
 const TOAST_SHOW_MS = 3000;
+const TOAST_MELT_MS = 900;   // 식빵을 누르면 버터가 먼저 녹는 시간
 const TOAST_BURN_MS = 15000;   // 뒤집을 때·다 익은 뒤 이만큼 그냥 두면 탄다 → 버리고 다시 굽는다 (탄 건 손님에게 안 간다)
-const TOAST_ING = [ // 재료통 순서. cook = 철판에서 익는 시간(0이면 바로 접시). prep = 철판에 바르는 것(버터)
+const TOAST_ING = [ // 재료통 순서. cook = 철판에서 익는 시간(0이면 바로 접시). prep = 버튼 없이 식빵 올릴 때 저절로 바르는 것(버터)
   { id: "butter",  name: "버터",   cook: 0,    col: "#FFE680", dark: "#D9A400", btn: "#F2C94C", prep: true },
   { id: "bread",   name: "식빵",   cook: 5000, col: "#E8B86D", dark: "#8A5A2B", btn: "#C98A3C" },
   { id: "egg",     name: "달걀",   cook: 6000, col: "#FFD23F", dark: "#E0A000", btn: "#E9B824" },
@@ -6785,7 +6786,7 @@ function serveRender() {
   given.classList.toggle("hidden", !v.given || now > v.given.until);
   // 안내 줄
   const msg = $("serveMsg");
-  if (v.phase === "ready") msg.textContent = "주문서 그림 순서대로! 버터 → 식빵 → 소스 → 속 재료. 반짝이면 뒤집고, 다 익으면 눌러 접시로.";
+  if (v.phase === "ready") msg.textContent = "주문서 그림 순서대로! 식빵 → 소스 → 속 재료. 반짝이면 뒤집고, 다 익으면 눌러 접시로.";
   else if (v.phase === "done") msg.textContent = `이번 판 ${v.made}개 · 오늘 판 토스트 ${v.n}개`;
   else if (v.note && now < v.noteUntil) msg.textContent = v.note;
   else if (serveAllDone(v)) msg.textContent = "주문서 다 됐어요! 건네기를 누르세요.";
@@ -6795,7 +6796,7 @@ function serveRender() {
   else {
     const nx = serveNextId(v), n = v.plate.length + (v.fly ? 1 : 0) + 1, top = nx === "bread" && n > 1;
     const onGrill = v.grill.find((g) => g && g.id === nx && !g.burnt);
-    msg.textContent = !nx ? "" : top ? `${n}번: 식빵 버튼을 눌러 위에 덮어요` : onGrill ? (onGrill.done ? `${n}번: 익은 ${toastIng(nx).name} 칸을 눌러 접시로` : `${n}번: ${toastIng(nx).name}이 익기를 기다려요`) : nx === "bread" ? (v.butter.some((b, i) => b && !v.grill[i]) ? "1번: 버터 바른 칸에 식빵을 올려요" : "1번: 버터를 먼저 발라요 → 식빵") : toastIng(nx).sauce ? `${n}번: ${toastIng(nx).name} 버튼을 눌러 뿌려요` : `${n}번: ${toastIng(nx).name}${toastIng(nx).cook ? "을 철판에 올려요" : " 버튼을 눌러 올려요"}`;
+    msg.textContent = !nx ? "" : top ? `${n}번: 식빵 버튼을 눌러 위에 덮어요` : onGrill ? (onGrill.done ? `${n}번: 익은 ${toastIng(nx).name} 칸을 눌러 접시로` : `${n}번: ${toastIng(nx).name}이 익기를 기다려요`) : nx === "bread" ? "1번: 식빵을 철판에 올려요" : toastIng(nx).sauce ? `${n}번: ${toastIng(nx).name} 버튼을 눌러 뿌려요` : `${n}번: ${toastIng(nx).name}${toastIng(nx).cook ? "을 철판에 올려요" : " 버튼을 눌러 올려요"}`;
   }
   msg.classList.toggle("warn", !!v.note && now < v.noteUntil);
   // 재료통 5개
@@ -6803,6 +6804,7 @@ function serveRender() {
   btns.innerHTML = "";
   const playing = v.phase === "play";
   TOAST_ING.forEach((t) => {
+    if (t.prep) return; // 버터는 버튼이 없다 (식빵을 올리면 저절로 먼저 녹인다)
     const wrap = document.createElement("div"); wrap.className = "serve-slot" + (playing ? "" : " dim") + (v.shake === t.id ? " shake" : "");
     const b = document.createElement("button"); b.type = "button"; b.className = "serve-big"; b.style.background = t.btn; b.style.boxShadow = `0 6px 0 ${t.dark}`;
     b.setAttribute("aria-label", t.name);
@@ -6868,13 +6870,6 @@ function servePress(s, id) { // 재료통 누르기
   const t = toastIng(id), need = serveNeed(v), nx = serveNextId(v), layers = serveLayers(v);
   const it = serveItem(v);
   if (!it) return;
-  if (id === "butter") { // 빈 칸에 버터를 바른다 (식빵은 버터 바른 칸에만 올라간다)
-    const k = v.grill.findIndex((x, i) => !x && !v.butter[i]);
-    if (k < 0) { serveNote(v, v.grill.some((x) => !x) ? "그 칸은 벌써 버터를 발랐어요." : "빈 칸이 없어요.", id); return; }
-    v.butter[k] = true;
-    v.hand = { id, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 320 };
-    playTone("drop"); serveRender(); return;
-  }
   if (!it.ings.includes(id)) { serveNote(v, t.sauce ? `이 토스트엔 ${josaOf(t.name, "을", "를")} 안 뿌려요.` : `${t.name}은 이 토스트에 안 들어가요.`, id); return; }
   const topBread = id === "bread" && nx === "bread" && v.plate.length + (v.fly ? 1 : 0) === layers.length - 1;
   if (t.cook === 0 || topBread) { // 바로 접시로 (치즈·양배추·위 식빵). 단, 그림 순서여야 한다
@@ -6885,16 +6880,17 @@ function servePress(s, id) { // 재료통 누르기
     playTone("drop"); serveRender(); return;
   }
   if ((need[id] || 0) <= 0) { serveNote(v, `${t.name}은 이미 올렸어요.`, id); return; }
-  let k;
-  if (id === "bread") { // 식빵은 버터 바른 빈 칸에
-    k = v.grill.findIndex((x, i) => !x && v.butter[i]);
-    if (k < 0) { serveNote(v, v.grill.some((x) => !x) ? "먼저 버터를 발라요. 버터 → 식빵!" : "철판이 꽉 찼어요. 익은 걸 먼저 옮겨요.", id); return; }
-  } else { // 달걀·햄은 버터 안 바른 빈 칸부터
-    k = v.grill.findIndex((x, i) => !x && !v.butter[i]);
-    if (k < 0) k = v.grill.findIndex((x) => !x);
-    if (k < 0) { serveNote(v, v.grill.some((g) => g && g.burnt) ? "철판이 꽉 찼어요. 탄 걸 눌러서 버려요." : "철판이 꽉 찼어요. 익은 걸 먼저 접시로 옮겨요.", id); return; }
-    v.butter[k] = false;
+  const k = v.grill.findIndex((x) => !x);
+  if (k < 0) { serveNote(v, v.grill.some((g) => g && g.burnt) ? "철판이 꽉 찼어요. 탄 걸 눌러서 버려요." : "철판이 꽉 찼어요. 익은 걸 먼저 접시로 옮겨요.", id); return; }
+  if (id === "bread") { // 식빵: 버터가 먼저 철판에 떨어져 녹고, 그 위에 식빵이 올라간다 (버터는 따로 누르지 않는다)
+    v.butter[k] = true;
+    v.grill[k] = { id, t0: now + TOAST_MELT_MS, melt0: now, side: 0, flip: false, done: false }; // t0 전까지는 버터 녹는 중
+    v.hand = { id: "butter", x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 320 };
+    playTone("drop");
+    setTimeout(() => { if (bake && bake.serve === v && v.grill[k] && v.grill[k].melt0 === now) { v.hand = { id, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: performance.now(), dur: 320 }; playTone("drop"); serveRender(); } }, TOAST_MELT_MS - 320);
+    serveRender(); return;
   }
+  v.butter[k] = false;
   v.grill[k] = { id, t0: now, side: 0, flip: false, done: false }; // side 0 = 앞면 굽는 중, flip = 뒤집을 때, side 1 = 뒷면 굽는 중
   v.hand = { id, x: TOAST_SLOTS[k][0], y: TOAST_SLOTS[k][1], t0: now, dur: 320 };
   playTone("drop"); serveRender();
@@ -7036,7 +7032,14 @@ function serveWorkDraw(v, now) { // 철판 + 접시 + 내 손 (1인칭으로 내
     if (v.butter[k]) { // 버터 바른 자국 (녹아서 반짝)
       x2.fillStyle = "rgba(255,225,110,0.5)"; x2.fillRect(cx - 36, cy - 30, 72, 56);
       x2.fillStyle = "rgba(255,245,190,0.7)"; x2.fillRect(cx - 30, cy - 26, 20, 4); x2.fillRect(cx + 8, cy + 10, 14, 4);
-      if (!g) { x2.fillStyle = "#FFE680"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("버터 발랐어요 · 식빵", cx, cy + 32); return; }
+    }
+    if (g && now < g.t0) { // 버터가 지글지글 녹는 중 (조각이 줄어들며 퍼진다)
+      const m = Math.min(1, (now - g.melt0) / TOAST_MELT_MS), bw = 26 * (1 - m * 0.7), bh = 16 * (1 - m * 0.7);
+      x2.fillStyle = `rgba(255,225,110,${0.25 + m * 0.4})`; x2.fillRect(cx - 14 - m * 22, cy - 10 - m * 18, 28 + m * 44, 20 + m * 36);
+      x2.fillStyle = "#D9A400"; x2.fillRect(cx - bw / 2, cy - bh / 2 - 4, bw, bh);
+      x2.fillStyle = "#FFE680"; x2.fillRect(cx - bw / 2 + 2, cy - bh / 2 - 2, bw - 4, bh - 4);
+      x2.fillStyle = "#FFF6C0"; for (let i = 0; i < 3; i++) { const ph = ((now / 300) + i * 0.33) % 1; x2.fillRect(cx - 20 + i * 18, cy - 14 - ph * 14, 3, 3); }
+      x2.fillStyle = "#FFE680"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText("버터 녹이는 중", cx, cy + 32); return;
     }
     if (!g) { x2.fillStyle = "#4F5058"; x2.font = "800 11px Pretendard, 'Malgun Gothic', sans-serif"; x2.textAlign = "center"; x2.fillText(String(k + 1), cx, cy + 4); return; }
     const t = toastIng(g.id), half = Math.min(1, (now - g.t0) / (t.cook / 2));
